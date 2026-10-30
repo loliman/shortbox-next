@@ -707,7 +707,7 @@ export async function runCleanup(
       }
 
       return report;
-    }).catch((error: unknown) => {
+    }, { maxWait: 10_000, timeout: 120_000 }).catch((error: unknown) => {
       if (
         error &&
         typeof error === "object" &&

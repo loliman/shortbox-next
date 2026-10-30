@@ -1,5 +1,17 @@
-import type { FieldItem } from "../util/filterFieldHelpers";
 import type { LayoutRouteData } from "./route-ui";
+
+export interface FieldItem {
+  __typename?: string;
+  pattern?: boolean;
+  name?: string;
+  title?: string;
+  volume?: string | number;
+  us?: boolean;
+  publisher?: { name?: string; us?: boolean; [key: string]: unknown };
+  type?: string[] | string;
+  role?: string[] | string;
+  [key: string]: unknown;
+}
 
 export type FilterFormatOption = { name: string };
 export type FilterDateOption = { date: string; compare: string };

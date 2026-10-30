@@ -4,7 +4,7 @@ import {
   scheduleAdminTaskRun,
 } from "@/src/lib/server/admin-task-actions-write";
 import { requireApiAdminSession } from "@/src/lib/server/guards";
-import { isAdminTaskName } from "@/src/worker/task-registry";
+import { isAdminTaskName } from "@/src/util/admin-tasks";
 import * as Yup from "yup";
 
 const AdminTaskBodySchema = Yup.object({

@@ -8,14 +8,16 @@ import {
 } from "../slug-builder";
 import { parseIssueUrl, parsePublisherSlug, parseSeriesSlug } from "../slug-parser";
 
+import type { HierarchyLevelType } from "../../types/route-ui";
+
+export type { HierarchyLevelType } from "../../types/route-ui";
+
 export const HierarchyLevel = Object.freeze({
   ROOT: "ROOT",
   PUBLISHER: "PUBLISHER",
   SERIES: "SERIES",
   ISSUE: "ISSUE",
 });
-
-export type HierarchyLevelType = (typeof HierarchyLevel)[keyof typeof HierarchyLevel];
 
 function safeValue(value: unknown): string {
   if (value === null || value === undefined) return "";

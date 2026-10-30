@@ -1,4 +1,12 @@
 import * as Yup from "yup";
+import type { IssueEditorFormValues } from "../types/issue-editor";
+
+type AssertKeysCovered<SchemaShape extends Record<string, unknown>, Target> = Exclude<
+  keyof Target & string,
+  keyof SchemaShape & string
+> extends never
+  ? true
+  : never;
 
 export const LoginSchema = Yup.object().shape({
   name: Yup.string().required("Pflichtfeld"),
@@ -233,6 +241,8 @@ export const IssueSchema = Yup.object().shape({
               }),
             }),
             number: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
+            format: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
+            variant: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
           })
           .nullable()
           .optional(),
@@ -240,3 +250,10 @@ export const IssueSchema = Yup.object().shape({
     )
     .optional(),
 });
+
+// Compile-time check ensuring every persisted key of IssueEditorFormValues is defined on IssueSchema
+const _assertIssueEditorFormKeysCoveredBySchema: AssertKeysCovered<
+  Yup.InferType<typeof IssueSchema>,
+  Omit<IssueEditorFormValues, "storyString">
+> = true;
+void _assertIssueEditorFormKeysCoveredBySchema;

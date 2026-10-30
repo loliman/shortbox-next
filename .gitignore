@@ -17,4 +17,4 @@ test-results
 /scratch
 /scratch/
 screenshots
-*.sql
+/*.sql

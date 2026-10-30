@@ -10,7 +10,7 @@ import {
   ADMIN_TASK_DEFINITIONS,
   type AdminTaskName,
   type AdminTaskPayloads,
-} from "../../worker/task-registry";
+} from "../../util/admin-tasks";
 
 type QueueAdminTaskResultInput = {
   jobId: string;

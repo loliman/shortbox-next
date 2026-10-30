@@ -1,3 +1,7 @@
+import type { FieldItem } from "../types/filter";
+
+export type { FieldItem } from "../types/filter";
+
 export interface ChangePayload {
   action?: string;
   option?: FieldItem;
@@ -5,19 +9,6 @@ export interface ChangePayload {
   type?: string;
   role?: string;
   name?: string;
-}
-
-export interface FieldItem {
-  __typename?: string;
-  pattern?: boolean;
-  name?: string;
-  title?: string;
-  volume?: string | number;
-  us?: boolean;
-  publisher?: { name?: string; us?: boolean; [key: string]: unknown };
-  type?: string[] | string;
-  role?: string[] | string;
-  [key: string]: unknown;
 }
 
 export type UpdateFieldOption = string | ChangePayload | null | undefined | FieldItem[];

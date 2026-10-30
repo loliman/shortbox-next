@@ -229,55 +229,60 @@ export async function runRebuildSearchIndex(
   }
 
   if (!dryRun) {
-    await prisma.$executeRawUnsafe("TRUNCATE TABLE shortbox.search_index RESTART IDENTITY");
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRawUnsafe("TRUNCATE TABLE shortbox.search_index RESTART IDENTITY");
 
-    for (let i = 0; i < rows.length; i += INSERT_BATCH_SIZE) {
-      const chunk = rows.slice(i, i + INSERT_BATCH_SIZE);
-      const values = Prisma.join(
-        chunk.map((row) => Prisma.sql`(
-            ${row.node_type},
-            ${row.source_id},
-            ${row.us},
-            ${row.publisher_name},
-            ${row.series_title},
-            ${row.series_volume},
-            ${row.series_startyear},
-            ${row.series_endyear},
-            ${row.series_key},
-            ${row.issue_number},
-            ${row.issue_format},
-            ${row.issue_variant},
-            ${row.issue_title},
-            ${row.label},
-            ${row.url},
-            ${row.search_text},
-            to_tsvector('simple', ${row.search_text})
-          )`)
-      );
+        for (let i = 0; i < rows.length; i += INSERT_BATCH_SIZE) {
+          const chunk = rows.slice(i, i + INSERT_BATCH_SIZE);
+          const values = Prisma.join(
+            chunk.map((row) => Prisma.sql`(
+                ${row.node_type},
+                ${row.source_id},
+                ${row.us},
+                ${row.publisher_name},
+                ${row.series_title},
+                ${row.series_volume},
+                ${row.series_startyear},
+                ${row.series_endyear},
+                ${row.series_key},
+                ${row.issue_number},
+                ${row.issue_format},
+                ${row.issue_variant},
+                ${row.issue_title},
+                ${row.label},
+                ${row.url},
+                ${row.search_text},
+                to_tsvector('simple', ${row.search_text})
+              )`)
+          );
 
-      await prisma.$executeRaw(Prisma.sql`
-          INSERT INTO shortbox.search_index (
-            node_type,
-            source_id,
-            us,
-            publisher_name,
-            series_title,
-            series_volume,
-            series_startyear,
-            series_endyear,
-            series_key,
-            issue_number,
-            issue_format,
-            issue_variant,
-            issue_title,
-            label,
-            url,
-            search_text,
-            search_tsv
-          )
-          VALUES ${values}
-        `);
-    }
+          await tx.$executeRaw(Prisma.sql`
+              INSERT INTO shortbox.search_index (
+                node_type,
+                source_id,
+                us,
+                publisher_name,
+                series_title,
+                series_volume,
+                series_startyear,
+                series_endyear,
+                series_key,
+                issue_number,
+                issue_format,
+                issue_variant,
+                issue_title,
+                label,
+                url,
+                search_text,
+                search_tsv
+              )
+              VALUES ${values}
+            `);
+        }
+      },
+      { maxWait: 10_000, timeout: 120_000 }
+    );
   }
 
   return {

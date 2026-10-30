@@ -1,12 +1,6 @@
-import type { PreviewImportDraft } from "../types/preview-import";
+import type { MarvelScopeCategory, PreviewImportDraft } from "../types/preview-import";
 
-export type MarvelScopeCategory =
-  | "marvel"
-  | "star_wars"
-  | "alien_predator"
-  | "crossover"
-  | "marvel_manga"
-  | "other";
+export type { MarvelScopeCategory } from "../types/preview-import";
 
 export interface MarvelClassificationResult {
   inScope: boolean;

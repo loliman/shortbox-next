@@ -90,6 +90,16 @@ describe("buildIssueMutationVariables -> API schema round-trip", () => {
       { name: "Iron Man", type: "CHARACTER", role: "FEATURED" },
     ]);
     expect(validatedCreate.item.bundleItems?.[0]?.addinfo).toBe("Remittende");
+    expect(validatedCreate.item.bundleItems?.[0]?.containedIssue?.format).toBe("Heft");
+    expect(validatedCreate.item.bundleItems?.[0]?.containedIssue?.variant).toBe("A");
+
+    // Verify no top-level or story-level keys emitted by buildIssueMutationVariables are stripped
+    const inputItemKeys = Object.keys(createPayload.item).filter(
+      (key) => createPayload.item[key] !== undefined
+    );
+    for (const key of inputItemKeys) {
+      expect(validatedCreate.item).toHaveProperty(key);
+    }
 
     const editPayload = buildIssueMutationVariables(formValues, true, "555");
     const validatedEdit = await validateEditIssueBody({

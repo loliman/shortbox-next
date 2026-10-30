@@ -13,7 +13,6 @@ const eslintConfig = [
       "node_modules/**",
       "next-env.d.ts",
       "scratch/**",
-      "src/lib/server/marvel-crawler.ts",
     ],
   },
   {
@@ -28,6 +27,7 @@ const eslintConfig = [
       "boundaries/elements": [
         { type: "app", pattern: "app/**" },
         { type: "components", pattern: "src/components/**" },
+        { type: "worker", pattern: "src/worker/**" },
         { type: "services", pattern: "src/services/**" },
         { type: "lib", pattern: "src/lib/**" },
         { type: "util", pattern: "src/util/**" },
@@ -41,16 +41,24 @@ const eslintConfig = [
         default: "allow",
         policies: [
           {
-            from: { element: { type: "services" } },
+            from: { element: { type: "worker" } },
             disallow: { to: { element: { type: ["app", "components"] } } },
           },
           {
+            from: { element: { type: "services" } },
+            disallow: { to: { element: { type: ["app", "components", "worker"] } } },
+          },
+          {
             from: { element: { type: "lib" } },
-            disallow: { to: { element: { type: ["app", "components", "services"] } } },
+            disallow: { to: { element: { type: ["app", "components", "services", "worker"] } } },
           },
           {
             from: { element: { type: "util" } },
-            disallow: { to: { element: { type: ["app", "components", "services", "lib"] } } },
+            disallow: { to: { element: { type: ["app", "components", "services", "lib", "worker"] } } },
+          },
+          {
+            from: { element: { type: "types" } },
+            disallow: { to: { element: { type: ["app", "components", "services", "lib", "util", "worker"] } } },
           },
         ]
       }]

@@ -1,5 +1,12 @@
-import type { IssueEditorFormValues } from "../components/restricted/editor/issue-editor/types";
-import type { MarvelScopeCategory } from "../services/preview-marvel-filter";
+import type { IssueEditorFormValues } from "./issue-editor";
+
+export type MarvelScopeCategory =
+  | "marvel"
+  | "star_wars"
+  | "alien_predator"
+  | "crossover"
+  | "marvel_manga"
+  | "other";
 
 export type PreviewImportDraftStatus = "pending" | "skipped" | "created";
 
