@@ -89,26 +89,81 @@ export interface CurationDossierResult {
 
 // ── String Normalization (AGENTS.md rule 3) ──────────────────────────────────
 
+const GERMAN_WORD_TO_NUMERAL: Record<string, string> = {
+  eins: "1",
+  zwei: "2",
+  drei: "3",
+  vier: "4",
+  fuenf: "5",
+  fünf: "5",
+  sechs: "6",
+  sieben: "7",
+  acht: "8",
+  neun: "9",
+  zehn: "10",
+  elf: "11",
+  zwoelf: "12",
+  zwölf: "12",
+};
+
+const KNOWN_TRANSLATOR_TYPOS: Record<string, string> = {
+  strittmater: "strittmatter",
+};
+
 export function normalizeCurationString(s: string | null | undefined): string {
   if (!s) return "";
-  return s.toLowerCase().replace(/\s+/g, " ").trim();
+  let clean = s.trim();
+
+  // Strip outer quotes, parentheses, and brackets iteratively
+  let changed = true;
+  while (changed && clean.length > 1) {
+    changed = false;
+    if (
+      (clean.startsWith('"') && clean.endsWith('"')) ||
+      (clean.startsWith("'") && clean.endsWith("'")) ||
+      (clean.startsWith("„") && (clean.endsWith("“") || clean.endsWith('"'))) ||
+      (clean.startsWith("(") && clean.endsWith(")")) ||
+      (clean.startsWith("[") && clean.endsWith("]"))
+    ) {
+      clean = clean.slice(1, -1).trim();
+      changed = true;
+    }
+  }
+
+  clean = clean
+    .toLowerCase()
+    // Normalize German orthography (ß -> ss)
+    .replace(/ß/g, "ss")
+    // Normalize ampersands (& -> und)
+    .replace(/\s*&\s*/g, " und ")
+    // Normalize genitive apostrophes ('s / ’s / ´s / `s -> s)
+    .replace(/['’´`]s\b/g, "s")
+    // Normalize separator punctuation before Teil / Kapitel (e.g. "Tot - Teil 2" vs "Tot, Teil 2")
+    .replace(/\s*(?:[-–—,:;])\s*(?=(?:teil|kapitel|part)\b)/g, ", ")
+    // Normalize word counters ("Teil eins" -> "Teil 1", "Kapitel zwei" -> "Kapitel 2")
+    .replace(
+      /\b(teil|kapitel|part)\s+(eins|zwei|drei|vier|fuenf|fünf|sechs|sieben|acht|neun|zehn|elf|zwoelf|zwölf)\b/g,
+      (_match, prefix: string, word: string) => `${prefix} ${GERMAN_WORD_TO_NUMERAL[word] ?? word}`
+    )
+    // Normalize known translator typo variants
+    .replace(/\b(strittmater)\b/g, (match) => KNOWN_TRANSLATOR_TYPOS[match] ?? match)
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return clean;
 }
 
 /**
- * Strips editorial noise, surrounding quotes, and obvious suffixes before comparison.
+ * Strips editorial noise, surrounding quotes/brackets, and editorial fraction counters before comparison.
  */
 export function sanitizeComparisonTitle(title: string | null | undefined): string {
   if (!title) return "";
-  let clean = title.trim();
-  // Strip surrounding quotes
-  if (
-    (clean.startsWith('"') && clean.endsWith('"') && clean.length > 1) ||
-    (clean.startsWith("'") && clean.endsWith("'") && clean.length > 1) ||
-    (clean.startsWith("„") && (clean.endsWith("“") || clean.endsWith('"')) && clean.length > 1)
-  ) {
-    clean = clean.slice(1, -1).trim();
-  }
-  return normalizeCurationString(clean);
+  const withoutEditorialFractions = title
+    .trim()
+    // Strip editorial fraction counters at end of title, e.g. "(1/2)" or " 1/2"
+    .replace(/\s*\(\d+\/\d+\)\s*$/g, "")
+    .replace(/\s+\b\d+\/\d+\s*$/g, "");
+  return normalizeCurationString(withoutEditorialFractions);
 }
 
 // ── GCD Local Lookup ─────────────────────────────────────────────────────────

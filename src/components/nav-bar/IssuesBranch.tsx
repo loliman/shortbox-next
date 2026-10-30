@@ -6,7 +6,6 @@ import MuiList from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Typography from "@mui/material/Typography";
-import { alpha } from "@mui/material/styles";
 import type { Issue, SelectedRoot } from "../../types/domain";
 import CoverTooltip from "./CoverTooltip";
 import { TextHighlight } from "./TextHighlight";
@@ -300,7 +299,7 @@ const IssuesBranch = React.memo(function IssuesBranch(props: Readonly<IssuesBran
               disabled={props.navigationPending}
               data-nav-row-key={issueNavigationKey}
               data-nav-issue-number={issueNumber}
-              sx={(theme) => ({
+              sx={{
                 pl: getDepthPadding(2) + 1.3,
                 py: 0.3,
                 borderRadius: "6px",
@@ -314,7 +313,7 @@ const IssuesBranch = React.memo(function IssuesBranch(props: Readonly<IssuesBran
                   fontSize: "0.85rem",
                   fontWeight: selected ? 700 : 500,
                 },
-              })}
+              }}
               onClick={(e) =>
                 pushSelection(
                   e,

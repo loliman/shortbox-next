@@ -2,7 +2,13 @@ import type { PrismaClient, Prisma } from "@prisma/client";
 import "server-only";
 
 import { prisma } from "../prisma/client";
-import { handleIssueWriteEffects, recalculateCollectionFlagsForIssues } from "./issue-materialize-write";
+import {
+  handleIssueWriteEffects,
+  recalculateCollectionFlagsForIssues,
+  recalculatePreferredVariantForIssue,
+  recalculateStoryCollectionFlagsForFamilies,
+} from "./issue-materialize-write";
+import { updateStoryFilterFlagsForIssue } from "./story-filter-write";
 import { MarvelCrawlerService } from "./marvel-crawler";
 import {
   linkCoverIndividuals,
@@ -181,6 +187,21 @@ type ParentIssueResolution =
 
 type ParentIssuePreflightCache = Map<string, Promise<ParentIssueResolution>>;
 
+type BundleItemInput = {
+  position?: number | string | null;
+  rawTitle?: string | null;
+  addInfo?: string | null;
+  addinfo?: string | null;
+  containedIssue?: {
+    number?: string | null;
+    series?: {
+      title?: string | null;
+      volume?: number | string | null;
+      publisher?: PublisherRef | null;
+    } | null;
+  } | null;
+};
+
 type IssueInput = {
   id?: string | number | null;
   variantId?: string | number | null;
@@ -193,13 +214,26 @@ type IssueInput = {
   price?: number | null;
   currency?: string | null;
   comicguideid?: string | number | null;
+  gcdid?: string | number | null;
   legacy_number?: string | null;
   isbn?: string | null;
   limitation?: string | null;
   addinfo?: string | null;
   verified?: boolean;
   collected?: boolean;
+  cover?:
+    | string
+    | {
+        url?: string | null;
+        number?: number | null;
+        addinfo?: string | null;
+        individuals?: CrawledNamedType[];
+      }
+    | null;
+  individuals?: CrawledNamedType[];
+  arcs?: CrawledArcLike[];
   stories?: StoryInput[];
+  bundleItems?: BundleItemInput[];
   series?: {
     title?: string | null;
     volume?: number | null;
@@ -401,6 +435,9 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
             ...(item.comicguideid === undefined
               ? {}
               : { comicGuideId: normalizeBigInt(item.comicguideid) }),
+            ...(item.gcdid === undefined
+              ? {}
+              : { gcdId: normalizeBigInt(item.gcdid) }),
           },
         });
 
@@ -548,7 +585,17 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
             },
           });
 
+          if (parentIdsForDeletion.length > 0 || ownStoryIdsForDeletion.length > 0) {
+            await recalculateStoryCollectionFlagsForFamilies(
+              [...parentIdsForDeletion, ...ownStoryIdsForDeletion],
+              tx
+            );
+          }
+
           if (affectedIssueIdsForDeletion.length > 0) {
+            for (const affectedId of affectedIssueIdsForDeletion) {
+              await updateStoryFilterFlagsForIssue(Number(affectedId), tx);
+            }
             await recalculateCollectionFlagsForIssues(affectedIssueIdsForDeletion, tx);
           }
         } else {
@@ -638,11 +685,15 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
             ...(item.comicguideid === undefined
               ? {}
               : { comicGuideId: normalizeBigInt(item.comicguideid) }),
+            ...(item.gcdid === undefined
+              ? {}
+              : { gcdId: normalizeBigInt(item.gcdid) }),
           },
         });
       }
 
-      if (shouldSyncIssueStories(item, newPublisher.original)) {
+      const isConflictReparent = targetIssue && targetIssue.id !== resolvedExisting.id;
+      if (!isConflictReparent && shouldSyncIssueStories(item, newPublisher.original)) {
         await syncStoriesFromParentRefs(
           Number(updatedIssue.id),
           item,
@@ -951,7 +1002,17 @@ export async function deleteIssueByLookup(item: IssueInput, executor: PrismaExec
           },
         });
 
+        if (parentIdsForDeletion.length > 0 || ownStoryIdsForDeletion.length > 0) {
+          await recalculateStoryCollectionFlagsForFamilies(
+            [...parentIdsForDeletion, ...ownStoryIdsForDeletion],
+            tx
+          );
+        }
+
         if (affectedIssueIdsForDeletion.length > 0) {
+          for (const affectedId of affectedIssueIdsForDeletion) {
+            await updateStoryFilterFlagsForIssue(Number(affectedId), tx);
+          }
           await recalculateCollectionFlagsForIssues(affectedIssueIdsForDeletion, tx);
         }
       } else {
@@ -1040,6 +1101,7 @@ async function createIssueRecord(
       price: normalizeFloat(item.price),
       currency: normalizeOptionalText(item.currency) ?? "",
       comicGuideId: normalizeBigInt(item.comicguideid),
+      gcdId: normalizeBigInt(item.gcdid),
       isbn: normalizeOptionalText(item.isbn) ?? "",
       limitation: normalizeBigInt(item.limitation),
       addInfo: normalizeOptionalText(item.addinfo) ?? "",
@@ -1470,6 +1532,7 @@ async function findOrCrawlParentIssueRefs(
       number: parent.number,
       legacyNumber: normalizeText(crawledIssue.legacyNumber),
       fkSeries: series.id,
+      fkPublisher: publisher.id,
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -1555,6 +1618,7 @@ async function findOrCrawlParentIssueRefs(
           number: variantNumber,
           legacyNumber: normalizeText(crawledVariant.legacyNumber || crawledIssue.legacyNumber),
           fkSeries: series.id,
+          fkPublisher: publisher.id,
           createdAt: new Date(),
           updatedAt: new Date(),
         },
@@ -1637,7 +1701,10 @@ async function findOrCrawlParentIssueRefs(
         });
 
     await linkCoverIndividuals(createdVariantCover.id, variantCover.individuals || [], executor);
+    await recalculatePreferredVariantForIssue(variantParentIssue.id, executor);
   }
+
+  await recalculatePreferredVariantForIssue(createdIssue.id, executor);
 
   return [{ issueId: createdIssue.id }];
 }
@@ -1930,15 +1997,19 @@ async function syncBundleItems(
   executor: PrismaExecutor
 ) {
   const inputBundleItems = Array.isArray(item.bundleItems) ? item.bundleItems : [];
+  const normalizedVariantLabel = normalizeOptionalText(item.variant) ?? "";
 
-  // 1. Delete existing bundle items associated with this variant
-  // Or having matching versionLabel matching the variant label we are writing
+  // 1. Delete existing bundle items associated with this variant,
+  // or legacy unlinked bundle items (fkBundleVariant === null) with matching versionLabel
   await executor.issueBundleItem.deleteMany({
     where: {
       fkBundleIssue: BigInt(bundleIssueId),
       OR: [
         { fkBundleVariant: BigInt(bundleVariantId) },
-        { versionLabel: normalizeOptionalText(item.variant) ?? "" },
+        {
+          fkBundleVariant: null,
+          versionLabel: normalizedVariantLabel,
+        },
       ],
     },
   });

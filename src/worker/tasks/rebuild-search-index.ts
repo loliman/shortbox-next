@@ -1,5 +1,5 @@
 import type { Task } from "graphile-worker";
-import { runRebuildSearchIndex } from "../../core/rebuild-search-index";
+import { runRebuildSearchIndex } from "../../services/admin-maintenance-service";
 import { persistTaskResult } from "../task-results";
 import type { RebuildSearchIndexTaskPayload } from "../task-registry";
 

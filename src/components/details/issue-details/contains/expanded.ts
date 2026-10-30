@@ -34,6 +34,7 @@ export type ItemLike = {
   issue?: IssueLike | null;
   individuals?: PersonLike[] | null;
   appearances?: AppearanceLike[] | null;
+  [key: string]: unknown;
 };
 
 type ExpandedFilter = {

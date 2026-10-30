@@ -402,7 +402,7 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
         disableElevation: flavor === "mac",
       },
       styleOverrides: {
-        root: ({ theme }) => ({
+        root: () => ({
           borderRadius: flavor === "mac" ? "8px !important" : "999px !important",
           textTransform: "none",
           fontWeight: flavor === "mac" ? 500 : 600,
@@ -514,7 +514,7 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
     },
     MuiInputBase: {
       styleOverrides: {
-        root: ({ theme }) => ({
+        root: () => ({
           borderRadius: `${flavor === "mac" ? 10 : 12}px !important`,
         }),
       },

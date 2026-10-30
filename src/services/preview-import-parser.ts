@@ -403,18 +403,6 @@ function isHighlightedPdfColor(fillColor: string | undefined) {
   ].includes(normalized);
 }
 
-function isNeutralPdfColor(fillColor: string | undefined) {
-  const normalized = readTextValue(fillColor).toLowerCase();
-  return [
-    "#000000",
-    "#1a1a1a",
-    "#2b2b2b",
-    "#333333",
-    "#666666",
-    "#808080",
-  ].includes(normalized);
-}
-
 function shouldDiscardLayoutTitleRow(value: string, height: number | undefined, maxHeight: number) {
   const normalized = collapseDuplicatedTitlePhrase(normalizeTitle(value));
   if (!normalized) return true;
@@ -440,25 +428,6 @@ function shouldDiscardLayoutTitleRow(value: string, height: number | undefined, 
 
 function looksLikeCreatorCreditRow(value: string) {
   return value.includes("•") || value.includes("·");
-}
-
-function containsRepeatedTitlePhrase(value: string) {
-  const tokens = value.split(/\s+/).filter(Boolean);
-  if (tokens.length < 2) return false;
-
-  for (let patternLength = 1; patternLength <= Math.min(3, Math.floor(tokens.length / 2)); patternLength += 1) {
-    if (tokens.length % patternLength !== 0) continue;
-    const pattern = tokens.slice(0, patternLength);
-    if (
-      tokens.every((token, index) =>
-        normalizeLooseSearchValue(token) === normalizeLooseSearchValue(pattern[index % patternLength] || "")
-      )
-    ) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 function looksLikeDecorativeLetterWall(value: string) {
@@ -893,24 +862,6 @@ async function parseCodeAnchoredDrafts(
   }
 
   return attachDerivedVariantParents(drafts);
-}
-
-
-function collectMinimalMetadataLinesForIssueCode(lines: string[], issueCode: string) {
-  const codeLineIndex = lines.findIndex((line) => containsIssueCode(line, issueCode));
-  if (codeLineIndex < 0) return [];
-
-  const metadataLines = [lines[codeLineIndex] || ""];
-  const nextLine = lines[codeLineIndex + 1] || "";
-  if (DATE_PATTERN.test(nextLine)) {
-    metadataLines.push(nextLine);
-  }
-
-  return metadataLines.filter(Boolean);
-}
-
-function containsIssueCode(line: string, issueCode: string) {
-  return new RegExp(String.raw`\b${escapeRegExp(issueCode)}\b`).test(line);
 }
 
 async function buildDraft(input: {

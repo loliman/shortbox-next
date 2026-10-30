@@ -1,7 +1,9 @@
-import { prisma } from "../lib/prisma/client";
-import { updateStoryFilterFlagsForIssue } from "../lib/server/story-filter-write";
-import { handleIssueWriteEffects } from "../lib/server/issue-materialize-write";
-import { env } from "../lib/env";
+import "server-only";
+
+import { prisma } from "../prisma/client";
+import { updateStoryFilterFlagsForIssue } from "./story-filter-write";
+import { handleIssueWriteEffects } from "./issue-materialize-write";
+import { env } from "../env";
 
 const DEFAULT_BATCH_SIZE = 250;
 const DEFAULT_PARALLEL_CONCURRENCY = 5;

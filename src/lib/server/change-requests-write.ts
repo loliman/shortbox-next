@@ -95,7 +95,12 @@ export async function acceptChangeRequestById(id: unknown) {
       throw new Error("Change Request enthält keine gültigen Issue-Daten");
     }
 
-    const updatedIssueResult = await editIssue(parsed.item as Parameters<typeof editIssue>[0]);
+    const itemToEdit = {
+      ...parsed.item,
+      id: parsed.item.id ?? parsed.issue.id ?? String(entry.fkIssue),
+    };
+
+    const updatedIssueResult = await editIssue(itemToEdit as Parameters<typeof editIssue>[0]);
     if (!updatedIssueResult.success) {
       return updatedIssueResult;
     }

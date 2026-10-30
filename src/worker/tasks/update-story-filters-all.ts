@@ -1,5 +1,5 @@
 import type { Task } from "graphile-worker";
-import { runUpdateStoryFilters } from "../../core/update-story-filters";
+import { runUpdateStoryFilters } from "../../services/admin-maintenance-service";
 import { persistTaskResult } from "../task-results";
 import type { UpdateStoryFiltersTaskPayload } from "../task-registry";
 

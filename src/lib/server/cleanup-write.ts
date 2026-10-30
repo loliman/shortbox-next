@@ -1,6 +1,8 @@
+import "server-only";
+
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../lib/prisma/client";
-import { env } from "../lib/env";
+import { prisma } from "../prisma/client";
+import { env } from "../env";
 
 const MAX_REPORTED_ITEMS = 100;
 
@@ -44,9 +46,14 @@ type IssueRow = {
   fkSeries: number | null;
 };
 
-type CoverRow = {
+type VariantRow = {
   id: number;
   fkIssue: number | null;
+};
+
+type CoverRow = {
+  id: number;
+  fkVariant: number | null;
 };
 
 type StoryRow = {
@@ -362,6 +369,7 @@ export async function runCleanup(
         publishersRaw,
         seriesRaw,
         issuesRaw,
+        variantsRaw,
         coversRaw,
         storiesRaw,
         individualsRaw,
@@ -373,9 +381,12 @@ export async function runCleanup(
           select: { id: true, title: true, volume: true, fkPublisher: true },
         }),
         tx.issue.findMany({
-          select: { id: true, number: true, variant: true, fkSeries: true },
+          select: { id: true, number: true, preferredVariantLabel: true, fkSeries: true },
         }),
-        tx.cover.findMany({ select: { id: true, fkIssue: true } }),
+        tx.variant.findMany({
+          select: { id: true, fkIssue: true },
+        }),
+        tx.cover.findMany({ select: { id: true, fkVariant: true } }),
         tx.story.findMany({
           select: { id: true, number: true, fkIssue: true, fkParent: true, fkReprint: true },
         }),
@@ -398,12 +409,16 @@ export async function runCleanup(
       const issues: IssueRow[] = issuesRaw.map((row) => ({
         id: Number(row.id),
         number: row.number,
-        variant: row.variant || "",
+        variant: row.preferredVariantLabel || "",
         fkSeries: toInt(row.fkSeries),
+      }));
+      const variants: VariantRow[] = variantsRaw.map((row) => ({
+        id: Number(row.id),
+        fkIssue: toInt(row.fkIssue),
       }));
       const covers: CoverRow[] = coversRaw.map((row) => ({
         id: Number(row.id),
-        fkIssue: toInt(row.fkIssue),
+        fkVariant: toInt(row.fkVariant),
       }));
       const stories: StoryRow[] = storiesRaw.map((row) => ({
         id: Number(row.id),
@@ -571,17 +586,23 @@ export async function runCleanup(
       );
       markDeleted(step4IssueIds, activeIssueIds);
 
+      const activeVariantIds = new Set(
+        variants
+          .filter((variant) => variant.fkIssue != null && activeIssueIds.has(variant.fkIssue))
+          .map((variant) => variant.id)
+      );
+
       const step5CoverIds = covers
         .filter((cover) => activeCoverIds.has(cover.id))
         .filter((cover) => {
-          const issueId = toInt(cover.fkIssue);
-          return issueId == null || !activeIssueIds.has(issueId);
+          const variantId = toInt(cover.fkVariant);
+          return variantId == null || !activeVariantIds.has(variantId);
         })
         .map((cover) => cover.id);
       addStage(
         toStageResult("5) Covers without issue", step5CoverIds, (id) => {
           const cover = coverById.get(id);
-          return `Cover#${id} fk_issue=${cover?.fkIssue ?? "null"}`;
+          return `Cover#${id} fk_variant=${cover?.fkVariant ?? "null"}`;
         })
       );
       await deleteByIds(
@@ -698,7 +719,8 @@ export async function runCleanup(
       }
       throw error;
     });
-  } catch {
+  } catch (error) {
+    console.error("Error in runCleanup:", error);
     return null;
   }
 }

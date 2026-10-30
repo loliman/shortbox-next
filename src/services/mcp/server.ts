@@ -333,6 +333,8 @@ export function createMcpServer(): McpServer {
       has_only_print: z.boolean().optional().describe("Hat einzige Veröffentlichung"),
       series_is_complete: z.boolean().optional().describe("true = nur aus vollständig gesammelten Serien, false = nur aus unvollständigen (verhindert Reihen auseinanderreißen)"),
       original: z.boolean().optional().describe("true = US-Comics, false = deutsche Ausgaben"),
+      us_release_after: z.string().optional().describe("Filtert Ausgaben, sodass mindestens eine enthaltene US-Story ein Original-Release-Date ab diesem Datum (YYYY-MM) hat."),
+      cursor: z.string().optional().describe("Cursor (ID des letzten Eintrags) für Paginierung."),
       limit: z.number().int().min(1).max(200).optional().describe("Max. Ergebnisse (Standard: 50)"),
     },
     async (params) => {

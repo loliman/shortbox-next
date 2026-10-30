@@ -21,4 +21,16 @@ describe("mcp-curation-sources-read normalization", () => {
     const t2 = sanitizeComparisonTitle('  "der goblin kehrt zurück!"  ');
     expect(t1).toBe(t2);
   });
+
+  it("should_normalize_german_orthography_ampersands_outer_brackets_and_part_counters_per_agents_md", () => {
+    expect(sanitizeComparisonTitle("Dreißig")).toBe(sanitizeComparisonTitle("Dreissig"));
+    expect(sanitizeComparisonTitle("(Tot - Teil 2)")).toBe(sanitizeComparisonTitle("Tot, Teil 2"));
+    expect(sanitizeComparisonTitle("Blitz & Donner")).toBe(sanitizeComparisonTitle("Blitz und Donner"));
+    expect(sanitizeComparisonTitle("Teil eins")).toBe(sanitizeComparisonTitle("Teil 1"));
+    expect(sanitizeComparisonTitle("Kapitel zwei (1/2)")).toBe(sanitizeComparisonTitle("Kapitel 2"));
+    expect(sanitizeComparisonTitle("Spider-Man's Rache")).toBe(sanitizeComparisonTitle("Spider-Mans Rache"));
+    expect(normalizeCurationString("Michael Strittmater")).toBe(
+      normalizeCurationString("Michael Strittmatter")
+    );
+  });
 });

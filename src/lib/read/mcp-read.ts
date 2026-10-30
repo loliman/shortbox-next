@@ -49,6 +49,12 @@ export type McpIssueRow = {
     hasExclusiveStory: boolean;
     hasOtherOnlyTb: boolean;
   };
+  usOriginals?: {
+    title: string;
+    volume: number;
+    number: string;
+    releaseDate: string | null;
+  }[];
 };
 
 export type McpSeriesDetails = McpSeriesRow & {
@@ -251,8 +257,10 @@ export async function mcpListIssues(params: {
   us_series_start_year_from?: number;
   /** Filter German issues so that ALL stories have a parent from a US series starting <= this year */
   us_series_start_year_to?: number;
+  us_release_after?: string; // YYYY-MM
+  cursor?: string;
   limit?: number;
-}): Promise<McpIssueRow[]> {
+}): Promise<{ data: McpIssueRow[]; nextCursor: string | null }> {
   // Step 1: Optionally resolve series_is_complete filter
   let seriesIdFilter: bigint[] | undefined;
   if (params.series_is_complete != null) {
@@ -280,7 +288,7 @@ export async function mcpListIssues(params: {
         .filter((s) => !completeIds.has(String(s.id)))
         .map((s) => s.id);
     }
-    if (seriesIdFilter.length === 0) return [];
+    if (seriesIdFilter.length === 0) return { data: [], nextCursor: null };
   }
 
   // Build US-series-year filter
@@ -317,6 +325,10 @@ export async function mcpListIssues(params: {
     variantWhere.push({ NOT: { variants: { every: { format: { in: params.exclude_formats } } } } });
   }
 
+  const usReleaseDateFilter = params.us_release_after ? new Date(`${params.us_release_after}-01`) : undefined;
+
+  const takeLimit = Math.min(params.limit ?? 50, 200);
+
   const issues = await prisma.issue.findMany({
     where: {
       AND: [
@@ -347,6 +359,29 @@ export async function mcpListIssues(params: {
               { NOT: { stories: { some: { OR: failingStoryConditions } } } },
             ]
           : []),
+        // US release date filter
+        ...(usReleaseDateFilter
+          ? [
+              {
+                stories: {
+                  some: {
+                    parent: {
+                      issue: {
+                        variants: {
+                          some: {
+                            OR: [
+                              { releaseDate: { gte: usReleaseDateFilter } },
+                              { releaseDate: null },
+                            ]
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            ]
+          : []),
       ],
     },
     select: {
@@ -367,18 +402,63 @@ export async function mcpListIssues(params: {
         },
       },
       variants: preferredVariantSelect,
+      stories: {
+        select: {
+          parent: {
+            select: {
+              issue: {
+                select: {
+                  title: true,
+                  number: true,
+                  series: { select: { title: true, volume: true } },
+                  variants: {
+                    select: { releaseDate: true },
+                    orderBy: { releaseDate: "asc" },
+                    take: 1,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     },
     orderBy: [
       { series: { publisher: { name: "asc" } } },
       { series: { title: "asc" } },
       { numberNumeric: "asc" },
       { number: "asc" },
+      { id: "asc" }
     ],
-    take: Math.min(params.limit ?? 50, 200),
+    take: takeLimit + 1, // Fetch one extra to determine nextCursor
+    skip: params.cursor ? 1 : 0,
+    cursor: params.cursor ? { id: BigInt(params.cursor) } : undefined,
   });
 
-  return issues.map((i) => {
-    const v = i.variants[0] ?? null;
+  const hasNextPage = issues.length > takeLimit;
+  const dataIssues = hasNextPage ? issues.slice(0, -1) : issues;
+  const nextCursor = hasNextPage ? String(dataIssues[dataIssues.length - 1].id) : null;
+
+  const data = dataIssues.map((i) => {
+    const v = (params.collected ? i.variants.find((vx) => vx.collected === true) : i.variants[0]) ?? i.variants[0] ?? null;
+
+    // Extract unique US originals
+    const usOriginalsMap = new Map<string, NonNullable<McpIssueRow["usOriginals"]>[0]>();
+    for (const story of i.stories) {
+      const parentIssue = story.parent?.issue;
+      if (parentIssue) {
+        const key = `${parentIssue.series?.title ?? ""}-${parentIssue.series?.volume ?? 0}-${parentIssue.number}`;
+        if (!usOriginalsMap.has(key)) {
+          usOriginalsMap.set(key, {
+            title: parentIssue.title || parentIssue.series?.title || "",
+            volume: Number(parentIssue.series?.volume ?? 0),
+            number: parentIssue.number,
+            releaseDate: formatDate(parentIssue.variants?.[0]?.releaseDate),
+          });
+        }
+      }
+    }
+
     return {
       id: Number(i.id),
       series: i.series?.title ?? "",
@@ -399,8 +479,11 @@ export async function mcpListIssues(params: {
         hasExclusiveStory: i.hasExclusiveStory,
         hasOtherOnlyTb: i.hasOtherOnlyTb,
       },
+      usOriginals: Array.from(usOriginalsMap.values()),
     };
   });
+
+  return { data, nextCursor };
 }
 
 // ── get_series_details ───────────────────────────────────────────────────────
@@ -1228,6 +1311,28 @@ export async function mcpResolveStoryPublications(params: {
                   variants: { select: { collected: true, format: true } },
                 },
               },
+              children: {
+                select: {
+                  id: true,
+                  title: true,
+                  issue: {
+                    select: {
+                      id: true,
+                      number: true,
+                      title: true,
+                      series: {
+                        select: {
+                          id: true,
+                          title: true,
+                          volume: true,
+                          publisher: { select: { name: true, original: true } },
+                        },
+                      },
+                      variants: { select: { collected: true, format: true } },
+                    },
+                  },
+                },
+              },
             },
           },
           children: {
@@ -1346,6 +1451,11 @@ export async function mcpResolveStoryPublications(params: {
       if (story.parent?.issue) {
         registerMatch(story.parent.issue, storyLabel);
       }
+      if (story.parent?.children) {
+        for (const sibling of story.parent.children) {
+          if (sibling.issue) registerMatch(sibling.issue, storyLabel);
+        }
+      }
       for (const reprint of story.reprintedBy) {
         if (reprint.issue) registerMatch(reprint.issue, storyLabel);
       }
@@ -1424,8 +1534,10 @@ export async function mcpAuditPublicationHealth(params: {
     ...(params.series_id ? { fkSeries: BigInt(params.series_id) } : {}),
     ...(params.publisher_pattern
       ? {
-          publisher: {
-            name: { contains: params.publisher_pattern, mode: "insensitive" },
+          series: {
+            publisher: {
+              name: { contains: params.publisher_pattern, mode: "insensitive" },
+            },
           },
         }
       : {}),
@@ -1635,7 +1747,7 @@ export async function mcpAuditPublicationHealth(params: {
 
         // Translator check on first print
         const translators = st.individuals.filter((i) => i.type.toUpperCase() === "TRANSLATOR");
-        if (iss.hasFirstPrint && translators.length === 0) {
+        if (st.firstApp && translators.length === 0) {
           findings.push({
             rule: "MISSING_TRANSLATOR",
             severity: "WARNING",
@@ -2179,8 +2291,10 @@ export async function mcpFindUpgradeCandidates(params: {
     where: {
       ...(params.publisher_pattern
         ? {
-            publisher: {
-              name: { contains: params.publisher_pattern, mode: "insensitive" },
+            series: {
+              publisher: {
+                name: { contains: params.publisher_pattern, mode: "insensitive" },
+              },
             },
           }
         : {}),

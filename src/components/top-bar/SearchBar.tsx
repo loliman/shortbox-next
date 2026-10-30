@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Backdrop from "@mui/material/Backdrop";
-import Portal from "@mui/material/Portal";
 import CircularProgress from "@mui/material/CircularProgress";
 import TextField from "@mui/material/TextField";
 import InputAdornment from "@mui/material/InputAdornment";
@@ -32,7 +31,6 @@ import {
   validateQuery,
   type SerializedFilter,
   type RenderChipToken,
-  type ParsedQueryToken,
 } from "../../lib/filter-query-syntax";
 import { parseFilterValues, createDefaultFilterValues } from "../filter/defaults";
 import { serializeFilterValues } from "../filter/serialize";
@@ -51,9 +49,6 @@ type NavigatorWithUserAgentData = Navigator & {
 };
 
 const MIN_QUERY_LENGTH = 2;
-const RESULT_ROW_HEIGHT = 44;
-const RESULT_PANEL_MAX_HEIGHT = 911;
-const RESULT_PANEL_BOTTOM_BUFFER = 12;
 
 interface CommandGroup {
   category: string;
@@ -215,7 +210,6 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   // ---------------------------------------------------------------------------
   const [expertValue, setExpertValue] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [resetKey, setResetKey] = useState(0);
   const [activeCategory, setActiveCategory] = useState("Allgemein & Nummer");
   const expertDismissedRef = useRef(false);
   const editorContainerRef = useRef<HTMLDivElement>(null);
@@ -437,11 +431,6 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   const resolvedOptions = shortQuery ? [] : options;
   const resolvedLoading = shortQuery ? false : loading;
   const resolvedError = shortQuery ? null : error;
-  const resultRows = Math.max(1, resolvedOptions.length);
-  const resultsPanelHeight = Math.min(
-    RESULT_PANEL_MAX_HEIGHT,
-    resultRows * RESULT_ROW_HEIGHT + RESULT_PANEL_BOTTOM_BUFFER
-  );
   const getResultsSurfaceColor = (theme: Theme) =>
     theme.vars?.palette.background.paper ?? theme.palette.background.paper;
 
@@ -465,7 +454,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   );
 
   const activateExpertMode = useCallback(
-    (sourceTokens: RenderChipToken[]) => {
+    () => {
       if (unmountTimeoutRef.current) {
         clearTimeout(unmountTimeoutRef.current);
         unmountTimeoutRef.current = null;
@@ -488,15 +477,12 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   );
 
   const exitExpertMode = useCallback(
-    (keepActive?: boolean, skipReset?: boolean) => {
+    (keepActive?: boolean) => {
       setFocused((wasFocused) => {
         if (!wasFocused) return false;
 
         if (document.activeElement instanceof HTMLElement) {
           document.activeElement.blur();
-        }
-        if (!skipReset) {
-          setResetKey((prev) => prev + 1);
         }
 
         if (unmountTimeoutRef.current) {
@@ -532,7 +518,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       const payload = rawQueryToPayload(rawQuery, us);
       ownProps.onFilterChange?.(payload);
       const hasContent = rawQuery.trim().length > 0;
-      exitExpertMode(hasContent, true);
+      exitExpertMode(hasContent);
     },
     [us, ownProps, exitExpertMode]
   );
@@ -772,7 +758,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       >
         {/* Main search + filter chip area */}
         <Box
-          sx={(theme) => ({
+          sx={{
             flex: 1,
             minWidth: 0,
             position: "relative",
@@ -792,7 +778,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               "--shortbox-search-border": "rgba(255, 255, 255, 0.35)",
               "--shortbox-search-border-hover": "rgba(255, 255, 255, 0.55)",
             },
-          })}
+          }}
         >
           {expertModeActive ? (
             <Box sx={expertBoxSx} ref={editorContainerRef}>
@@ -1259,7 +1245,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                 if (reason !== "input" && reason !== "clear") return;
                 // "/" at the start activates expert mode
                 if (value.startsWith("/")) {
-                  activateExpertMode(filterTokens);
+                  activateExpertMode();
                   return;
                 }
                 setPattern(value);
@@ -1276,7 +1262,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               onFocus={(e) => {
                 // If filter is active and user didn't explicitly dismiss expert mode, activate it
                 if (filterTokens.length > 0 && !expertDismissedRef.current) {
-                  activateExpertMode(filterTokens);
+                  activateExpertMode();
                   return;
                 }
                 handleNormalFocus(e, true);
@@ -1410,7 +1396,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                     {...restParams}
                     variant="outlined"
                     autoFocus={Boolean(ownProps.autoFocus)}
-                    sx={(theme) => ({
+                    sx={{
                       "& .MuiOutlinedInput-root": {
                         backgroundColor: "var(--shortbox-search-bg) !important",
                         color: "var(--shortbox-search-color)",
@@ -1423,7 +1409,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                         fontWeight: 500,
                         opacity: "1 !important",
                       },
-                    })}
+                    }}
                     slotProps={{
                       htmlInput: {
                         ...inputProps,

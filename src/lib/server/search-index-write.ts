@@ -1,10 +1,12 @@
+import "server-only";
+
 import { Prisma } from "@prisma/client";
-import { prisma } from "../lib/prisma/client";
+import { prisma } from "../prisma/client";
 import {
   createNodeIssueLabel,
   createNodeSeriesLabel,
-} from "../util/dbFunctions";
-import { generateSeoUrl } from "../lib/routes/hierarchy";
+} from "../../util/dbFunctions";
+import { generateSeoUrl } from "../routes/hierarchy";
 
 type SearchIndexInsertRow = {
   node_type: "publisher" | "series" | "issue";

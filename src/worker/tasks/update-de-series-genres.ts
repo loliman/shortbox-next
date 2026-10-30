@@ -1,5 +1,5 @@
 import type { Task } from "graphile-worker";
-import { runUpdateDeSeriesGenres } from "../../core/update-de-series-genres";
+import { runUpdateDeSeriesGenres } from "../../services/admin-maintenance-service";
 import { persistTaskResult } from "../task-results";
 import type { UpdateDeSeriesGenresTaskPayload } from "../task-registry";
 

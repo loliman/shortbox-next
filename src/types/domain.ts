@@ -124,6 +124,7 @@ export interface Issue {
   arcs?: NullableNodeList<Arc>;
   stories?: NullableNodeList<Story>;
   variants?: NullableNodeList<Variant>;
+  bundleItems?: Array<Record<string, unknown>> | null;
   createdat?: string | null;
   updatedat?: string | null;
   series: Series;

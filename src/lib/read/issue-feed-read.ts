@@ -12,7 +12,6 @@ import {
   normalizeSortDirection,
   normalizeSortField,
   normalizeText,
-  pickPreferredIssueVariant,
   serializeNavbarIssue,
   serializePreviewIssue,
   sortLastEditedRows,

@@ -208,12 +208,16 @@ export const AppDarkIcon = ({ flavor = "mac", ...props }: DynamicIconProps) => {
   return flavor === "mac" ? <SFDark {...props} /> : <DarkModeOutlinedIcon {...props} />;
 };
 
-export const AppAppleIcon = ({ flavor = "mac", ...props }: DynamicIconProps) => {
-  return <AppleIcon {...props} />;
+export const AppAppleIcon = (props: DynamicIconProps) => {
+  const { flavor, ...svgProps } = props;
+  void flavor;
+  return <AppleIcon {...svgProps} />;
 };
 
-export const AppAndroidIcon = ({ flavor = "mac", ...props }: DynamicIconProps) => {
-  return <AndroidIcon {...props} />;
+export const AppAndroidIcon = (props: DynamicIconProps) => {
+  const { flavor, ...svgProps } = props;
+  void flavor;
+  return <AndroidIcon {...svgProps} />;
 };
 
 export const AppClearIcon = ({ flavor = "mac", ...props }: DynamicIconProps) => {

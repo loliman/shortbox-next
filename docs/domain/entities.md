@@ -290,7 +290,7 @@ Implementation caution:
 ## Rules Agents Must Not Assume
 
 - `de` and `us` are not language locales.
-- A variant is not a separate entity type.
+- Physical edition attributes (`format`, `variantLabel`, `price`, `releaseDate`, `collected`, `covers`) live on `Variant`, while `Story` and `Arc` links live on `Issue`.
 - Issue number is not a numeric field in domain logic.
 - Shared entities are not duplicated per scope.
 - Story parent/child links and reprint links are different relationships.

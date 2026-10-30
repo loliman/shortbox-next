@@ -39,9 +39,8 @@ Dependencies should generally point **downwards**.
 - `src/services/` → may use `src/lib/`, `src/util/`, `src/types/`
 - `src/lib/` → may use `src/util/`, `src/types/`
 - `src/util/` → must not import from `src/services/`, `src/lib/`, `src/components/`, or `app/`
-- `src/core/` is legacy. Do not add new code there.
 
-This is a **guideline**, not a rigid compile-time rule, but new code must follow it.
+This is enforced via `eslint-plugin-boundaries` and must be followed by all new and refactored code.
 
 ---
 
@@ -122,7 +121,7 @@ Services:
 
 **Examples:**
 - src/services/filter-service.ts
-- src/services/story-service.ts
+- src/services/admin-maintenance-service.ts
 - src/services/user-service.ts
 - src/services/marvel-crawler-service.ts
 - src/services/filter/*
@@ -182,14 +181,6 @@ Async tasks and maintenance jobs.
 ## `src/types/`
 
 Shared TypeScript types only. No implementation logic.
-
----
-
-## `src/core/` – Legacy
-
-Legacy code.  
-Do not add new files here.  
-When touching files in `src/core/`, migrate logic to the correct layer if possible.
 
 ---
 
@@ -277,10 +268,10 @@ For non-trivial tasks, follow this workflow:
 
 Be extra careful when modifying these areas:
 
-- `src/core/`
-- `src/util/filter-updater.ts`
 - `src/lib/server/issues-write.ts`
-- older route handlers in `app/api/`
+- `src/lib/server/issue-materialize-write.ts`
+- `src/lib/server/story-filter-write.ts`
+- `src/lib/read/filter-read.ts`
 - legacy filter parsing paths
 
 When working in these areas:
@@ -293,7 +284,7 @@ When working in these areas:
 # Comic Data Curation & Multi-Source Reconciliation
 
 When curating, importing, or migrating comic issue, story, or individual data:
-- Always use the `.agents/skills/comic-data-curator/` skill and its reconciliation engine.
+- Always use the `.agents/skills/shortbox/` skill and the MCP curation tools (`src/services/mcp/tools/curation-dossier.ts`).
 - **Universal Per-Issue Curation Loop:** Curation ALWAYS proceeds strictly issue by issue (atomic process): The agent takes a single issue, reconciles it against all external sources (UHBMCC, GCD, etc.), decides autonomously (on normalized consensus) or records non-decisions (on conflict), documents the result, and only then proceeds to the next issue.
   - **Uniformity:** The process is ALWAYS identical for every issue.
   - **Parallelization:** Parallel processing is explicitly allowed (e.g. across issues or series using subagents/workers), but every issue must undergo the complete, isolated 4-step cycle.

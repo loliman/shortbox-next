@@ -187,6 +187,21 @@ describe("buildDirectIssueFilterWhere – fallback gating", () => {
     }
   });
 
+  it("should_return_null_when_custom_ID_list_filter_is_nested_inside_ast", () => {
+    const where = buildDirectIssueFilterWhere(
+      makeFilter({
+        __ast: {
+          operator: "and",
+          operands: [
+            { us: false, firstPrint: true },
+            { us: false, onlySellingList: true },
+          ],
+        },
+      })
+    );
+    expect(where).toBeNull();
+  });
+
   it("should_handle_materialized_collection_flags_in_direct_path", () => {
     const flags = [
       "onlyNotCollectedNoOwnedVariants",

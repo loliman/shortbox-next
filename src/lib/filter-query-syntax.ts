@@ -1053,12 +1053,6 @@ function toTitleCase(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 }
 
-function normalizeCompare(raw: string): CompareOp | undefined {
-  if (raw === ">=" || raw === "<=" || raw === ">" || raw === "<" || raw === "=") return raw;
-  if (raw === "") return "=";
-  return undefined;
-}
-
 function dedupeByName<T extends { name?: string; title?: string }>(items: T[]): T[] {
   const seen = new Set<string>();
   return items.filter((item) => {
@@ -1143,7 +1137,8 @@ function mergeIndividualsList(a: FieldItem[], b: FieldItem[]): FieldItem[] {
   return result;
 }
 
-function resetToDefaults(val: FilterValues): FilterValues {
+function resetToDefaults(_val?: FilterValues): FilterValues {
+  void _val;
   return {
     formats: [],
     withVariants: false,

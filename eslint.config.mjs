@@ -9,6 +9,7 @@ const eslintConfig = [
     ignores: [
       ".next/**",
       "dist/**",
+      "coverage/**",
       "node_modules/**",
       "next-env.d.ts",
       "scratch/**",
@@ -30,8 +31,7 @@ const eslintConfig = [
         { type: "services", pattern: "src/services/**" },
         { type: "lib", pattern: "src/lib/**" },
         { type: "util", pattern: "src/util/**" },
-        { type: "types", pattern: "src/types/**" },
-        { type: "core", pattern: "src/core/**" }
+        { type: "types", pattern: "src/types/**" }
       ]
     }
   },
@@ -39,18 +39,18 @@ const eslintConfig = [
     rules: {
       "boundaries/dependencies": [2, {
         default: "allow",
-        rules: [
+        policies: [
           {
-            from: { type: "services" },
-            disallow: { to: { type: ["app", "components"] } },
+            from: { element: { type: "services" } },
+            disallow: { to: { element: { type: ["app", "components"] } } },
           },
           {
-            from: { type: "lib" },
-            disallow: { to: { type: ["app", "components", "services"] } },
+            from: { element: { type: "lib" } },
+            disallow: { to: { element: { type: ["app", "components", "services"] } } },
           },
           {
-            from: { type: "util" },
-            disallow: { to: { type: ["app", "components", "services", "lib"] } },
+            from: { element: { type: "util" } },
+            disallow: { to: { element: { type: ["app", "components", "services", "lib"] } } },
           },
         ]
       }]

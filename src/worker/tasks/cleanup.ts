@@ -1,5 +1,5 @@
 import { Task } from "graphile-worker";
-import { runCleanup } from "../../core/cleanup";
+import { runCleanup } from "../../services/admin-maintenance-service";
 import { persistTaskResult } from "../task-results";
 import { CleanupTaskPayload } from "../task-registry";
 

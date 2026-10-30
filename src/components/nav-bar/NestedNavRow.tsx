@@ -9,7 +9,6 @@ import IconButton from "@mui/material/IconButton";
 import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Tooltip from "@mui/material/Tooltip";
 import { getDepthPadding } from "./listTreeUtils";
 
@@ -44,7 +43,7 @@ export const NestedRow = React.memo(function NestedRow(props: Readonly<NestedRow
       selected={props.selected ?? false}
       disabled={props.disabled}
       onClick={handleClick}
-      sx={(theme) => ({
+      sx={{
         minWidth: 0,
         pr: 1,
         py: props.depth === 0 ? "4px" : props.depth === 1 ? "2px" : "1px",
@@ -52,7 +51,7 @@ export const NestedRow = React.memo(function NestedRow(props: Readonly<NestedRow
         "& .MuiListItemText-primary": {
           fontSize: props.depth === 0 ? "0.92rem" : props.depth === 1 ? "0.85rem" : "0.8rem",
         },
-      })}
+      }}
     >
       <ListItemText
         primary={props.label}

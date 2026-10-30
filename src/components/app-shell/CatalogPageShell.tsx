@@ -5,7 +5,7 @@ import FooterLinks from "../footer/FooterLinks";
 import LayoutChromeClient from "../LayoutChromeClient";
 import AddFab from "../fab/AddFab";
 import ErrorFab from "../fab/ErrorFab";
-import { COMPACT_BOTTOM_BAR_CLEARANCE, getNavDrawerWidth } from "../layoutMetrics";
+import { getNavDrawerWidth } from "../layoutMetrics";
 import { getInitialResponsiveGuess, RESPONSIVE_GUESS_COOKIE_NAME } from "../../app/responsiveGuess";
 import { countChangeRequests } from "../../lib/read/issue-read";
 import { readHasActivePreviewImportQueue } from "../../lib/read/preview-import-read";
@@ -92,9 +92,7 @@ function getShellOverflow(lockViewportHeight: boolean) {
 
 function getShellPadding(
   showNavigation: boolean,
-  initialNavGutter: string,
-  initialNavOffset: string,
-  staticDesktopSidePadding: string
+  initialNavOffset: string
 ) {
   return {
     pl: 0,
@@ -122,14 +120,10 @@ export default async function CatalogPageShell(props: Readonly<CatalogPageShellP
     readInitialNavLayout(showNavigation),
   ]);
   const initialNavOffset = initialNavLayout.offset;
-  const initialNavGutter = initialNavLayout.gutter;
-  const staticDesktopSidePadding = `${getNavDrawerWidth(false) / 2 + 8}px`;
   const shellOverflow = getShellOverflow(lockViewportHeight);
   const shellPadding = getShellPadding(
     showNavigation,
-    initialNavGutter,
-    initialNavOffset,
-    staticDesktopSidePadding
+    initialNavOffset
   );
 
   return (

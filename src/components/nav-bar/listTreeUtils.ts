@@ -79,7 +79,8 @@ export function createIssueSeriesLabel(issueNode: IssueNode, us: boolean): strin
   return seriesTitle;
 }
 
-export function createSidebarIssueLabel(issueNode: IssueNode, us: boolean): string {
+export function createSidebarIssueLabel(issueNode: IssueNode, _us?: boolean): string {
+  void _us;
   const number = issueNode.number ? `#${issueNode.number}` : "";
   const legacyLabel = getLegacyNumberLabel(issueNode);
   const issueTitle =

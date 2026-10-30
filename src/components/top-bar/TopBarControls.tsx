@@ -16,8 +16,6 @@ import {
   AppLogoutIcon,
   AppLightIcon,
   AppDarkIcon,
-  AppAppleIcon,
-  AppAndroidIcon,
 } from "../generic/Icons";
 import { useThemeModeContext } from "../generic/AppContext";
 import { buildRouteHref } from "../generic/routeHref";

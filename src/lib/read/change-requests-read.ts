@@ -138,23 +138,42 @@ type ChangeRequestIssueRow = Prisma.IssueGetPayload<{
   };
 }>;
 
-function formatIssueRowForChangeRequest(row: ChangeRequestIssueRow): Record<string, unknown> {
-  const preferredVariant = row.variants[0] ?? null;
+function formatIssueRowForChangeRequest(
+  row: ChangeRequestIssueRow,
+  targetVariantId?: unknown,
+  targetFormat?: unknown,
+  targetVariantLabel?: unknown
+): Record<string, unknown> {
+  const matchedVariant =
+    (targetVariantId != null
+      ? row.variants.find((v) => String(v.id) === String(targetVariantId))
+      : undefined) ??
+    (targetFormat != null
+      ? row.variants.find(
+          (v) =>
+            normalizeRecordString(v.format) === normalizeRecordString(targetFormat) &&
+            normalizeRecordString(v.variantLabel) === normalizeRecordString(targetVariantLabel)
+        )
+      : undefined) ??
+    row.variants[0] ??
+    null;
 
   return {
     id: Number(row.id),
+    variantId: matchedVariant ? String(matchedVariant.id) : undefined,
     title: normalizeRecordString(row.title),
     number: normalizeRecordString(row.number),
-    format: normalizeRecordString(preferredVariant?.format),
-    variant: normalizeRecordString(preferredVariant?.variantLabel),
-    releasedate: normalizeIssueReleaseDate(preferredVariant?.releaseDate),
-    pages: Number(preferredVariant?.pages || 0),
-    price: preferredVariant?.price ? Number(preferredVariant.price) : 0,
-    currency: normalizeRecordString(preferredVariant?.currency),
-    isbn: normalizeRecordString(preferredVariant?.isbn),
-    limitation: normalizeRecordString(preferredVariant?.limitation),
-    comicguideid: Number(preferredVariant?.comicGuideId || 0),
-    addinfo: normalizeRecordString(preferredVariant?.addInfo),
+    format: normalizeRecordString(matchedVariant?.format),
+    variant: normalizeRecordString(matchedVariant?.variantLabel),
+    releasedate: normalizeIssueReleaseDate(matchedVariant?.releaseDate),
+    pages: Number(matchedVariant?.pages || 0),
+    price: matchedVariant?.price ? Number(matchedVariant.price) : 0,
+    currency: normalizeRecordString(matchedVariant?.currency),
+    isbn: normalizeRecordString(matchedVariant?.isbn),
+    limitation: normalizeRecordString(matchedVariant?.limitation),
+    comicguideid: Number(matchedVariant?.comicGuideId || 0),
+    gcdid: Number(matchedVariant?.gcdId || 0),
+    addinfo: normalizeRecordString(matchedVariant?.addInfo),
     series: {
       title: normalizeRecordString(row.series?.title),
       volume: Number(row.series?.volume || 0),
@@ -260,13 +279,22 @@ export async function readChangeRequests(options?: { order?: string | null; dire
     },
   });
 
-  const formattedIssuesByIssueId = new Map<string, Record<string, unknown>>();
+  const issueRowsById = new Map<string, ChangeRequestIssueRow>();
   for (const row of issues) {
-    formattedIssuesByIssueId.set(String(row.id), formatIssueRowForChangeRequest(row));
+    issueRowsById.set(String(row.id), row);
   }
 
   return rows.map((entry) => {
-    const loadedIssue = formattedIssuesByIssueId.get(String(entry.fkIssue)) || null;
+    const rawRow = issueRowsById.get(String(entry.fkIssue));
+    const changeItem = extractChangeRequestItem(entry.changeRequest);
+    const loadedIssue = rawRow
+      ? formatIssueRowForChangeRequest(
+          rawRow,
+          changeItem?.variantId,
+          changeItem?.format,
+          changeItem?.variant
+        )
+      : null;
     return {
       id: String(entry.id),
       issueId: String(entry.fkIssue),

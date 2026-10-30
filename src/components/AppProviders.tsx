@@ -8,7 +8,7 @@ import { SnackbarProvider } from "notistack";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ThemeModeProvider, { NavigationFeedbackContext } from "./generic/AppContext";
-import { appTheme, getAppTheme, type AppThemeMode } from "../app/theme";
+import { getAppTheme, type AppThemeMode } from "../app/theme";
 import {
   RESPONSIVE_GUESS_COOKIE_NAME,
   serializeResponsiveGuess,

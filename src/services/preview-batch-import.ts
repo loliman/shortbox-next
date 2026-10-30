@@ -1,12 +1,24 @@
 import type {
+  PreviewImportDraft,
   PreviewImportQueue,
   StagedDraftStatus,
   StagedPreviewDraft,
   StagedPreviewImport,
 } from "../types/preview-import";
 import { classifyDraftForMarvelScope } from "./preview-marvel-filter";
-
-import { extractExplicitVariantLabel } from "./preview-import-parser";
+import { extractExplicitVariantLabel, parsePreviewImportQueue } from "./preview-import-parser";
+import {
+  readStagedPreviewImport,
+  saveStagedPreviewImport,
+} from "../lib/server/preview-import-session";
+import {
+  readDeSeriesByTitle,
+  readUsSeriesByTitle,
+  findDeSeriesForBatchImport,
+  checkDeIssueExists,
+} from "../lib/read/preview-import-read";
+import { extractTextFromPdfBuffer } from "../lib/server/pdf-text-extract";
+import { extractPdfLayoutFromBuffer } from "../lib/server/pdf-layout-extract";
 
 export interface PreviewSeriesIssueMatcher {
   findDeSeries(
@@ -246,5 +258,171 @@ export async function syncStagedImportWithDatabase(
   staged.newSeriesCount = newSeriesCount;
   staged.duplicateCount = duplicateCount;
   staged.updatedAt = new Date().toISOString();
+}
+
+export async function toggleStagedPreviewDraftSelection(
+  draftId: string,
+  selected?: boolean
+): Promise<StagedPreviewImport | null> {
+  const staged = await readStagedPreviewImport();
+  if (!staged) return null;
+
+  const draft = staged.drafts.find((d) => d.id === draftId);
+  if (draft) {
+    draft.selected = selected !== undefined ? selected : !draft.selected;
+    await saveStagedPreviewImport(staged);
+  }
+  return staged;
+}
+
+export async function updateStagedPreviewDraftValues(
+  draftId: string,
+  values: Partial<PreviewImportDraft["values"]>
+): Promise<{ staged: StagedPreviewImport; draft: StagedPreviewDraft } | { error: string; status: number }> {
+  const staged = await readStagedPreviewImport();
+  if (!staged) {
+    return { error: "Kein Import gefunden", status: 404 };
+  }
+  const draft = staged.drafts.find((d) => d.id === draftId);
+  if (!draft) {
+    return { error: "Draft nicht gefunden", status: 404 };
+  }
+
+  const v = values || {};
+  const targetVolume = Number(
+    v.series?.volume != null
+      ? v.series.volume
+      : draft.rawDraft.values?.series?.volume != null
+      ? draft.rawDraft.values.series.volume
+      : draft.series.volume || 1
+  );
+
+  draft.rawDraft.values = {
+    ...draft.rawDraft.values,
+    ...v,
+    series: {
+      ...draft.rawDraft.values.series,
+      ...v.series,
+      volume: targetVolume,
+    },
+  };
+
+  // Synchronize derived display fields
+  const seriesTitle = (v.series?.title || draft.series.title || "").trim();
+  const existingSeries = seriesTitle ? await findDeSeriesForBatchImport(seriesTitle, targetVolume) : null;
+  const isVariant = Boolean(draft.parentDraftId || v.variant);
+  draft.isVariant = isVariant;
+
+  const storiesList = Array.isArray(v.stories) ? v.stories : draft.rawDraft.values.stories || [];
+  const parsedPrice = v.price ? parseFloat(String(v.price).replace(",", ".")) : undefined;
+
+  let status: typeof draft.status = draft.status;
+  let statusMessage: string | undefined = undefined;
+
+  if (existingSeries) {
+    const issueNum = String(v.number ?? draft.issue.number ?? "");
+    const format = v.format ?? draft.issue.format;
+    const variant = v.variant ?? draft.issue.variant;
+    const alreadyExists = await checkDeIssueExists(existingSeries.id, issueNum, format, variant);
+    if (alreadyExists) {
+      status = "DUPLICATE";
+      draft.selected = false;
+      const formatInfo = format ? ` (${format}${variant ? ` ${variant}` : ""})` : "";
+      statusMessage = `Ausgabe #${issueNum}${formatInfo} existiert bereits in ${existingSeries.title}`;
+    } else {
+      status = "READY";
+      statusMessage = undefined;
+      draft.selected = draft.inScope;
+    }
+  } else {
+    status = "NEW_SERIES";
+    statusMessage = "Serie existiert noch nicht in der Datenbank (wird neu angelegt)";
+    draft.selected = draft.inScope;
+  }
+
+  draft.status = status;
+  draft.statusMessage = statusMessage;
+  draft.series = {
+    id: existingSeries?.id ?? null,
+    title: existingSeries?.title ?? seriesTitle,
+    volume: targetVolume,
+    isNew: !existingSeries,
+    publisherName: existingSeries?.publisherName || v.series?.publisher?.name || draft.series.publisherName,
+  };
+
+  const storiesSummary = storiesList
+    .slice(0, 3)
+    .map((s) => {
+      const parent = (s as { parent?: { issue?: { series?: { title?: string }; number?: string } } })?.parent?.issue;
+      if (parent?.series?.title && parent?.number) {
+        return `${parent.series.title} #${parent.number}`;
+      }
+      const record = s as unknown as Record<string, unknown>;
+      const title = typeof record.title === "string" ? record.title : "";
+      const num = record.number ? `#${record.number}` : "";
+      return `${title} ${num}`.trim();
+    })
+    .filter(Boolean)
+    .join(", ");
+
+  draft.issue = {
+    number: String(v.number ?? draft.issue.number ?? ""),
+    title: String(v.title ?? draft.issue.title ?? ""),
+    format: v.format ?? draft.issue.format,
+    variant: v.variant ?? draft.issue.variant,
+    releasedate: v.releasedate ?? draft.issue.releasedate,
+    pages: v.pages != null ? Number(v.pages) : draft.issue.pages,
+    price: Number.isFinite(parsedPrice) ? parsedPrice : draft.issue.price,
+    currency: v.currency ?? draft.issue.currency ?? "EUR",
+    limitation: v.limitation ?? draft.issue.limitation,
+    addinfo: v.addinfo ?? draft.issue.addinfo,
+    storiesCount: storiesList.length,
+    storiesSummary: storiesSummary
+      ? `${storiesSummary}${storiesList.length > 3 ? "..." : ""}`
+      : undefined,
+  };
+
+  // Recalculate summary metrics
+  staged.readyCount = staged.drafts.filter((d) => d.inScope && d.status === "READY").length;
+  staged.newSeriesCount = staged.drafts.filter((d) => d.inScope && d.status === "NEW_SERIES").length;
+  staged.duplicateCount = staged.drafts.filter((d) => d.inScope && d.status === "DUPLICATE").length;
+
+  await saveStagedPreviewImport(staged);
+  return { staged, draft };
+}
+
+export async function stageUploadedPreviewPdf(
+  fileName: string,
+  buffer: ArrayBuffer
+): Promise<StagedPreviewImport> {
+  const [text, layout] = await Promise.all([
+    extractTextFromPdfBuffer(buffer.slice(0)),
+    extractPdfLayoutFromBuffer(buffer.slice(0)),
+  ]);
+
+  const numMatch = fileName.match(/(\d+)/);
+  const previewNumber = numMatch ? parseInt(numMatch[1], 10) : 0;
+
+  const queue = await parsePreviewImportQueue({
+    fileName,
+    text,
+    layout,
+    seriesReader: {
+      findDeSeriesByTitle: readDeSeriesByTitle,
+      findUsSeriesByTitle: readUsSeriesByTitle,
+    },
+  });
+
+  const staged = await buildStagedPreviewImport({
+    queue,
+    previewNumber,
+    matcher: {
+      findDeSeries: findDeSeriesForBatchImport,
+      issueExists: checkDeIssueExists,
+    },
+  });
+
+  await saveStagedPreviewImport(staged);
+  return staged;
 }
 

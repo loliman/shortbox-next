@@ -4,6 +4,8 @@ import {
   findUhbmccIssueLocally,
   sanitizeComparisonTitle,
   normalizeCurationString,
+  type AutonomousDecision,
+  type NonDecision,
   type NormalizedCurationStory,
   type CurationDossierResult,
 } from "../../../lib/read/mcp-curation-sources-read";
@@ -85,8 +87,15 @@ export async function getCurationDossier(params: {
         );
       }
     } else if (!normSbTitle && (normGcdTitle || normUhbmccTitle)) {
-      titleStatus = "EXTERNAL_ONLY";
-      notes.push(`Fehlt in Shortbox: Externe Quellen kennen Titel "${gcdStory?.title || uhbmccStory?.title}"`);
+      if (normGcdTitle && normUhbmccTitle && normGcdTitle !== normUhbmccTitle) {
+        titleStatus = "CONFLICT";
+        notes.push(
+          `Titel-Abweichung zwischen externen Quellen (Shortbox leer): GCD="${gcdStory?.title}" vs UHBMCC="${uhbmccStory?.title}"`
+        );
+      } else {
+        titleStatus = "EXTERNAL_ONLY";
+        notes.push(`Fehlt in Shortbox: Externe Quellen kennen Titel "${gcdStory?.title || uhbmccStory?.title}"`);
+      }
     }
 
     // Translator reconciliation

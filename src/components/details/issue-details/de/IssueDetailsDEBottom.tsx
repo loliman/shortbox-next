@@ -9,8 +9,8 @@ import { IssueDetailsDEStoryDetails } from "./IssueDetailsDEStoryDetails";
 import type { ItemLike } from "../contains/expanded";
 import { readIssueDetailStories } from "@/src/lib/read/issue-details-read";
 
-import type { BundleItem } from "../sections/IssueBundleSection";
 import {
+  type BundleItem,
   BundleItemTitle,
   BundleItemNavigation,
   BundleItemDetails,
@@ -39,7 +39,7 @@ export async function IssueDetailsDEBottom(props: Readonly<IssueDetailsDEBottomP
   const activeVariantLabel = issue.variant || "";
 
   const rawBundleItems = issue.bundleItems ?? [];
-  const bundleItems = rawBundleItems.filter((item: any) => {
+  const bundleItems = rawBundleItems.filter((item: BundleItem) => {
     if (item.fkBundleVariant && activeVariantId) {
       return item.fkBundleVariant === activeVariantId;
     }

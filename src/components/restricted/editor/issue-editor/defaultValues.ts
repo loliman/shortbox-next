@@ -105,7 +105,7 @@ function normalizeStory(story: Record<string, unknown>, usIssue: boolean) {
             stripItem(entry)
           ),
     appearances:
-      !exclusive && !story.individuals
+      !exclusive && !story.appearances
         ? undefined
         : asArray(story.appearances as Array<Record<string, unknown>>).map((entry) =>
             stripItem(entry)
@@ -186,7 +186,28 @@ export function mapIssueToEditorDefaultValues(
   };
 }
 
-function normalizeBundleItem(item: Record<string, any>) {
+type RawBundleItemInput = {
+  id?: string | number | null;
+  fkBundleVariant?: string | number | null;
+  versionLabel?: unknown;
+  position?: number;
+  rawTitle?: unknown;
+  addInfo?: unknown;
+  addinfo?: unknown;
+  containedIssue?: {
+    number?: unknown;
+    series?: {
+      title?: unknown;
+      volume?: number | string;
+      publisher?: {
+        name?: unknown;
+        us?: unknown;
+      } | null;
+    } | null;
+  } | null;
+};
+
+function normalizeBundleItem(item: RawBundleItemInput) {
   const containedIssue = item.containedIssue ? {
     series: {
       title: readTextValue(item.containedIssue.series?.title),
@@ -243,9 +264,16 @@ function buildMergedIssueEditorValues(values: Record<string, unknown>): IssueEdi
     stories: asArray(values.stories as Array<Record<string, unknown>>).map((story) =>
       normalizeStory(story, usIssue)
     ),
-    bundleItems: asArray(values.bundleItems as Array<Record<string, unknown>>).map((item) =>
-      normalizeBundleItem(item)
-    ),
+    bundleItems: asArray(values.bundleItems as Array<Record<string, unknown>>)
+      .filter((item: RawBundleItemInput) => {
+        const activeVariantId = values.variantId ? String(values.variantId) : null;
+        const activeVariantLabel = readTextValue(values.variant);
+        if (item.fkBundleVariant && activeVariantId) {
+          return String(item.fkBundleVariant) === activeVariantId;
+        }
+        return readTextValue(item.versionLabel) === activeVariantLabel;
+      })
+      .map((item) => normalizeBundleItem(item)),
   };
 }
 

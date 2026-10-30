@@ -69,9 +69,11 @@ export const IssueSchema = Yup.object().shape({
       .integer("Bitte geben Sie eine Zahl ein"),
     publisher: Yup.object().shape({
       name: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
+      us: Yup.boolean().nullable().optional(),
     }),
   }),
   number: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
+  legacy_number: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
   format: Yup.string().max(255, "Maximal 255 Zeichen").nullable(),
   isbn: Yup.string().test(
     "len",
@@ -94,7 +96,36 @@ export const IssueSchema = Yup.object().shape({
     "Bitte geben Sie eine Zahl ein. Also Komma bitte den Punkt verwenden"
   ),
   currency: Yup.string().max(3, "Maximal 3 Zeichen"),
+  comicguideid: Yup.mixed<string | number>().nullable().optional(),
+  gcdid: Yup.mixed<string | number>().nullable().optional(),
   addinfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable(),
+  cover: Yup.mixed<
+    | string
+    | {
+        url?: string | null;
+        number?: number | null;
+        addinfo?: string | null;
+        individuals?: Array<{ name?: string | null; type?: string[] | string | null }>;
+      }
+  >()
+    .nullable()
+    .optional(),
+  individuals: Yup.array()
+    .of(
+      Yup.object().shape({
+        name: Yup.string().max(255, "Maximal 255 Zeichen"),
+        type: Yup.mixed<string[] | string>().optional(),
+      })
+    )
+    .optional(),
+  arcs: Yup.array()
+    .of(
+      Yup.object().shape({
+        title: Yup.string().max(255, "Maximal 255 Zeichen"),
+        type: Yup.string().max(255, "Maximal 255 Zeichen").optional(),
+      })
+    )
+    .optional(),
   editors: Yup.array().of(
     Yup.object().shape({
       name: Yup.string().max(255, "Maximal 255 Zeichen"),
@@ -106,20 +137,43 @@ export const IssueSchema = Yup.object().shape({
         .typeError("Bitte geben Sie eine Zahl ein")
         .required("Pflichtfeld")
         .integer("Bitte geben Sie eine Zahl ein"),
-      parent: Yup.object().shape({
-        issue: Yup.object().shape({
-          series: Yup.object().shape({
-            title: Yup.string().max(255, "Maximal 255 Zeichen"),
-            volume: Yup.number()
-              .typeError("Bitte geben Sie eine Zahl ein")
-              .integer("Bitte geben Sie eine Zahl ein"),
+      parent: Yup.object()
+        .shape({
+          title: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
+          issue: Yup.object().shape({
+            series: Yup.object().shape({
+              title: Yup.string().max(255, "Maximal 255 Zeichen"),
+              volume: Yup.number()
+                .typeError("Bitte geben Sie eine Zahl ein")
+                .integer("Bitte geben Sie eine Zahl ein"),
+            }),
+            number: Yup.string().max(255, "Maximal 255 Zeichen"),
+            format: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
+            variant: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
           }),
-          number: Yup.string().max(255, "Maximal 255 Zeichen"),
-        }),
-        number: Yup.number()
-          .typeError("Bitte geben Sie eine Zahl ein")
-          .integer("Bitte geben Sie eine Zahl ein"),
-      }),
+          number: Yup.number()
+            .typeError("Bitte geben Sie eine Zahl ein")
+            .integer("Bitte geben Sie eine Zahl ein"),
+        })
+        .nullable()
+        .optional(),
+      individuals: Yup.array()
+        .of(
+          Yup.object().shape({
+            name: Yup.string().max(255, "Maximal 255 Zeichen"),
+            type: Yup.mixed<string[] | string>().optional(),
+          })
+        )
+        .optional(),
+      appearances: Yup.array()
+        .of(
+          Yup.object().shape({
+            name: Yup.string().max(255, "Maximal 255 Zeichen"),
+            type: Yup.string().max(255, "Maximal 255 Zeichen").optional(),
+            role: Yup.string().max(255, "Maximal 255 Zeichen").optional(),
+          })
+        )
+        .optional(),
       translators: Yup.array().of(
         Yup.object().shape({ name: Yup.string().max(255, "Maximal 255 Zeichen") })
       ),
@@ -141,8 +195,9 @@ export const IssueSchema = Yup.object().shape({
       editors: Yup.array().of(
         Yup.object().shape({ name: Yup.string().max(255, "Maximal 255 Zeichen") })
       ),
-      title: Yup.string().max(255, "Maximal 255 Zeichen"),
-      addinfo: Yup.string().max(2500, "Maximal 2500 Zeichen"),
+      title: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
+      addinfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable().optional(),
+      part: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
       exclusive: Yup.boolean(),
     })
   ),
@@ -155,26 +210,33 @@ export const IssueSchema = Yup.object().shape({
       .integer("Bitte geben Sie eine Zahl ein"),
     prefix: Yup.string().max(255, "Maximal 255 Zeichen"),
   }),
-  bundleItems: Yup.array().of(
-    Yup.object().shape({
-      id: Yup.mixed<string | number>().optional(),
-      rawTitle: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
-      addInfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable().optional(),
-      position: Yup.number().integer().optional(),
-      containedIssue: Yup.object().shape({
-        series: Yup.object().shape({
-          title: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
-          volume: Yup.number()
-            .typeError("Bitte geben Sie eine Zahl ein")
-            .required("Pflichtfeld")
-            .min(1, "Das Volume muss größer 0 sein")
-            .integer("Bitte geben Sie eine Zahl ein"),
-          publisher: Yup.object().shape({
-            name: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
-          }),
-        }),
-        number: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
-      }).nullable().optional(),
-    })
-  ).optional(),
+  bundleItems: Yup.array()
+    .of(
+      Yup.object().shape({
+        id: Yup.mixed<string | number>().optional(),
+        rawTitle: Yup.string().max(255, "Maximal 255 Zeichen").nullable().optional(),
+        addInfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable().optional(),
+        addinfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable().optional(),
+        position: Yup.number().integer().optional(),
+        containedIssue: Yup.object()
+          .shape({
+            series: Yup.object().shape({
+              title: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
+              volume: Yup.number()
+                .typeError("Bitte geben Sie eine Zahl ein")
+                .required("Pflichtfeld")
+                .min(1, "Das Volume muss größer 0 sein")
+                .integer("Bitte geben Sie eine Zahl ein"),
+              publisher: Yup.object().shape({
+                name: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
+                us: Yup.boolean().nullable().optional(),
+              }),
+            }),
+            number: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
+          })
+          .nullable()
+          .optional(),
+      })
+    )
+    .optional(),
 });

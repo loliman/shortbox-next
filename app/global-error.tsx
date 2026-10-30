@@ -137,6 +137,7 @@ export default function GlobalError({ error }: GlobalErrorProps) {
           <div className="watermark" />
           <section className="card">
             <div className="logo-container">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/Shortbox_Logo.png" alt="Shortbox" className="logo-img" />
             </div>
             <p className="overline">HTTP 500</p>

@@ -19,7 +19,7 @@ try {
       }
     }
   }
-} catch (e) {
+} catch {
   // Ignore interface retrieval errors
 }
 

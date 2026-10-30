@@ -1,9 +1,13 @@
+import { prisma } from "../../lib/prisma/client";
 import { searchDeepCatalog } from "./tools/search-deep-catalog";
 import { auditPublicationHealth } from "./tools/audit-publication-health";
 import { findUpgradeCandidates } from "./tools/upgrade-candidates";
 import { analyzeUsRunCoverage } from "./tools/us-run-coverage";
 
 describe("MCP Tools Live Database Integration", () => {
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
   it("should perform deep search across entities", async () => {
     const res = await searchDeepCatalog({ query: "Venom", limit: 3 });
     expect(res).toBeDefined();

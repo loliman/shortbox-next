@@ -61,6 +61,7 @@ export async function runCheckPaniniPreviewPipeline(options?: { force?: boolean 
 
   const existingStaged = await readStagedPreviewImport();
   if (
+    !options?.force &&
     existingStaged &&
     existingStaged.previewNumber >= latest.previewNumber &&
     existingStaged.drafts &&

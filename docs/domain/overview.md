@@ -57,22 +57,13 @@ Publisher → Series → Issue → Variant
 - A **Publisher** belongs to either the `de` or `us` scope.
 - A **Series** belongs to one Publisher and is identified by its title, start year, and volume number.
   Volume is required. Multiple series with the same title are distinguished by volume and publisher.
-- An **Issue** belongs to a Series. It is identified by its number, format, and optionally a variant name.
-- A **Variant** is **not a separate entity**. It is modeled as an Issue with the same number
-  but a different `format` and/or `variant` value.
+- An **Issue** belongs to a Series and represents the abstract publication work (`uq_issue_series_number`). It owns editorial fields (`number`, `legacyNumber`, `title`), `Story` entries, `IssueArc` links, and `IssueIndividual` links.
+- A **Variant** (`shortbox.variant`, see ADR 006) is a dedicated database entity representing a concrete physical edition of an Issue (`format`, `variantLabel`, `releaseDate`, `pages`, `price`, `currency`, `isbn`, `limitation`, `comicGuideId`, `gcdId`, `collected`, `verified`, and `Cover` entries).
+- An **IssueBundleItem** (`shortbox.issue_bundle_item`) models physical issue bundles (e.g. Remittenden-Sammelbände) that package existing standalone issues into a bundle issue/variant.
 
-**Main issue determination:**  
-If multiple issues with the same number exist, the main issue priority is:
-`Softcover > Hardcover > Heft > other > variant (alphanumerical)`.
-
-**Important UI rule:**  
-Variants inherit **title and stories from their main issue in the UI only**.  
-This inheritance is **not persisted in the database**. In the editor, titles and stories can be edited for variants,
-but these changes must not affect other issues and must not be treated as inherited data in the database layer.
-The inheritance is a presentation/UI behavior only.
-
-In rare cases, a variant may exist without another issue with the same number.
-In that case, that issue is treated as the main issue.
+**Preferred variant determination:**  
+When multiple variants exist on an issue, the preferred variant priority is:
+`Softcover > Hardcover > Heft > other > variantLabel (alphanumerical)`.
 
 ---
 
@@ -138,11 +129,11 @@ Arcs exist once globally and can be linked to both `de` and `us` issues.
 
 ### 3.6 Covers
 
-A **Cover** is a cover image linked to exactly one Issue.
+A **Cover** is a cover image linked to a specific **Variant** (`fkVariant`).
 
 Individuals (cover artists) are linked to covers via `CoverIndividual`.
 
-Covers are always issue-specific and are not shared across issues.
+Covers are variant-specific and are not shared across unrelated issues.
 
 ---
 
@@ -208,8 +199,7 @@ Background worker tasks handle data maintenance, for example:
 
 - **`de` is not German language.** It is the German publication market scope.
 - **`us` is not English language.** It is the US publication scope.
-- **A variant is not a separate entity in the database.**
-- **Variant inheritance (title, stories) exists only in the UI layer, not in the database model.**
+- **An `Issue` represents the abstract work; `Variant` represents a physical edition.** Stories and arcs belong to `Issue`, while physical properties (`format`, `variantLabel`, `price`, `releaseDate`, `collected`, `covers`) belong to `Variant` (see ADR 006).
 - **Volume is not optional.** Every Series has a volume.
 - **Issue number is a string, not an integer.**
   Values like `½`, `0`, `-1`, `1/2`, `1A`, or Roman numerals are valid.

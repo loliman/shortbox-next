@@ -69,7 +69,7 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
   });
   const isTablet = !isPhone && !isDesktop;
   const { enqueueSnackbar } = useSnackbarBridge();
-  const { isPending, push } = usePendingNavigation();
+  const { push } = usePendingNavigation();
   const query = props.query as
     | { filter?: string; order?: string; direction?: string; view?: string }
     | null
@@ -107,7 +107,7 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
         sessionStorage.removeItem(cacheKey);
         sessionStorage.removeItem(scrollKey);
       }
-    } catch (e) {}
+    } catch {}
   }, [cacheKey, scrollKey]);
 
   // Restore state from sessionStorage on popstate / back-navigation
@@ -128,7 +128,7 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
           }, 100);
         }
       }
-    } catch (e) {}
+    } catch {}
   }, [cacheKey, scrollKey]);
 
   // Save state on items/hasMore/nextCursor change
@@ -144,7 +144,7 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
             hasMore,
           })
         );
-      } catch (e) {}
+      } catch {}
     }
   }, [items, nextCursor, hasMore, cacheKey, props.initialItems]);
 
@@ -154,7 +154,7 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
     const saveScroll = () => {
       try {
         sessionStorage.setItem(scrollKey, String(window.scrollY));
-      } catch (e) {}
+      } catch {}
     };
     window.addEventListener("scroll", saveScroll, { passive: true });
     return () => window.removeEventListener("scroll", saveScroll);

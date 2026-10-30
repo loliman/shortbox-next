@@ -1,5 +1,7 @@
+import "server-only";
+
 import { Prisma } from "@prisma/client";
-import { prisma } from "../lib/prisma/client";
+import { prisma } from "../prisma/client";
 
 const MAX_SAMPLE_CHANGES = 50;
 
@@ -199,7 +201,8 @@ export async function runUpdateDeSeriesGenres(
       syncedGenreRows,
       sampleChanges,
     };
-  } catch {
+  } catch (error) {
+    console.error("Error in runUpdateDeSeriesGenres:", error);
     return null;
   }
 }

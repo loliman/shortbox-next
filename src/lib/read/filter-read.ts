@@ -1561,27 +1561,75 @@ type ResolvedFilterState = {
   initialFilterCount: number | undefined;
 };
 
+function isCustomIdListFilterLeaf(filter: RuntimeFilter): boolean {
+  return Boolean(
+    filter.crossPublishers?.length ||
+    filter.crossSeries?.length ||
+    filter.crossNumber ||
+    filter.crossVolume ||
+    filter.crossStartYear ||
+    filter.crossEndYear ||
+    filter.onlyIssuesWithMultipleCollectedVariants ||
+    filter.onlyIncompleteSeries ||
+    filter.onlyFirstOfMonthRelease ||
+    filter.onlySellingList ||
+    filter.onlyUnownedPublisherFirstPrints ||
+    filter.onlyNeededDeComics2024
+  );
+}
+
+function hasCustomIdListFilterInTree(filter: unknown): boolean {
+  if (!filter || typeof filter !== "object") return false;
+  const filterObj = filter as Record<string, unknown>;
+  if ("operator" in filterObj && Array.isArray(filterObj.operands)) {
+    return filterObj.operands.some(hasCustomIdListFilterInTree);
+  }
+  return isCustomIdListFilterLeaf(filter as RuntimeFilter);
+}
+
+async function resolveFilterTreeToIssueIds(filter: unknown): Promise<number[]> {
+  if (!filter || typeof filter !== "object") return [];
+  const filterObj = filter as Record<string, unknown>;
+
+  if ("operator" in filterObj && Array.isArray(filterObj.operands)) {
+    const operandLists = await Promise.all(
+      filterObj.operands.map((op) => resolveFilterTreeToIssueIds(op))
+    );
+    if (operandLists.length === 0) return [];
+    if (filterObj.operator === "or") {
+      const union = new Set<number>();
+      for (const list of operandLists) {
+        for (const id of list) union.add(id);
+      }
+      return Array.from(union);
+    }
+    const [first, ...rest] = operandLists;
+    const restSets = rest.map((list) => new Set(list));
+    return first.filter((id) => restSets.every((s) => s.has(id)));
+  }
+
+  const runtimeFilter = filter as RuntimeFilter;
+  if (isCustomIdListFilterLeaf(runtimeFilter)) {
+    return resolveCustomFilterToIssueIds(runtimeFilter);
+  }
+
+  const directWhere = buildDirectIssueFilterWhere(runtimeFilter);
+  if (!directWhere) return [];
+
+  const { prisma } = await import("../prisma/client");
+  const rows = await prisma.issue.findMany({
+    where: directWhere,
+    select: { id: true },
+  });
+  return rows.map((r) => Number(r.id));
+}
+
 const resolveFilterStateCached = cache(
   async (serializedFilter: string): Promise<ResolvedFilterState> => {
     const filter = JSON.parse(serializedFilter) as Filter;
 
-    const hasIdListFilter = Boolean(
-      (filter as RuntimeFilter).crossPublishers?.length ||
-      (filter as RuntimeFilter).crossSeries?.length ||
-      (filter as RuntimeFilter).crossNumber ||
-      (filter as RuntimeFilter).crossVolume ||
-      (filter as RuntimeFilter).crossStartYear ||
-      (filter as RuntimeFilter).crossEndYear ||
-      (filter as RuntimeFilter).onlyIssuesWithMultipleCollectedVariants ||
-      (filter as RuntimeFilter).onlyIncompleteSeries ||
-      (filter as RuntimeFilter).onlyFirstOfMonthRelease ||
-      (filter as RuntimeFilter).onlySellingList ||
-      (filter as RuntimeFilter).onlyUnownedPublisherFirstPrints ||
-      (filter as RuntimeFilter).onlyNeededDeComics2024
-    );
-
-    if (hasIdListFilter) {
-      const filteredIssueIds = await resolveCustomFilterToIssueIds(filter as RuntimeFilter);
+    if (hasCustomIdListFilterInTree(filter)) {
+      const filteredIssueIds = await resolveFilterTreeToIssueIds(filter);
       return {
         directIssueWhere: null,
         filteredIssueIds,

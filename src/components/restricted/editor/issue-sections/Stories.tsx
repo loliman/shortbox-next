@@ -90,9 +90,9 @@ function Stories(props: Readonly<ContainsProps>) {
 
       <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
         <AddContainsButton
+          {...props}
           type="stories"
           defaultItem={storyDefault}
-          {...props}
           onStoryAdded={(index) => {
             setExpandedStoryIndex(index);
           }}

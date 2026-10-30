@@ -16,9 +16,11 @@ This is not a rewrite plan. It is a guide for small, boundary-improving follow-u
 Compared with earlier architecture reviews, several cleanup items are already done:
 
 - direct Prisma access is no longer present in `src/services/`
-- `src/util/hierarchy.ts` is gone
+- `src/util/hierarchy.ts` and `src/util/filter-updater.ts` are gone
+- `src/core/` has been fully migrated into `src/services/admin-maintenance-service.ts` and `src/lib/server/`
 - routing/page-state helpers now live under `src/lib/routes/`
-- the repo has an active Jest baseline that currently passes
+- `app/api/` route handlers delegate business logic to `src/services/` and `src/lib/server/`
+- the repo has an active Jest baseline and strict `eslint-plugin-boundaries` v7 policies
 
 That means the remaining cleanup work is mostly about legacy hotspots, documentation drift, and large modules that are still hard to change safely.
 
@@ -55,7 +57,8 @@ Why it matters:
 
 Likely files or modules involved:
 - [`src/lib/server/issues-write.ts`](../../src/lib/server/issues-write.ts)
-- [`src/util/filter-updater.ts`](../../src/util/filter-updater.ts)
+- [`src/lib/server/story-filter-write.ts`](../../src/lib/server/story-filter-write.ts)
+- [`src/lib/server/issue-materialize-write.ts`](../../src/lib/server/issue-materialize-write.ts)
 
 Expected improvement:
 - clearer separation between write orchestration and downstream updates
@@ -81,7 +84,7 @@ Why it matters:
 Likely files or modules involved:
 - [`src/components/nav-bar/List.tsx`](../../src/components/nav-bar/List.tsx)
 - [`src/lib/server/marvel-crawler.ts`](../../src/lib/server/marvel-crawler.ts)
-- [`src/core/cleanup.ts`](../../src/core/cleanup.ts)
+- [`src/lib/server/cleanup-write.ts`](../../src/lib/server/cleanup-write.ts)
 
 Expected improvement:
 - smaller responsibilities
@@ -121,10 +124,10 @@ Recommended approach:
 
 Avoid casual edits here unless the task explicitly requires them and includes regression coverage:
 
-- [`src/util/filter-updater.ts`](../../src/util/filter-updater.ts)
+- [`src/lib/server/story-filter-write.ts`](../../src/lib/server/story-filter-write.ts)
+- [`src/lib/server/issue-materialize-write.ts`](../../src/lib/server/issue-materialize-write.ts)
 - [`src/lib/server/issues-write.ts`](../../src/lib/server/issues-write.ts)
 - older or mixed-responsibility handlers in `app/api/`
-- [`src/core/`](../../src/core)
 
 Use the high-risk hotspot guide before changing any of these areas.
 

@@ -1,4 +1,8 @@
+import "server-only";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../prisma/client";
+
+type PrismaExecutor = Prisma.TransactionClient | PrismaClient;
 
 type StoryWithIssue = {
   id: bigint;
@@ -81,17 +85,20 @@ function addDiscoveredId(discovered: Set<number>, nextFrontier: Set<number>, val
   nextFrontier.add(id);
 }
 
-async function resolveRecursiveRelatedParentIds(initialParentIds: number[]): Promise<number[]> {
+async function resolveRecursiveRelatedParentIds(
+  initialParentIds: number[],
+  executor: PrismaExecutor = prisma
+): Promise<number[]> {
   const discovered = new Set<number>(initialParentIds);
   let frontier = [...initialParentIds];
 
   while (frontier.length > 0) {
     const [rowsById, rowsByReprint] = await Promise.all([
-      prisma.story.findMany({
+      executor.story.findMany({
         where: { id: { in: frontier.map(BigInt) } },
         select: { id: true, fkReprint: true },
       }),
-      prisma.story.findMany({
+      executor.story.findMany({
         where: { fkReprint: { in: frontier.map(BigInt) } },
         select: { id: true, fkReprint: true },
       }),
@@ -218,13 +225,14 @@ function analyzeChildGroup(childrenInGroup: StoryWithIssue[]) {
 
 async function applyParentGroupUpdates(
   parentsInGroup: StoryWithRelations[],
-  childrenInGroup: StoryWithIssue[]
+  childrenInGroup: StoryWithIssue[],
+  executor: PrismaExecutor = prisma
 ) {
   const analysis = analyzeChildGroup(childrenInGroup);
 
   for (const parent of parentsInGroup) {
     if (parent.onlyTb !== analysis.parentOnlyTb || parent.onlyOnePrint !== analysis.singleRelease) {
-      await prisma.story.update({
+      await executor.story.update({
         where: { id: parent.id },
         data: {
           onlyTb: analysis.parentOnlyTb,
@@ -431,7 +439,7 @@ async function applyParentGroupUpdates(
       child.otherOnlyTb !== nextOtherOnlyTb ||
       child.onlyTb !== false
     ) {
-      await prisma.story.update({
+      await executor.story.update({
         where: { id: child.id },
         data: {
           onlyApp: analysis.singleRelease,
@@ -448,14 +456,17 @@ async function applyParentGroupUpdates(
   }
 }
 
-async function updateStoryFilterFlagsForParents(parentStoryIds: Iterable<number>): Promise<void> {
+async function updateStoryFilterFlagsForParents(
+  parentStoryIds: Iterable<number>,
+  executor: PrismaExecutor = prisma
+): Promise<void> {
   const initialParentIds = normalizeParentIds(parentStoryIds);
   if (initialParentIds.length === 0) return;
 
-  const recursiveParentIds = await resolveRecursiveRelatedParentIds(initialParentIds);
+  const recursiveParentIds = await resolveRecursiveRelatedParentIds(initialParentIds, executor);
   if (recursiveParentIds.length === 0) return;
 
-  const parentStoriesRaw = await prisma.story.findMany({
+  const parentStoriesRaw = await executor.story.findMany({
     where: { id: { in: recursiveParentIds.map(BigInt) } },
     select: {
       id: true,
@@ -472,7 +483,7 @@ async function updateStoryFilterFlagsForParents(parentStoryIds: Iterable<number>
   const parentGroups = groupConnectedParents(parentStories);
   const allParentIds = Array.from(parentStoryById.keys());
 
-  const childrenRaw = await prisma.story.findMany({
+  const childrenRaw = await executor.story.findMany({
     where: { fkParent: { in: allParentIds.map(BigInt) } },
     include: {
       issue: {
@@ -500,7 +511,7 @@ async function updateStoryFilterFlagsForParents(parentStoryIds: Iterable<number>
     const childrenInGroup: StoryWithIssue[] = groupParentIds.flatMap(
       (parentId) => childrenByParent.get(parentId) || []
     ) as StoryWithIssue[];
-    await applyParentGroupUpdates(parentsInGroup, childrenInGroup);
+    await applyParentGroupUpdates(parentsInGroup, childrenInGroup, executor);
   }
 }
 
@@ -539,11 +550,14 @@ export function deriveIssueAggregatesFromStories(
   };
 }
 
-export async function updateStoryFilterFlagsForIssue(issueId: number): Promise<void> {
+export async function updateStoryFilterFlagsForIssue(
+  issueId: number,
+  executor: PrismaExecutor = prisma
+): Promise<void> {
   const numericIssueId = toPositiveInt(issueId);
   if (numericIssueId == null) return;
 
-  const issue = await prisma.issue.findFirst({
+  const issue = await executor.issue.findFirst({
     where: { id: BigInt(numericIssueId) },
     select: {
       id: true,
@@ -567,7 +581,7 @@ export async function updateStoryFilterFlagsForIssue(issueId: number): Promise<v
   const isUsIssue = Boolean(issue.series?.publisher?.original);
   const publisherId = issue.series?.publisher?.id ?? null;
 
-  const siblingIssues = await prisma.issue.findMany({
+  const siblingIssues = await executor.issue.findMany({
     where: {
       fkSeries: issue.fkSeries,
       number: issue.number,
@@ -576,7 +590,7 @@ export async function updateStoryFilterFlagsForIssue(issueId: number): Promise<v
   });
   const siblingIssueIds = siblingIssues.map((sibling) => sibling.id);
 
-  const stories = await prisma.story.findMany({
+  const stories = await executor.story.findMany({
     where: { fkIssue: { in: siblingIssueIds } },
     select: { id: true, fkParent: true },
   });
@@ -589,9 +603,9 @@ export async function updateStoryFilterFlagsForIssue(issueId: number): Promise<v
         .map((story) => toPositiveInt(story.fkParent))
         .filter((id): id is number => id != null);
 
-  await updateStoryFilterFlagsForParents(parentIds);
+  await updateStoryFilterFlagsForParents(parentIds, executor);
 
-  const storiesForAggregates = await prisma.story.findMany({
+  const storiesForAggregates = await executor.story.findMany({
     where: { fkIssue: { in: siblingIssueIds } },
     select: {
       firstApp: true,
@@ -605,7 +619,7 @@ export async function updateStoryFilterFlagsForIssue(issueId: number): Promise<v
 
   const aggregates = deriveIssueAggregatesFromStories(storiesForAggregates);
 
-  await prisma.issue.updateMany({
+  await executor.issue.updateMany({
     where: { id: { in: siblingIssueIds } },
     data: {
       ...aggregates,

@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { PrismaClient, Prisma } from "@prisma/client";
 import {
   normalizeText,

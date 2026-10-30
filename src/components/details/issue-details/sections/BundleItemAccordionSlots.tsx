@@ -35,6 +35,9 @@ export interface BundleItem {
     } | null;
     format?: string | null;
     variant?: string | null;
+    cover?: { url?: string | null } | null;
+    comicguideid?: string | number | null;
+    gcdid?: string | number | null;
     stories?: Array<{
       id: string;
       number: number;
@@ -63,6 +66,7 @@ export interface BundleItem {
       } | null;
     }>;
   } | null;
+  [key: string]: unknown;
 }
 
 export function BundleItemTitle({ item }: { item: BundleItem }) {

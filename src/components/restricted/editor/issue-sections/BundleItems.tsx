@@ -38,7 +38,7 @@ interface BundleItemsProps {
 }
 
 export default function BundleItems({ values, setFieldValue }: Readonly<BundleItemsProps>) {
-  const items = Array.isArray(values.bundleItems) ? (values.bundleItems as FormBundleItem[]) : [];
+  const items = Array.isArray(values.bundleItems) ? (values.bundleItems as unknown as FormBundleItem[]) : [];
 
   const handleAdd = () => {
     const nextItem = ensureFieldItemClientId({
@@ -137,6 +137,7 @@ interface AutocompleteSeries {
     name?: string;
     us?: boolean;
   } | null;
+  [key: string]: unknown;
 }
 
 function normalizeText(val: unknown): string {
@@ -193,7 +194,7 @@ function BundleItemRow({
     }
   };
 
-  const parentSeries = item.containedIssue?.series ?? {};
+  const parentSeries: AutocompleteSeries = item.containedIssue?.series ?? {};
   const seriesPattern = readTextValue(parentSeries.title);
 
   const seriesQuery = useAutocompleteQuery<AutocompleteSeries>({
@@ -207,7 +208,7 @@ function BundleItemRow({
     debounceMs: 250,
   });
 
-  const currentSeriesValue =
+  const currentSeriesValue: AutocompleteSeries | null =
     seriesQuery.options.find(
       (entry) =>
         normalizeText(entry.title) === normalizeText(parentSeries.title) &&
@@ -287,7 +288,10 @@ function BundleItemRow({
                     setFieldValue(`bundleItems[${index}].containedIssue.series.title`, inputValue);
                   }}
                   onChange={(_, option) => {
-                    const selectedOption = Array.isArray(option) ? (option[0] ?? null) : option;
+                    const selectedOption = (Array.isArray(option) ? (option[0] ?? null) : option) as
+                      | AutocompleteSeries
+                      | string
+                      | null;
                     if (selectedOption && typeof selectedOption === "object") {
                       setFieldValue(`bundleItems[${index}].containedIssue.series`, {
                         title: selectedOption.title || "",
@@ -308,7 +312,9 @@ function BundleItemRow({
                       });
                     }
                   }}
-                  getOptionLabel={(option) => formatSeriesLabel(option)}
+                  getOptionLabel={(option) =>
+                    typeof option === "string" ? option : formatSeriesLabel(option as AutocompleteSeries)
+                  }
                   getOptionKey={(option) => getSeriesOptionKey(option)}
                   isOptionEqualToValue={(option, value) =>
                     normalizeText(getSeriesKey(option)) ===

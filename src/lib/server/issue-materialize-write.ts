@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { compareIssueVariants } from "../read/issue-read-shared";
+import { updateStoryFilterFlagsForIssue } from "./story-filter-write";
 
 export type PrismaExecutor = Prisma.TransactionClient | PrismaClient;
 
@@ -190,7 +191,11 @@ export async function recalculateCollectionFlagsForIssues(
 
       for (const story of issue.stories) {
         const parentId = story.fkParent;
-        if (parentId == null) continue;
+        if (parentId == null) {
+          allOwnedElsewhere = false;
+          allOwnedPublisherElsewhere = false;
+          continue;
+        }
 
         const component = componentMap.get(parentId) ?? new Set([parentId]);
 
@@ -369,6 +374,7 @@ export async function handleIssueWriteEffects(
   tx: PrismaExecutor
 ): Promise<void> {
   await recalculatePreferredVariantForIssue(issueId, tx);
+  await updateStoryFilterFlagsForIssue(Number(issueId), tx);
 
   const stories = await tx.story.findMany({
     where: { fkIssue: issueId },

@@ -21,8 +21,6 @@ const ALLOWED_LAST_EDITED_SORT_FIELDS = new Set([
 ]);
 
 const ROMAN_NUMBER_PATTERN = /^(M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3}))$/i;
-const FRACTION_NUMBER_PATTERN = /^(-?\d+)\s*\/\s*(\d+)$/;
-const DECIMAL_NUMBER_PATTERN = /^-?\d+(?:[.,]\d+)?$/;
 const UNICODE_FRACTION_VALUES: Record<string, number> = {
   "¼": 0.25,
   "½": 0.5,
@@ -111,12 +109,6 @@ function parseLeadingNumberAndSuffix(value: string): { numeric: number | null; s
   }
 
   return { numeric: null, suffix: trimmed };
-}
-
-function parseSortableIssueNumber(value: string): number | null {
-  const parsed = parseLeadingNumberAndSuffix(value);
-  if (parsed.suffix === "") return parsed.numeric;
-  return null;
 }
 
 function fromRoman(value: string): number {

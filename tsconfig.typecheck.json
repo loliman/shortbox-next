@@ -4,8 +4,6 @@
     "types": ["node", "jest"]
   },
   "exclude": [
-    "node_modules",
-    "src/services/MarvelCrawlerService.ts",
-    "scratch"
+    "node_modules"
   ]
 }
