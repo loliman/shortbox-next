@@ -207,6 +207,9 @@ const FLAG_MAP: Record<string, FlagTarget[]> = {
   "benötigt": [{ field: "onlyNeededIssues", value: true }],
   "benoetigt": [{ field: "onlyNeededIssues", value: true }],
   needed: [{ field: "onlyNeededIssues", value: true }],
+  "benötigt-regeln": [{ field: "onlyNeededByRules", value: true }],
+  "benoetigt-regeln": [{ field: "onlyNeededByRules", value: true }],
+  "needed-rules": [{ field: "onlyNeededByRules", value: true }],
   "benötigte-de-comics-2024": [{ field: "onlyNeededDeComics2024", value: true }],
   "benoetigte-de-comics-2024": [{ field: "onlyNeededDeComics2024", value: true }],
   "needed-de-comics-2024": [{ field: "onlyNeededDeComics2024", value: true }],
@@ -729,6 +732,7 @@ function flatFilterValuesToTokenStrings(values: FilterValues): string[] {
   // New collection and admin flags
   if (values.onlyIssuesWithMultipleCollectedVariants) parts.push("mehrfach-gesammelt");
   if (values.onlyNeededIssues) parts.push("benötigt");
+  if (values.onlyNeededByRules) parts.push("benötigt-regeln");
   if (values.onlyNeededDeComics2024) parts.push("benötigte-de-comics-2024");
   if (values.onlyIncompleteSeries) parts.push("unvollständige-serien");
   if (values.onlyUnownedFirstPrints) parts.push("fehlende-erstausgaben");
@@ -998,6 +1002,9 @@ function flagLabel(flag: string): string {
     "benötigt": "Benötigte Ausgaben",
     "benoetigt": "Benötigte Ausgaben",
     needed: "Benötigte Ausgaben",
+    "benötigt-regeln": "Benötigt (5-Säulen-Regel)",
+    "benoetigt-regeln": "Benötigt (5-Säulen-Regel)",
+    "needed-rules": "Benötigt (5-Säulen-Regel)",
     "unvollständige-serien": "Unvollständige Serien",
     "unvollstaendige-serien": "Unvollständige Serien",
     "incomplete-series": "Unvollständige Serien",
@@ -1182,6 +1189,7 @@ function resetToDefaults(_val?: FilterValues): FilterValues {
     onlyNotOwnedUsMaterial: false,
     onlyIssuesWithMultipleCollectedVariants: false,
     onlyNeededIssues: false,
+    onlyNeededByRules: false,
     onlyNeededDeComics2024: false,
     onlyIncompleteSeries: false,
     onlyUnownedFirstPrints: false,
@@ -1242,6 +1250,7 @@ export function mergeFlatFilterValues(a: FilterValues, b: FilterValues): FilterV
   if (b.onlyNotOwnedUsMaterial) result.onlyNotOwnedUsMaterial = true;
   if (b.onlyIssuesWithMultipleCollectedVariants) result.onlyIssuesWithMultipleCollectedVariants = true;
   if (b.onlyNeededIssues) result.onlyNeededIssues = true;
+  if (b.onlyNeededByRules) result.onlyNeededByRules = true;
   if (b.onlyNeededDeComics2024) result.onlyNeededDeComics2024 = true;
   if (b.onlyIncompleteSeries) result.onlyIncompleteSeries = true;
   if (b.onlyUnownedFirstPrints) result.onlyUnownedFirstPrints = true;

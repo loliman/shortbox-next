@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import type { Filter, NumberFilter } from "../../types/query-data";
+import { isIssueNeededInCollection } from "../collection-need-rules";
 
 type RuntimeFilter = Filter & {
   noComicguideId?: boolean;
@@ -35,6 +36,7 @@ type RuntimeFilter = Filter & {
   crossExclusive?: boolean;
   onlyIssuesWithMultipleCollectedVariants?: boolean;
   onlyNeededIssues?: boolean;
+  onlyNeededByRules?: boolean;
   onlyIncompleteSeries?: boolean;
   onlyUnownedFirstPrints?: boolean;
   onlyUnownedPublisherFirstPrints?: boolean;
@@ -87,6 +89,7 @@ const supportedDirectFilterKeys = new Set([
   "onlyNotCollectedNoOwnedVariants",
   "onlyIssuesWithMultipleCollectedVariants",
   "onlyNeededIssues",
+  "onlyNeededByRules",
   "onlyNeededDeComics2024",
   "onlyIncompleteSeries",
   "onlyUnownedFirstPrints",
@@ -1229,6 +1232,7 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
   delete directFilter.onlyFirstOfMonthRelease;
   delete directFilter.onlySellingList;
   delete directFilter.onlyNeededDeComics2024;
+  delete directFilter.onlyNeededByRules;
 
   const directWhere = buildDirectIssueFilterWhere(directFilter);
   if (!directWhere) return [];
@@ -1542,6 +1546,142 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
     });
   }
 
+  if (filter.onlyNeededByRules) {
+    issueAndConditions.push({
+      variants: { none: { collected: true } },
+    });
+
+    const candidates = await prisma.issue.findMany({
+      where: {
+        AND: issueAndConditions,
+      },
+      select: {
+        id: true,
+        number: true,
+        title: true,
+        arcs: {
+          select: {
+            arc: { select: { title: true } },
+          },
+        },
+        series: {
+          select: {
+            title: true,
+            volume: true,
+            startYear: true,
+            publisher: { select: { name: true, original: true } },
+            issues: {
+              where: { number: "1" },
+              take: 1,
+              select: {
+                variants: {
+                  orderBy: [{ releaseDate: "asc" }, { id: "asc" }],
+                  take: 1,
+                  select: { releaseDate: true },
+                },
+              },
+            },
+          },
+        },
+        variants: {
+          select: { collected: true, releaseDate: true },
+        },
+        stories: {
+          select: {
+            collected: true,
+            parent: {
+              select: {
+                issue: {
+                  select: {
+                    number: true,
+                    title: true,
+                    arcs: { select: { arc: { select: { title: true } } } },
+                    series: {
+                      select: {
+                        title: true,
+                        volume: true,
+                        startYear: true,
+                        publisher: { select: { name: true, original: true } },
+                        issues: {
+                          where: { number: "1" },
+                          take: 1,
+                          select: {
+                            variants: {
+                              orderBy: [{ releaseDate: "asc" }, { id: "asc" }],
+                              take: 1,
+                              select: { releaseDate: true },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    variants: {
+                      select: { releaseDate: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const pickEarliestDate = (variants?: Array<{ releaseDate?: Date | null }> | null): Date | null => {
+      let earliest: Date | null = null;
+      for (const v of variants ?? []) {
+        if (!v?.releaseDate) continue;
+        if (!earliest || v.releaseDate.getTime() < earliest.getTime()) {
+          earliest = v.releaseDate;
+        }
+      }
+      return earliest;
+    };
+
+    return candidates
+      .filter((candidate) => {
+        const us = Boolean(candidate.series?.publisher?.original);
+        const anyVariantCollected = candidate.variants.some((v) => v.collected === true);
+        return isIssueNeededInCollection({
+          us,
+          hasSession: true,
+          anyVariantCollected,
+          issue: {
+            seriesTitle: candidate.series?.title,
+            seriesVolume: candidate.series?.volume != null ? Number(candidate.series.volume) : null,
+            seriesStartYear: candidate.series?.startYear != null ? Number(candidate.series.startYear) : null,
+            seriesFirstIssueReleaseDate: pickEarliestDate(candidate.series?.issues?.[0]?.variants),
+            publisherName: candidate.series?.publisher?.name,
+            issueNumber: candidate.number,
+            issueTitle: candidate.title,
+            releaseDate: pickEarliestDate(candidate.variants),
+            arcTitles: candidate.arcs.map((a) => a.arc.title),
+          },
+          stories: candidate.stories.map((story) => ({
+            collected: story.collected,
+            parentIssue: story.parent?.issue
+              ? {
+                  seriesTitle: story.parent.issue.series?.title,
+                  seriesVolume:
+                    story.parent.issue.series?.volume != null ? Number(story.parent.issue.series.volume) : null,
+                  seriesStartYear:
+                    story.parent.issue.series?.startYear != null ? Number(story.parent.issue.series.startYear) : null,
+                  seriesFirstIssueReleaseDate: pickEarliestDate(
+                    story.parent.issue.series?.issues?.[0]?.variants
+                  ),
+                  publisherName: story.parent.issue.series?.publisher?.name,
+                  issueNumber: story.parent.issue.number,
+                  issueTitle: story.parent.issue.title,
+                  releaseDate: pickEarliestDate(story.parent.issue.variants),
+                  arcTitles: story.parent.issue.arcs.map((a) => a.arc.title),
+                }
+              : null,
+          })),
+        });
+      })
+      .map((c) => Number(c.id));
+  }
+
   const candidates = await prisma.issue.findMany({
     where: {
       AND: issueAndConditions
@@ -1574,7 +1714,8 @@ function isCustomIdListFilterLeaf(filter: RuntimeFilter): boolean {
     filter.onlyFirstOfMonthRelease ||
     filter.onlySellingList ||
     filter.onlyUnownedPublisherFirstPrints ||
-    filter.onlyNeededDeComics2024
+    filter.onlyNeededDeComics2024 ||
+    filter.onlyNeededByRules
   );
 }
 

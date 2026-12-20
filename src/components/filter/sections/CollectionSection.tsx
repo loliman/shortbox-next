@@ -134,6 +134,11 @@ function CollectionSection({
             }
           />
           <FilterSwitch
+            checked={values.onlyNeededByRules}
+            label="Benötigt"
+            onToggle={() => setFieldValue("onlyNeededByRules", !values.onlyNeededByRules)}
+          />
+          <FilterSwitch
             checked={values.onlyNeededIssues}
             label="Welche Ausgaben brauche ich noch?"
             onToggle={() => setFieldValue("onlyNeededIssues", !values.onlyNeededIssues)}
