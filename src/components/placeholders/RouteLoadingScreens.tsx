@@ -2,7 +2,6 @@ import Box from "@mui/material/Box";
 import CardContent from "@mui/material/CardContent";
 import Skeleton from "@mui/material/Skeleton";
 import Stack from "@mui/material/Stack";
-import CatalogPageShell from "../app-shell/CatalogPageShell";
 import WorkspacePageShell from "../app-shell/WorkspacePageShell";
 import FormPageShell from "../form-shell/FormPageShell";
 import { HierarchyLevel } from "../../lib/routes/hierarchy";
@@ -21,42 +20,18 @@ const BASE_SELECTED = {
 } as const;
 
 export function CatalogHomeLoadingScreen(props: Readonly<RouteLoadingScreenProps>) {
-  return (
-    <CatalogPageShell
-      selected={{ ...BASE_SELECTED, us: props.us }}
-      level={HierarchyLevel.ROOT}
-      us={props.us}
-      navigationLoading
-    >
-      <HomeListingPlaceholder />
-    </CatalogPageShell>
-  );
+  void props;
+  return <HomeListingPlaceholder />;
 }
 
 export function CatalogDetailsLoadingScreen(props: Readonly<RouteLoadingScreenProps>) {
-  return (
-    <CatalogPageShell
-      selected={{ ...BASE_SELECTED, us: props.us }}
-      level={HierarchyLevel.ROOT}
-      us={props.us}
-      navigationLoading
-    >
-      <DetailsPagePlaceholder compactLayout={false} />
-    </CatalogPageShell>
-  );
+  void props;
+  return <DetailsPagePlaceholder compactLayout={false} />;
 }
 
 export function CatalogIssueLoadingScreen(props: Readonly<RouteLoadingScreenProps>) {
-  return (
-    <CatalogPageShell
-      selected={{ ...BASE_SELECTED, us: props.us }}
-      level={HierarchyLevel.ROOT}
-      us={props.us}
-      navigationLoading
-    >
-      <IssueDetailsPreview />
-    </CatalogPageShell>
-  );
+  void props;
+  return <IssueDetailsPreview />;
 }
 
 export function FilterPageLoadingScreen(props: Readonly<RouteLoadingScreenProps>) {
