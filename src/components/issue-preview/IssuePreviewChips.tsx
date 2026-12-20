@@ -11,11 +11,74 @@ interface IssuePreviewChipsProps {
 }
 
 export function IssuePreviewChips(props: Readonly<IssuePreviewChipsProps>) {
-  const { flags, chipSx } = props;
+  const { flags, us, chipSx } = props;
 
-  if (!flags.needed) {
-    return null;
+  const chips: React.ReactElement[] = [];
+
+  if (flags.needed) {
+    chips.push(<Chip key="needed" size="small" label="Benötigt" color="error" sx={chipSx} />);
   }
 
-  return <Chip key="needed" size="small" label="Benötigt" color="error" sx={chipSx} />;
+  if (!us && flags.hasOnlyApp) {
+    chips.push(
+      <Chip
+        key="only-app"
+        size="small"
+        label="Einzige Veröffentlichung"
+        color="secondary"
+        sx={chipSx}
+      />
+    );
+  }
+
+  if (!us && !flags.hasOnlyApp && flags.hasFirstApp) {
+    chips.push(
+      <Chip
+        key="first-app"
+        size="small"
+        label="Erstveröffentlichung"
+        color="secondary"
+        variant="outlined"
+        sx={chipSx}
+      />
+    );
+  }
+
+  if (!us && flags.hasExclusive) {
+    chips.push(
+      <Chip
+        key="exclusive"
+        size="small"
+        label="Exklusiver Inhalt"
+        color="secondary"
+        sx={chipSx}
+      />
+    );
+  }
+
+  if (!us && flags.hasOtherOnlyTb) {
+    chips.push(
+      <Chip
+        key="other-only-tb"
+        size="small"
+        label="Sonst nur in Taschenbuch"
+        variant="outlined"
+        sx={chipSx}
+      />
+    );
+  }
+
+  if (!us && flags.isPureReprintDe) {
+    chips.push(
+      <Chip
+        key="reprint"
+        size="small"
+        label="Nachdruck"
+        variant="outlined"
+        sx={chipSx}
+      />
+    );
+  }
+
+  return <>{chips}</>;
 }
