@@ -137,9 +137,31 @@ function createFeedCursorWhere(cursor: FeedCursor | null, field: FeedCursorField
 
 export function createPreviewIssueInclude() {
   return Prisma.validator<Prisma.IssueInclude>()({
+    arcs: {
+      select: {
+        arc: {
+          select: {
+            title: true,
+          },
+        },
+      },
+    },
     series: {
       include: {
         publisher: true,
+        issues: {
+          where: { number: "1" },
+          take: 1,
+          select: {
+            variants: {
+              orderBy: [{ releaseDate: "asc" }, { id: "asc" }],
+              take: 1,
+              select: {
+                releaseDate: true,
+              },
+            },
+          },
+        },
       },
     },
     stories: {
@@ -152,13 +174,51 @@ export function createPreviewIssueInclude() {
             issue: {
               select: {
                 id: true,
+                number: true,
+                title: true,
                 preferredCoverUrl: true,
                 preferredVariantId: true,
+                arcs: {
+                  select: {
+                    arc: {
+                      select: {
+                        title: true,
+                      },
+                    },
+                  },
+                },
+                series: {
+                  select: {
+                    title: true,
+                    volume: true,
+                    startYear: true,
+                    publisher: {
+                      select: {
+                        name: true,
+                        original: true,
+                      },
+                    },
+                    issues: {
+                      where: { number: "1" },
+                      take: 1,
+                      select: {
+                        variants: {
+                          orderBy: [{ releaseDate: "asc" }, { id: "asc" }],
+                          take: 1,
+                          select: {
+                            releaseDate: true,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
                 variants: {
                   orderBy: [{ format: "asc" }, { variantLabel: "asc" }, { id: "asc" }],
                   select: {
                     comicGuideId: true,
                     gcdId: true,
+                    releaseDate: true,
                     covers: {
                       select: {
                         url: true,

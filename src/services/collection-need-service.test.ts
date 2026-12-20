@@ -1,0 +1,273 @@
+import {
+  isIssueNeededInCollection,
+  isUsIssueKeptByCollectionRules,
+} from "./collection-need-service";
+
+describe("isUsIssueKeptByCollectionRules", () => {
+  it("should keep historical material before 2023-06-01", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Amazing Spider-Man",
+        seriesStartYear: 2022,
+        releaseDate: "2023-05-31",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+  });
+
+  it("should keep Star Wars Vol. 3 up to #50 and sell post-Fall 2024 series", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Star Wars",
+        seriesVolume: 3,
+        seriesStartYear: 2020,
+        issueNumber: "50",
+        releaseDate: "2024-09-11",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Star Wars: Battle of Jakku - Insurgency Rising",
+        seriesVolume: 1,
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-10-02",
+        releaseDate: "2024-10-02",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+  });
+
+  it("should keep Krakoa finale / Blood Hunt X-Men and sell From the Ashes", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Fall of the House of X",
+        seriesStartYear: 2024,
+        issueNumber: "5",
+        releaseDate: "2024-05-22",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "X-Men: Blood Hunt - Psylocke",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        releaseDate: "2024-07-03",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "X-Men",
+        seriesVolume: 7,
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-07-10",
+        releaseDate: "2024-07-10",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Uncanny X-Men",
+        seriesVolume: 6,
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-08-07",
+        releaseDate: "2024-08-07",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+  });
+
+  it("should keep Earth-1610 Ultimate Universe and sell Earth-6160 from 2023-06-21", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Ultimate Spider-Man",
+        seriesVolume: 1,
+        seriesStartYear: 2000,
+        issueNumber: "1",
+        releaseDate: "2000-09-06",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Ultimate Invasion",
+        seriesVolume: 1,
+        seriesStartYear: 2023,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2023-06-21",
+        releaseDate: "2023-06-21",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Ultimate Spider-Man",
+        seriesVolume: 3,
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-01-10",
+        releaseDate: "2024-01-10",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+  });
+
+  it("should keep Earth-616 up to Blood Hunt (July 2024) and sell after or on Doom kill-switch", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Avengers",
+        seriesVolume: 9,
+        seriesStartYear: 2023,
+        issueNumber: "16",
+        releaseDate: "2024-07-24",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Avengers",
+        seriesVolume: 9,
+        seriesStartYear: 2023,
+        issueNumber: "17",
+        releaseDate: "2024-08-14",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Doctor Strange",
+        seriesVolume: 6,
+        seriesStartYear: 2023,
+        issueNumber: "18",
+        releaseDate: "2024-07-15",
+        arcTitles: ["One World Under Doom"],
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    // Classic Doctor Strange, Sorcerer Supreme (1988) must NOT be killed by the Doom kill-switch
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Doctor Strange, Sorcerer Supreme",
+        seriesVolume: 1,
+        seriesStartYear: 1988,
+        issueNumber: "1",
+        releaseDate: "1988-11-01",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+  });
+
+  it("should apply 2024-08-31 cutoff on issue #1 for outside-616 titles", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Alien: Paradiso",
+        seriesStartYear: 2024,
+        issueNumber: "2",
+        seriesFirstIssueReleaseDate: "2024-08-28",
+        releaseDate: "2024-09-25",
+        publisherName: "20th Century Studios",
+      })
+    ).toBe(true);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Alien: Romulus",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-10-23",
+        releaseDate: "2024-10-23",
+        publisherName: "20th Century Studios",
+      })
+    ).toBe(false);
+  });
+});
+
+describe("isIssueNeededInCollection", () => {
+  it("should return false when session is missing or any variant is collected", () => {
+    expect(
+      isIssueNeededInCollection({
+        us: true,
+        hasSession: false,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Spider-Man", seriesStartYear: 1990 },
+      })
+    ).toBe(false);
+
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: true,
+        issue: { seriesTitle: "Spider-Man", seriesStartYear: 1998 },
+      })
+    ).toBe(false);
+  });
+
+  it("should apply One-Drop-Rule and duplicate check for DE anthologies", () => {
+    const keepParent = {
+      seriesTitle: "Avengers",
+      seriesStartYear: 2023,
+      releaseDate: "2024-07-10",
+      publisherName: "Marvel Comics",
+    };
+    const sellParent = {
+      seriesTitle: "Avengers",
+      seriesStartYear: 2023,
+      releaseDate: "2024-09-10",
+      publisherName: "Marvel Comics",
+    };
+
+    // Uncollected KEEP story + uncollected SELL story -> Benötigt
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Avengers", seriesStartYear: 2024 },
+        stories: [
+          { collected: false, parentIssue: keepParent },
+          { collected: false, parentIssue: sellParent },
+        ],
+      })
+    ).toBe(true);
+
+    // KEEP story already collected elsewhere, only SELL story uncollected -> NOT needed
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Avengers", seriesStartYear: 2024 },
+        stories: [
+          { collected: true, parentIssue: keepParent },
+          { collected: false, parentIssue: sellParent },
+        ],
+      })
+    ).toBe(false);
+
+    // All stories already collected elsewhere -> NOT needed (duplicate)
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Avengers", seriesStartYear: 2024 },
+        stories: [{ collected: true, parentIssue: keepParent }],
+      })
+    ).toBe(false);
+  });
+});

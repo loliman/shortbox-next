@@ -340,6 +340,19 @@ export function pickFirstOriginalStoryCoverReference(stories: Array<{
   return null;
 }
 
+function pickEarliestVariantReleaseDate(
+  variants?: Array<{ releaseDate?: Date | null }> | null
+): string | null {
+  let earliest: Date | null = null;
+  for (const variant of variants ?? []) {
+    if (!variant?.releaseDate) continue;
+    if (!earliest || variant.releaseDate.getTime() < earliest.getTime()) {
+      earliest = variant.releaseDate;
+    }
+  }
+  return earliest ? earliest.toISOString() : null;
+}
+
 /**
  * Serializes an Issue + its preferred Variant into the legacy Issue UI shape.
  * The preferred variant is the first after sorting by compareIssueVariants.
@@ -354,12 +367,14 @@ export function serializePreviewIssue(issue: {
   preferredFormat?: string | null;
   preferredVariantLabel?: string | null;
   notOwnedUsMaterial?: boolean;
+  arcs?: Array<{ arc: { title: string } }>;
   variants: Array<{
     id: bigint;
     format: string;
     variantLabel: string | null;
     comicGuideId: bigint | null;
     gcdId?: bigint | null;
+    releaseDate?: Date | null;
     verified: boolean;
     collected: boolean | null;
     covers?: Array<{ url: string | null }>;
@@ -372,6 +387,7 @@ export function serializePreviewIssue(issue: {
     otherOnlyTb: boolean;
     onlyOnePrint: boolean;
     onlyTb: boolean;
+    collected?: boolean | null;
     collectedMultipleTimes: boolean;
     reprint: {
       id: bigint;
@@ -386,9 +402,29 @@ export function serializePreviewIssue(issue: {
     parent: {
       issue?: {
         id: bigint;
+        number?: string | null;
+        title?: string | null;
         preferredCoverUrl?: string | null;
         preferredVariantId?: bigint | null;
-        variants?: Array<{ comicGuideId: bigint | null; gcdId?: bigint | null; covers: Array<{ url: string | null }> }> | null;
+        arcs?: Array<{ arc: { title: string } }>;
+        series?: {
+          title: string | null;
+          volume: bigint;
+          startYear: bigint;
+          publisher: {
+            name: string;
+            original: boolean;
+          } | null;
+          issues?: Array<{
+            variants?: Array<{ releaseDate: Date | null }>;
+          }>;
+        } | null;
+        variants?: Array<{
+          comicGuideId: bigint | null;
+          gcdId?: bigint | null;
+          releaseDate?: Date | null;
+          covers: Array<{ url: string | null }>;
+        }> | null;
       } | null;
       children: Array<{ id: bigint }>;
       collectedMultipleTimes: boolean;
@@ -407,15 +443,21 @@ export function serializePreviewIssue(issue: {
       name: string;
       original: boolean;
     } | null;
+    issues?: Array<{
+      variants?: Array<{ releaseDate: Date | null }>;
+    }>;
   } | null;
 }): Issue {
   const preferredVariant = pickPreferredIssueVariant(issue.variants) ?? null;
+  const anyVariantCollected = issue.variants.some((variant) => variant.collected === true);
   const stories = Array.isArray(issue.stories) ? issue.stories : [];
   const originalStoryCover = pickFirstOriginalStoryCoverReference(stories);
 
   const format = issue.preferredFormat !== undefined && issue.preferredFormat !== null ? issue.preferredFormat : (preferredVariant?.format || null);
   const variant = issue.preferredVariantLabel !== undefined && issue.preferredVariantLabel !== null ? issue.preferredVariantLabel : (preferredVariant?.variantLabel || null);
   const coverUrl = issue.preferredCoverUrl !== undefined && issue.preferredCoverUrl !== null ? issue.preferredCoverUrl : (preferredVariant?.covers?.[0]?.url || null);
+  const earliestReleaseDate = pickEarliestVariantReleaseDate(issue.variants);
+  const seriesFirstIssueReleaseDate = pickEarliestVariantReleaseDate(issue.series?.issues?.[0]?.variants);
 
   return {
     id: String(issue.id),
@@ -426,6 +468,8 @@ export function serializePreviewIssue(issue: {
     title: issue.title || null,
     verified: preferredVariant?.verified ?? false,
     collected: preferredVariant?.collected ?? null,
+    anyVariantCollected,
+    releasedate: earliestReleaseDate,
     notOwnedUsMaterial: issue.notOwnedUsMaterial ?? false,
     format,
     variant,
@@ -435,6 +479,7 @@ export function serializePreviewIssue(issue: {
         }
       : null,
     originalStoryCover,
+    arcs: (issue.arcs ?? []).map((entry) => ({ title: entry.arc.title })),
     stories: stories.map((story) => ({
       onlyapp: story.onlyApp,
       firstapp: story.firstApp,
@@ -444,12 +489,44 @@ export function serializePreviewIssue(issue: {
       exclusive: !story.parent,
       onlyoneprint: story.onlyOnePrint,
       onlytb: story.onlyTb,
+      collected: story.collected ?? null,
       reprintOf: story.reprint ? { id: String(story.reprint.id) } : null,
       reprints: story.reprintedBy.map((entry) => ({ id: String(entry.id) })),
       parent: story.parent
         ? {
             children: story.parent.children.map((entry) => ({ id: String(entry.id) })),
             collectedmultipletimes: story.parent.collectedMultipleTimes,
+            issue: story.parent.issue
+              ? {
+                  id: String(story.parent.issue.id),
+                  number: story.parent.issue.number ?? "",
+                  title: story.parent.issue.title ?? null,
+                  releasedate: pickEarliestVariantReleaseDate(story.parent.issue.variants),
+                  arcs: (story.parent.issue.arcs ?? []).map((entry) => ({ title: entry.arc.title })),
+                  series: story.parent.issue.series
+                    ? {
+                        title: story.parent.issue.series.title || null,
+                        volume: Number(story.parent.issue.series.volume),
+                        startyear: Number(story.parent.issue.series.startYear),
+                        firstIssueReleaseDate: pickEarliestVariantReleaseDate(
+                          story.parent.issue.series.issues?.[0]?.variants
+                        ),
+                        publisher: story.parent.issue.series.publisher
+                          ? {
+                              name: story.parent.issue.series.publisher.name,
+                              us: story.parent.issue.series.publisher.original,
+                            }
+                          : { name: null, us: null },
+                      }
+                    : {
+                        title: null,
+                        volume: null,
+                        startyear: null,
+                        firstIssueReleaseDate: null,
+                        publisher: { name: null, us: null },
+                      },
+                }
+              : null,
           }
         : null,
       children: story.children.map((entry) => ({
@@ -472,6 +549,7 @@ export function serializePreviewIssue(issue: {
           volume: Number(issue.series.volume),
           startyear: Number(issue.series.startYear),
           endyear: issue.series.endYear === null ? null : Number(issue.series.endYear),
+          firstIssueReleaseDate: seriesFirstIssueReleaseDate,
           publisher: issue.series.publisher
             ? {
                 name: issue.series.publisher.name,
@@ -487,6 +565,7 @@ export function serializePreviewIssue(issue: {
           volume: null,
           startyear: null,
           endyear: null,
+          firstIssueReleaseDate: null,
           publisher: {
             name: null,
             us: null,

@@ -1,9 +1,26 @@
 import type { CSSProperties } from "react";
 import { getPreferredCoverUrl } from "../../generic/coverUrl";
+import { isIssueNeededInCollection } from "../../../services/collection-need-service";
+
+interface ParentIssueLike {
+  id?: string | number | null;
+  number?: string | null;
+  title?: string | null;
+  releasedate?: string | null;
+  arcs?: Array<{ title?: string | null } | null> | null;
+  series?: {
+    title?: string | null;
+    volume?: number | null;
+    startyear?: number | null;
+    firstIssueReleaseDate?: string | null;
+    publisher?: { name?: string | null; us?: boolean | null } | null;
+  } | null;
+}
 
 interface StoryParent {
   children?: Array<Record<string, unknown> | null> | null;
   collectedmultipletimes?: boolean | null;
+  issue?: ParentIssueLike | null;
 }
 
 interface StoryChild {
@@ -17,6 +34,7 @@ interface StoryLike {
   exclusive?: boolean | null;
   onlyoneprint?: boolean | null;
   onlytb?: boolean | null;
+  collected?: boolean | null;
   reprintOf?: Record<string, unknown> | null;
   reprints?: Array<Record<string, unknown> | null> | null;
   parent?: StoryParent | null;
@@ -47,6 +65,9 @@ export type PreviewIssue = {
   cover?: CoverLike | null;
   originalStoryCover?: CoverLike | null;
   collected?: boolean | null;
+  anyVariantCollected?: boolean | null;
+  releasedate?: string | null;
+  arcs?: Array<{ title?: string | null } | null> | null;
   notOwnedUsMaterial?: boolean | null;
   format?: string | null;
   variant?: string | null;
@@ -55,11 +76,13 @@ export type PreviewIssue = {
     volume?: number | null;
     startyear?: number | null;
     endyear?: number | null;
+    firstIssueReleaseDate?: string | null;
     publisher?: { name?: string | null; us?: boolean | null } | null;
   } | null;
 };
 
 export type IssuePreviewFlags = {
+  needed: boolean;
   collected: boolean;
   collectedMultipleTimes: boolean;
   notOwnedUsMaterial: boolean;
@@ -184,7 +207,42 @@ export function getIssuePreviewFlags(
       : readDeCollectionState(stories, Boolean(issue.collected));
   }
 
+  const needed = isIssueNeededInCollection({
+    us,
+    hasSession,
+    collected: issue.collected,
+    anyVariantCollected: issue.anyVariantCollected,
+    issue: {
+      seriesTitle: issue.series?.title,
+      seriesVolume: issue.series?.volume,
+      seriesStartYear: issue.series?.startyear,
+      seriesFirstIssueReleaseDate: issue.series?.firstIssueReleaseDate,
+      publisherName: issue.series?.publisher?.name,
+      issueNumber: issue.number,
+      issueTitle: issue.title,
+      releaseDate: issue.releasedate,
+      arcTitles: (issue.arcs ?? []).map((arc) => arc?.title),
+    },
+    stories: stories.map((story) => ({
+      collected: story.collected,
+      parentIssue: story.parent?.issue
+        ? {
+            seriesTitle: story.parent.issue.series?.title,
+            seriesVolume: story.parent.issue.series?.volume,
+            seriesStartYear: story.parent.issue.series?.startyear,
+            seriesFirstIssueReleaseDate: story.parent.issue.series?.firstIssueReleaseDate,
+            publisherName: story.parent.issue.series?.publisher?.name,
+            issueNumber: story.parent.issue.number,
+            issueTitle: story.parent.issue.title,
+            releaseDate: story.parent.issue.releasedate,
+            arcTitles: (story.parent.issue.arcs ?? []).map((arc) => arc?.title),
+          }
+        : null,
+    })),
+  });
+
   return {
+    needed,
     collected: collectionState.collected,
     collectedMultipleTimes: collectionState.collectedMultipleTimes,
     notOwnedUsMaterial: !us && hasSession && Boolean(issue.notOwnedUsMaterial),
