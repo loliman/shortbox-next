@@ -3,7 +3,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Home from "@/src/components/Home";
-import { parseFilter } from "@/src/components/nav-bar/listUtils";
+import { parseFilter } from "@/src/util/filter-normalization";
 import type { PreviewIssue } from "@/src/components/issue-preview/utils/issuePreviewUtils";
 import { readHomeFeed } from "@/src/lib/read/home-read";
 import { readInitialNavigationData } from "@/src/lib/read/navigation-read";

@@ -192,8 +192,17 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
     ]
   );
 
+  const loadMoreAbortRef = React.useRef<AbortController | null>(null);
+  const activeRequestKeyRef = React.useRef(requestKey);
+  activeRequestKeyRef.current = requestKey;
+
   const loadPage = React.useCallback(
     async (offset: number, cursor: string | null) => {
+      loadMoreAbortRef.current?.abort();
+      const controller = new AbortController();
+      loadMoreAbortRef.current = controller;
+      const expectedRequestKey = activeRequestKeyRef.current;
+
       setFetchingMore(true);
       try {
         const params = new URLSearchParams({
@@ -205,7 +214,10 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
         if (!cursor) params.set("offset", String(offset));
         if (cursor) params.set("cursor", cursor);
         if (query?.filter) params.set("filter", query.filter);
-        const response = await fetch(`/api/public-home?${params.toString()}`, { cache: "no-store" });
+        const response = await fetch(`/api/public-home?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!response.ok) throw new Error(`Home request failed: ${response.status}`);
 
         const payload = (await response.json()) as {
@@ -213,12 +225,15 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
           hasMore?: boolean;
           nextCursor?: string | null;
         };
+        if (controller.signal.aborted || activeRequestKeyRef.current !== expectedRequestKey) return;
+
         const nextItems = Array.isArray(payload.items) ? payload.items : [];
 
         setItems((prev) => [...prev, ...nextItems]);
         setHasMore(Boolean(payload.hasMore));
         setNextCursor(typeof payload.nextCursor === "string" ? payload.nextCursor : null);
       } catch (nextError) {
+        if (controller.signal.aborted) return;
         enqueueSnackbar?.(
           nextError instanceof Error && nextError.message
             ? `Weitere Eintraege konnten nicht geladen werden: ${nextError.message}`
@@ -226,16 +241,23 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
           { variant: "error" }
         );
       } finally {
-        setFetchingMore(false);
+        if (!controller.signal.aborted) {
+          setFetchingMore(false);
+        }
       }
     },
     [enqueueSnackbar, query, routeUs]
   );
 
   React.useEffect(() => {
+    loadMoreAbortRef.current?.abort();
+    setFetchingMore(false);
     setHasMore(Boolean(props.initialHasMore));
     setItems(props.initialItems ?? []);
     setNextCursor(props.initialNextCursor ?? null);
+    return () => {
+      loadMoreAbortRef.current?.abort();
+    };
   }, [props.initialHasMore, props.initialItems, props.initialNextCursor, requestKey]);
 
   React.useEffect(() => {

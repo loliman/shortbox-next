@@ -2,7 +2,9 @@
 
 import React from "react";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
+import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
 
@@ -11,7 +13,7 @@ type ErrorProps = Readonly<{
   reset: () => void;
 }>;
 
-export default function ErrorBoundary({ error }: ErrorProps) {
+export default function ErrorBoundary({ error, reset }: ErrorProps) {
   React.useEffect(() => {
     console.error("Shortbox runtime error boundary caught:", error);
   }, [error]);
@@ -125,7 +127,7 @@ export default function ErrorBoundary({ error }: ErrorProps) {
                 fontFamily: "monospace",
                 color: "text.secondary",
                 fontSize: "0.85rem",
-                mb: 0,
+                mb: 3,
                 backgroundColor: "action.hover",
                 p: 1.5,
                 borderRadius: 2,
@@ -135,6 +137,15 @@ export default function ErrorBoundary({ error }: ErrorProps) {
               Fehler-ID: {error.digest}
             </Typography>
           ) : null}
+
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: error?.digest ? 0 : 3 }}>
+            <Button variant="contained" onClick={() => reset()}>
+              Erneut versuchen
+            </Button>
+            <Button variant="outlined" href="/de">
+              Zur Startseite
+            </Button>
+          </Stack>
         </Paper>
       </Container>
     </Box>

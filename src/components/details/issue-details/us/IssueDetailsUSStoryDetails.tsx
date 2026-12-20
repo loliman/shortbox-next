@@ -25,19 +25,15 @@ interface IssueReference extends Omit<StoryIssueRelation, "issue" | "parent"> {
   } | null;
 }
 
-interface StoryLike extends IssueReference {
+interface StoryLike extends Omit<IssueReference, "parent"> {
+  parent?: StoryLike | null;
   reprintOf?: IssueReference | null;
   reprints?: IssueReference[];
   children?: IssueReference[];
 }
 
 interface IssueDetailsUSStoryDetailsProps {
-  item?: {
-    parent?: StoryLike | null;
-    reprintOf?: IssueReference | null;
-    reprints?: IssueReference[];
-    children?: IssueReference[];
-  } & StoryLike;
+  item?: Record<string, unknown>;
   issue?: StoryIssue;
   us?: boolean;
   session?: unknown;
@@ -281,7 +277,7 @@ function StoryDetailsSidebar(props: Readonly<{
 }
 
 export function IssueDetailsUSStoryDetails(props: Readonly<IssueDetailsUSStoryDetailsProps>) {
-  const currentItem = props.item ?? {};
+  const currentItem = (props.item ?? {}) as StoryLike;
   const story = currentItem.parent ?? currentItem;
   const currentIssue = props.issue ?? currentItem.issue ?? story.issue ?? undefined;
   const us = Boolean(props.us);

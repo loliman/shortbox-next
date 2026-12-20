@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import "server-only";
 
 import { Prisma } from "@prisma/client";
@@ -628,10 +627,90 @@ export async function readIssueDetails(selection: IssueSelectionInput) {
 }
 
 // ---------------------------------------------------------------------------
-// Shape serializers
+// Shape serializers & Structural Types
 // ---------------------------------------------------------------------------
 
-function toIssueDetailsShape(issue: any, selectedVariant: any) {
+type IssueDetailsStoryRecord = Prisma.StoryGetPayload<{
+  include: typeof issueDetailsStoryInclude;
+}>;
+type IssueDetailsRecord = Prisma.IssueGetPayload<{
+  include: ReturnType<typeof createIssueDetailsInclude>;
+}>;
+type IssueDetailsVariantRecord = IssueDetailsRecord["variants"][number];
+type IssueDetailsSeriesRecord = IssueDetailsRecord["series"];
+type IssueDetailsAppearanceJoinRecord = IssueDetailsStoryRecord["appearances"][number];
+type IssueDetailsArcJoinRecord = IssueDetailsRecord["arcs"][number];
+type IssueDetailsBundleParentRecord = IssueDetailsRecord["bundleParents"][number];
+type IssueDetailsBundleStoryRecord = NonNullable<
+  IssueDetailsBundleParentRecord["containedIssue"]
+>["stories"][number];
+
+type IndividualJoinInput = {
+  type?: string | null;
+  individual: {
+    id: bigint;
+    name?: string | null;
+  };
+};
+
+type IssueCoverInput = {
+  id: bigint;
+  url?: string | null;
+  number?: number | bigint | null;
+  addInfo?: string | null;
+  individuals?: IndividualJoinInput[];
+};
+
+type IssueReferenceVariantInput = {
+  id: bigint;
+  format?: string | null;
+  variantLabel?: string | null;
+  releaseDate?: Date | null;
+  collected?: boolean | null;
+  comicGuideId?: number | bigint | null;
+  gcdId?: number | bigint | null;
+  covers?: IssueCoverInput[];
+};
+
+type IssueReferenceInput = {
+  id: bigint;
+  title?: string | null;
+  number: string;
+  legacyNumber?: string | null;
+  series?: IssueDetailsSeriesRecord | null;
+  variants?: IssueReferenceVariantInput[];
+  individuals?: IndividualJoinInput[];
+  stories?: unknown[];
+  _count?: { stories?: number } | null;
+};
+
+type StoryIssueReferenceSortable = {
+  id?: bigint | number | string | null;
+  issue?: {
+    id?: bigint | number | string | null;
+    number?: string | null;
+    releaseDate?: Date | string | null;
+    variants?: Array<{ releaseDate?: Date | string | null }>;
+  } | null;
+};
+
+type StoryReferenceInput = StoryIssueReferenceSortable & {
+  id: bigint;
+  number?: number | bigint | null;
+  title?: string | null;
+  addInfo?: string | null;
+  part?: string | null;
+  issue?: IssueReferenceInput | null;
+  parent?: {
+    issue?: IssueReferenceInput | null;
+    number?: number | bigint | null;
+  } | null;
+};
+
+function toIssueDetailsShape(
+  issue: IssueDetailsRecord,
+  selectedVariant: IssueDetailsVariantRecord | null
+) {
   const sortedVariants = [...issue.variants].sort(compareIssueVariants);
   const preferredVariant = sortedVariants[0] ?? null;
   const activeVariant = selectedVariant ?? preferredVariant;
@@ -641,7 +720,7 @@ function toIssueDetailsShape(issue: any, selectedVariant: any) {
     issue.title ||
     null;
 
-  const mappedVariants = sortedVariants.map((variant: any) => ({
+  const mappedVariants = sortedVariants.map((variant) => ({
     id: serializeIssueId(variant.id),
     format: variant.format || null,
     variant: variant.variantLabel || null,
@@ -685,16 +764,16 @@ function toIssueDetailsShape(issue: any, selectedVariant: any) {
     createdat: serializeIssueDate(issue.createdAt),
     updatedat: serializeIssueDate(issue.updatedAt),
     series: toIssueSeriesShape(issue.series),
-    stories: (issue.stories ?? []).map((story: any) => toIssueDetailsStoryShape(story)),
+    stories: (issue.stories ?? []).map((story) => toIssueDetailsStoryShape(story)),
     cover: activeVariant?.covers[0] ? toIssueCoverShape(activeVariant.covers[0]) : null,
     individuals: (issue.individuals ?? []).map(toIssueIndividualEntryShape),
-    arcs: (issue.arcs ?? []).map((entry: any) => ({
+    arcs: (issue.arcs ?? []).map((entry: IssueDetailsArcJoinRecord) => ({
       id: serializeIssueId(entry.arc.id),
       title: entry.arc.title || null,
       type: entry.arc.type || null,
     })),
     variants: mappedVariants,
-    bundleItems: (issue.bundleParents ?? []).map((item: any) => ({
+    bundleItems: (issue.bundleParents ?? []).map((item: IssueDetailsBundleParentRecord) => ({
       id: serializeIssueId(item.id),
       fkBundleVariant: item.fkBundleVariant ? serializeIssueId(item.fkBundleVariant) : null,
       versionLabel: item.versionLabel || "",
@@ -715,7 +794,7 @@ function toIssueDetailsShape(issue: any, selectedVariant: any) {
             comicguideid: serializeNullableIssueId(item.containedIssue.variants?.[0]?.comicGuideId),
             gcdid: serializeNullableIssueId(item.containedIssue.variants?.[0]?.gcdId),
             storiesCount: item.containedIssue._count?.stories ?? 0,
-            stories: (item.containedIssue.stories ?? []).map((story: any) => ({
+            stories: (item.containedIssue.stories ?? []).map((story: IssueDetailsBundleStoryRecord) => ({
               id: serializeIssueId(story.id),
               number: Number(story.number || 0),
               title: story.title || "",
@@ -749,7 +828,7 @@ function toIssueDetailsShape(issue: any, selectedVariant: any) {
   };
 }
 
-function toIssueDetailsStoryShape(story: any) {
+function toIssueDetailsStoryShape(story: IssueDetailsStoryRecord) {
   const mappedStory = toIssueStoryShape(story, true);
 
   if (!mappedStory.parent?.issue) return mappedStory;
@@ -761,7 +840,7 @@ function toIssueDetailsStoryShape(story: any) {
       issue: {
         ...mappedStory.parent.issue,
         arcs: Array.isArray(story.parent?.issue?.arcs)
-          ? story.parent.issue.arcs.map((entry: any) => ({
+          ? story.parent.issue.arcs.map((entry: IssueDetailsArcJoinRecord) => ({
               id: serializeIssueId(entry.arc.id),
               title: entry.arc.title || null,
               type: entry.arc.type || null,
@@ -772,7 +851,7 @@ function toIssueDetailsStoryShape(story: any) {
   };
 }
 
-function toIssueSeriesShape(series: any) {
+function toIssueSeriesShape(series: IssueDetailsSeriesRecord | null | undefined) {
   if (!series) return null;
 
   return {
@@ -796,7 +875,7 @@ function toIssueSeriesShape(series: any) {
   };
 }
 
-function toIssueReferenceShape(issue: any) {
+function toIssueReferenceShape(issue: IssueReferenceInput | null | undefined) {
   if (!issue) return null;
 
   const preferredVariant = issue.variants
@@ -823,14 +902,14 @@ function toIssueReferenceShape(issue: any) {
   };
 }
 
-function toIssueCoverShape(cover: any) {
+function toIssueCoverShape(cover: IssueCoverInput) {
   return {
     id: serializeIssueId(cover.id),
     url: cover.url || null,
     number: serializeNullableIssueNumber(cover.number),
     addinfo: cover.addInfo || null,
     individuals: Array.isArray(cover.individuals)
-      ? cover.individuals.map((entry: any) => ({
+      ? cover.individuals.map((entry) => ({
           id: serializeIssueId(entry.individual.id),
           name: entry.individual.name || null,
           type: entry.type || "",
@@ -839,7 +918,7 @@ function toIssueCoverShape(cover: any) {
   };
 }
 
-function toIssueIndividualEntryShape(entry: any) {
+function toIssueIndividualEntryShape(entry: IndividualJoinInput) {
   return {
     id: serializeIssueId(entry.individual.id),
     name: entry.individual.name || null,
@@ -854,7 +933,10 @@ function toReleaseDateTimestamp(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
 }
 
-function compareStoryIssueReferencesByReleaseDate(left: any, right: any) {
+function compareStoryIssueReferencesByReleaseDate(
+  left: StoryIssueReferenceSortable,
+  right: StoryIssueReferenceSortable
+) {
   // releaseDate now comes from the preferred variant
   const leftDate = toReleaseDateTimestamp(
     left?.issue?.variants?.[0]?.releaseDate ?? left?.issue?.releaseDate
@@ -875,12 +957,19 @@ function compareStoryIssueReferencesByReleaseDate(left: any, right: any) {
   return Number(left?.issue?.id ?? left?.id ?? 0) - Number(right?.issue?.id ?? right?.id ?? 0);
 }
 
-function sortStoryIssueReferencesByReleaseDate<T>(references: T[] | null | undefined): T[] {
+function sortStoryIssueReferencesByReleaseDate<T extends StoryIssueReferenceSortable>(
+  references: T[] | null | undefined
+): T[] {
   return Array.isArray(references) ? [...references].sort(compareStoryIssueReferencesByReleaseDate) : [];
 }
 
-function toIssueStoryShape(story: any, includeParent: boolean, issueOverride?: any, customChildren?: any[]) {
-  const childrenSource = customChildren ?? story.children;
+function toIssueStoryShape(
+  story: IssueDetailsStoryRecord,
+  includeParent: boolean,
+  issueOverride?: IssueReferenceInput,
+  customChildren?: StoryReferenceInput[]
+) {
+  const childrenSource: StoryReferenceInput[] | undefined = customChildren ?? story.children;
   return {
     id: serializeIssueId(story.id),
     number: serializeNullableIssueNumber(story.number),
@@ -903,14 +992,14 @@ function toIssueStoryShape(story: any, includeParent: boolean, issueOverride?: a
     reprints: sortStoryIssueReferencesByReleaseDate(story.reprintedBy).map(toIssueStoryReferenceShape),
     children: sortStoryIssueReferencesByReleaseDate(childrenSource).map(toIssueStoryReferenceShape),
     individuals: Array.isArray(story.individuals)
-      ? story.individuals.map((entry: any) => ({
+      ? story.individuals.map((entry: IndividualJoinInput) => ({
           id: serializeIssueId(entry.individual.id),
           name: entry.individual.name || null,
           type: entry.type || "",
         }))
       : [],
     appearances: Array.isArray(story.appearances)
-      ? story.appearances.map((entry: any) => ({
+      ? story.appearances.map((entry: IssueDetailsAppearanceJoinRecord) => ({
           id: serializeIssueId(entry.appearance.id),
           name: entry.appearance.name || null,
           type: entry.appearance.type || "",
@@ -955,8 +1044,8 @@ export async function readIssueDetailStories(input: {
     ? { ...issue, variants: [selectedVariant] }
     : issue;
 
-  const storyIds = issue.stories.map((story: any) => story.id);
-  const storyToChildren = new Map<number, any[]>();
+  const storyIds = issue.stories.map((story) => story.id);
+  const storyToChildren = new Map<number, StoryReferenceInput[]>();
 
   if (storyIds.length > 0) {
     try {
@@ -1029,7 +1118,7 @@ export async function readIssueDetailStories(input: {
                 in: allRelatedStoryIds,
               },
             },
-            include: (issueDetailsStoryInclude as any).children.include,
+            include: issueDetailsStoryInclude.children.include,
           })
         : [];
 
@@ -1048,7 +1137,7 @@ export async function readIssueDetailStories(input: {
         }
 
         // Filter children whose fkParent is in the descendantSet
-        const targetChildren = children.filter((c: any) => descendantSet.has(Number(c.fkParent)));
+        const targetChildren = children.filter((c) => descendantSet.has(Number(c.fkParent)));
         
         // Deduplicate children by ID
         const seenIds = new Set<string>();
@@ -1070,12 +1159,14 @@ export async function readIssueDetailStories(input: {
     }
   }
 
-  return issue.stories.map((story: any) => 
+  return issue.stories.map((story) => 
     toIssueStoryShape(story, true, issueOverride, storyToChildren.get(Number(story.id)))
   );
 }
 
-function toIssueParentStoryShape(story: any) {
+function toIssueParentStoryShape(
+  story: (IssueDetailsStoryRecord["parent"] & { reprint?: StoryReferenceInput | null }) | null | undefined
+) {
   if (!story) return null;
 
   return {
@@ -1091,14 +1182,14 @@ function toIssueParentStoryShape(story: any) {
     reprints: sortStoryIssueReferencesByReleaseDate(story.reprintedBy).map(toIssueStoryReferenceShape),
     children: sortStoryIssueReferencesByReleaseDate(story.children).map(toIssueStoryReferenceShape),
     individuals: Array.isArray(story.individuals)
-      ? story.individuals.map((entry: any) => ({
+      ? story.individuals.map((entry: IndividualJoinInput) => ({
           id: serializeIssueId(entry.individual.id),
           name: entry.individual.name || null,
           type: entry.type || "",
         }))
       : [],
     appearances: Array.isArray(story.appearances)
-      ? story.appearances.map((entry: any) => ({
+      ? story.appearances.map((entry: IssueDetailsAppearanceJoinRecord) => ({
           id: serializeIssueId(entry.appearance.id),
           name: entry.appearance.name || null,
           type: entry.appearance.type || "",
@@ -1108,7 +1199,7 @@ function toIssueParentStoryShape(story: any) {
   };
 }
 
-function toIssueStoryReferenceShape(story: any) {
+function toIssueStoryReferenceShape(story: StoryReferenceInput) {
   return {
     id: serializeIssueId(story.id),
     number: serializeNullableIssueNumber(story.number),

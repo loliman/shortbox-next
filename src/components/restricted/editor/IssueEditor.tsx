@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { IssueSchema } from "../../../util/yupSchema";
 import { Form, Formik } from "formik";
 import React from "react";
-import { generateLabel, generateSeoUrl } from "../../../lib/routes/hierarchy";
+import { generateCopyIssueUrl, generateLabel, generateSeoUrl } from "../../../lib/routes/hierarchy";
 import { buildIssueMutationVariables } from "./issue-editor/payload";
 import { buildIssueEditorState } from "./issue-editor/state";
 import IssueEditorFormContent from "./issue-editor/IssueEditorFormContent";
@@ -142,12 +142,9 @@ function IssueEditorView(props: Readonly<IssueEditorProps>) {
           const copiedSelection = structuredClone(nextItem) as Record<string, unknown>;
           copiedSelection.format = undefined;
           copiedSelection.variant = undefined;
+          const copiedUs = readIssueUs(copiedSelection);
           router.push(
-            "/copy/issue" +
-              generateSeoUrl(
-                toIssueSelection(copiedSelection, readIssueUs(copiedSelection)),
-                readIssueUs(copiedSelection)
-              )
+            generateCopyIssueUrl(toIssueSelection(copiedSelection, copiedUs), copiedUs)
           );
         } catch (error) {
           const message = error instanceof Error && error.message ? ` [${error.message}]` : "";
@@ -201,8 +198,6 @@ function IssueEditorView(props: Readonly<IssueEditorProps>) {
   );
 }
 
-export { currencies, formats } from "./issue-editor/constants";
-export { getPattern, updateField } from "./IssueEditorSections";
 export default function IssueEditor(props: Readonly<IssueEditorProps>) {
   return <IssueEditorView {...props} />;
 }

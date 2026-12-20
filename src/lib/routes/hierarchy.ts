@@ -139,6 +139,34 @@ export function generateSeoUrl(item: SelectedRoot, us: boolean): string {
   return url;
 }
 
+export function generateEditUrl(item: SelectedRoot, us: boolean): string {
+  return "/edit" + generateSeoUrl(item, us);
+}
+
+export function generateCopyIssueUrl(item: SelectedRoot, us: boolean): string {
+  return "/copy/issue" + generateSeoUrl(item, us);
+}
+
+export function generateReportUrl(item: SelectedRoot, us: boolean): string {
+  return "/report" + generateSeoUrl(item, us);
+}
+
+export function generateCreateIssueUrl(
+  level: string | undefined,
+  selected: SelectedRoot,
+  us: boolean
+): string {
+  if (level === HierarchyLevel.PUBLISHER || level === HierarchyLevel.SERIES) {
+    return "/create/issue" + generateSeoUrl(selected, us);
+  }
+
+  if (level === HierarchyLevel.ISSUE && selected.issue) {
+    return "/create/issue" + generateSeoUrl({ series: selected.issue.series }, us);
+  }
+
+  return "/create/issue";
+}
+
 function buildSelectedIssueFromParsedIssue(
   parsed: NonNullable<ReturnType<typeof parseIssueUrl>>,
   us: boolean

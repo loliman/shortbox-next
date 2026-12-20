@@ -24,7 +24,7 @@ import {
   type ParentIssuePreflightCache,
   type StoryInput,
 } from "./issues-write-stories";
-import { Result, success, failure } from "@/src/types/result";
+import { Result, success, failure } from "@/src/util/result";
 import { buildVariantBatchLabels, type IssueCopyBatchInput } from "@/src/util/issue-copy";
 
 type PrismaExecutor = Prisma.TransactionClient | PrismaClient;

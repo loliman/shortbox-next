@@ -1,3 +1,13 @@
+export function formatReleaseDate(value?: string | Date | null): string {
+  if (!value) return "";
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const dd = String(parsed.getDate()).padStart(2, "0");
+  const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(parsed.getFullYear());
+  return toShortboxDate(`${dd}.${mm}.${yyyy}`);
+}
+
 export function toShortboxDate(date: string) {
   if (date.includes("01.01.")) {
     return date.substring(6);

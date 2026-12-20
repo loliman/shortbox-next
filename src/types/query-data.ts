@@ -1,5 +1,3 @@
-import type { Issue, Publisher, Series } from "./domain";
-
 export interface DateFilter {
   date?: string | null;
   compare?: string | null;
@@ -58,41 +56,6 @@ export interface PageInfo {
 export interface Connection<T> {
   edges: Array<Edge<T> | null>;
   pageInfo: PageInfo;
-}
-
-export type QueryCollection<T> = Array<T | null> | Connection<T>;
-
-export type SearchNode = (Publisher | Series | Issue | Individual) & {
-  label?: string | null;
-  url?: string | null;
-};
-
-export interface NodesQueryData {
-  nodes: Array<SearchNode | null>;
-}
-
-export interface PublishersQueryData {
-  publishers: QueryCollection<Publisher>;
-}
-
-export interface SeriesQueryData {
-  series: QueryCollection<Series>;
-}
-
-export interface IssuesQueryData {
-  issues: QueryCollection<Issue>;
-}
-
-export interface IndividualsQueryData {
-  individuals: QueryCollection<Individual>;
-}
-
-export interface AppsQueryData {
-  apps: QueryCollection<unknown>;
-}
-
-export interface LastEditedQueryData {
-  lastEdited: QueryCollection<Issue>;
 }
 
 export type { Issue, Publisher, Series } from "./domain";

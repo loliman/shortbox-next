@@ -22,6 +22,7 @@ export interface Arc {
 export interface Cover {
   url?: string | null;
   parent?: Cover | null;
+  individuals?: Array<{ id?: OptionalId; name?: string | null; type?: string } & Record<string, unknown>>;
   __typename?: "Cover";
   [key: string]: unknown;
 }
@@ -124,6 +125,7 @@ export interface Issue {
   arcs?: NullableNodeList<Arc>;
   stories?: NullableNodeList<Story>;
   variants?: NullableNodeList<Variant>;
+  individuals?: Array<{ id?: OptionalId; name?: string | null; type?: string } & Record<string, unknown>>;
   bundleItems?: Array<Record<string, unknown>> | null;
   createdat?: string | null;
   updatedat?: string | null;

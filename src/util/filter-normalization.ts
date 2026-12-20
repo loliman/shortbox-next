@@ -78,3 +78,10 @@ export function parseAndNormalizeLegacyFilter(
     return undefined;
   }
 }
+
+export function parseFilter(filterValue?: string | null) {
+  return parseAndNormalizeLegacyFilter(filterValue, {
+    mode: "string-only",
+    includeRealities: false,
+  });
+}

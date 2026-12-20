@@ -1,0 +1,251 @@
+"use client";
+
+import React from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
+import Collapse from "@mui/material/Collapse";
+import Fade from "@mui/material/Fade";
+import Typography from "@mui/material/Typography";
+import { alpha } from "@mui/material/styles";
+import { COMMAND_GROUPS } from "./commandGroups";
+
+interface ExpertCommandHelperPanelProps {
+  focused: boolean;
+  validationError: string | null;
+  activeCategory: string;
+  onSelectCategory: (category: string) => void;
+  onInsertCommand: (cmd: string) => void;
+}
+
+export default function ExpertCommandHelperPanel(
+  props: Readonly<ExpertCommandHelperPanelProps>
+) {
+  const {
+    focused,
+    validationError,
+    activeCategory,
+    onSelectCategory,
+    onInsertCommand,
+  } = props;
+
+  return (
+    <Collapse in={focused} timeout={280} unmountOnExit>
+      <Fade in={focused} timeout={280}>
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 0.75,
+          }}
+        >
+          {/* Row 2: Keyboard shortcuts strip */}
+          <Box
+            sx={(theme) => ({
+              display: "flex",
+              alignItems: "center",
+              gap: 2,
+              pt: 0.5,
+              borderTop: "1px solid",
+              borderColor: alpha(theme.palette.divider, 0.55),
+            })}
+          >
+            {(
+              [
+                ["Enter", "Suchen"],
+                ["Tab / →", "Vervollständigen"],
+                ["Esc", "Beenden"],
+              ] as [string, string][]
+            ).map(([key, label]) => (
+              <Typography
+                key={key}
+                variant="caption"
+                sx={{
+                  color: "text.disabled",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 0.5,
+                }}
+              >
+                <Box
+                  component="kbd"
+                  sx={(theme) => ({
+                    px: "4px",
+                    py: "1px",
+                    borderRadius: "4px",
+                    border: "1px solid",
+                    borderColor: alpha(theme.palette.text.secondary, 0.28),
+                    fontFamily: "monospace",
+                    fontSize: "0.63rem",
+                    fontWeight: 700,
+                    color: "text.secondary",
+                    bgcolor: alpha(theme.palette.text.primary, 0.04),
+                    lineHeight: 1.6,
+                    userSelect: "none",
+                  })}
+                >
+                  {key}
+                </Box>
+                {label}
+              </Typography>
+            ))}
+          </Box>
+
+          {/* Row 2.5: Validation error message */}
+          {validationError && (
+            <Box
+              sx={(theme) => ({
+                display: "flex",
+                alignItems: "center",
+                gap: 0.5,
+                pt: 0.5,
+                borderTop: "1px solid",
+                borderColor: alpha(theme.palette.divider, 0.55),
+                color: "error.main",
+              })}
+            >
+              <Typography
+                variant="caption"
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 0.5,
+                  fontWeight: 600,
+                }}
+              >
+                ⚠️ {validationError}
+              </Typography>
+            </Box>
+          )}
+
+          {/* Row 3: Command hints */}
+          <Box
+            sx={(theme) => ({
+              borderTop: "1px solid",
+              borderColor: alpha(theme.palette.divider, 0.55),
+              pt: 1,
+            })}
+          >
+            <Typography
+              variant="caption"
+              sx={{
+                display: "block",
+                mb: 1.25,
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.09em",
+                fontSize: "0.6rem",
+                color: "text.disabled",
+              }}
+            >
+              Verfügbare Befehle (Klicken zum Einfügen)
+            </Typography>
+
+            {/* Category Tabs */}
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 0.75,
+                mb: 1.5,
+                borderBottom: "1px solid",
+                borderColor: "divider",
+                pb: 1.25,
+              }}
+            >
+              {COMMAND_GROUPS.map((g) => (
+                <Button
+                  key={g.category}
+                  size="small"
+                  variant={activeCategory === g.category ? "contained" : "outlined"}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onSelectCategory(g.category)}
+                  sx={{
+                    textTransform: "none",
+                    fontSize: "0.72rem",
+                    py: 0.25,
+                    px: 1,
+                    borderRadius: 1.5,
+                    fontWeight: activeCategory === g.category ? 700 : 500,
+                  }}
+                >
+                  {g.category}
+                </Button>
+              ))}
+            </Box>
+
+            {/* Active Group Items */}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                gap: "6px 20px",
+                minHeight: 120,
+              }}
+            >
+              {COMMAND_GROUPS.find((g) => g.category === activeCategory)?.items.map(
+                ([cmd, desc, ex]) => (
+                  <ButtonBase
+                    key={cmd}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onInsertCommand(cmd)}
+                    sx={(theme) => ({
+                      display: "flex",
+                      gap: 1.5,
+                      py: 0.6,
+                      px: 0.75,
+                      borderRadius: 1,
+                      alignItems: "baseline",
+                      justifyContent: "flex-start",
+                      textAlign: "left",
+                      borderBottom: "1px solid",
+                      borderColor: "divider",
+                      transition: "background-color 120ms ease",
+                      "&:hover": {
+                        bgcolor: alpha(theme.palette.secondary.main, 0.08),
+                      },
+                    })}
+                  >
+                    <Typography
+                      component="code"
+                      sx={{
+                        fontFamily: "monospace",
+                        fontWeight: 700,
+                        fontSize: "0.76rem",
+                        color: "secondary.main",
+                        minWidth: 40,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {cmd}
+                    </Typography>
+                    <Box>
+                      <Typography
+                        variant="caption"
+                        sx={{ display: "block", fontWeight: 600, lineHeight: 1.3 }}
+                      >
+                        {desc}
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          color: "text.disabled",
+                          fontFamily: "monospace",
+                          fontSize: "0.63rem",
+                          display: "block",
+                          mt: 0.25,
+                        }}
+                      >
+                        {ex}
+                      </Typography>
+                    </Box>
+                  </ButtonBase>
+                )
+              )}
+            </Box>
+          </Box>
+        </Box>
+      </Fade>
+    </Collapse>
+  );
+}

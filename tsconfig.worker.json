@@ -16,7 +16,6 @@
     "sourceMap": false,
     "outDir": "dist/worker",
     "rootDir": "src",
-    "tsBuildInfoFile": "dist/worker.tsbuildinfo",
     "paths": {
       "@/*": ["./*"]
     }

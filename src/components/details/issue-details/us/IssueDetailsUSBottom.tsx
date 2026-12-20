@@ -10,7 +10,7 @@ interface IssueDetailsUSBottomProps {
   issue?: {
     id?: string | number | null;
     storyOwnerId?: string | number | null;
-    series?: Record<string, unknown>;
+    series?: unknown;
     number?: string | number;
   };
   session?: unknown;

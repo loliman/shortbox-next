@@ -2,7 +2,7 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma/client";
-import { Result, success, failure } from "@/src/types/result";
+import { Result, success, failure } from "@/src/util/result";
 import { readAdminTaskJobViews, readLockedAdminTaskWorkers } from "../read/admin-task-actions-read";
 import { getWorkerUtils } from "../worker-utils";
 import {

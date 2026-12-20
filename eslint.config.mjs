@@ -25,7 +25,8 @@ const eslintConfig = [
         },
       },
       "boundaries/elements": [
-        { type: "app", pattern: "app/**" },
+        { type: "components", pattern: "src/app/**", mode: "full" },
+        { type: "app", pattern: "app/**", mode: "full" },
         { type: "components", pattern: "src/components/**" },
         { type: "worker", pattern: "src/worker/**" },
         { type: "services", pattern: "src/services/**" },
@@ -40,6 +41,14 @@ const eslintConfig = [
       "boundaries/dependencies": [2, {
         default: "allow",
         policies: [
+          {
+            from: { element: { type: "app" } },
+            disallow: { to: { element: { type: ["worker"] } } },
+          },
+          {
+            from: { element: { type: "components" } },
+            disallow: { to: { element: { type: ["app", "worker"] } } },
+          },
           {
             from: { element: { type: "worker" } },
             disallow: { to: { element: { type: ["app", "components"] } } },
@@ -63,6 +72,39 @@ const eslintConfig = [
         ]
       }]
     }
+  },
+  {
+    files: [
+      "app/**/*.ts",
+      "app/**/*.tsx",
+      "src/components/**/*.ts",
+      "src/components/**/*.tsx",
+      "src/services/**/*.ts",
+      "src/services/**/*.tsx",
+      "src/util/**/*.ts",
+      "src/util/**/*.tsx",
+      "src/worker/**/*.ts",
+      "src/types/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@prisma/client",
+              message: "Prisma access is restricted to src/lib/ (see AGENTS.md).",
+            },
+          ],
+          patterns: [
+            {
+              group: ["@/src/lib/prisma/client", "*/lib/prisma/client", "./lib/prisma/client"],
+              message: "Direct Prisma client access is restricted to src/lib/ (see AGENTS.md).",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ["**/*.test.ts", "**/*.test.tsx"],

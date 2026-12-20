@@ -27,36 +27,23 @@ interface ContainsItemProps extends ContainsProps {
   expanded?: boolean;
 }
 
-class ContainsItem extends React.Component<ContainsItemProps> {
-  shouldComponentUpdate(nextProps: ContainsItemProps) {
-    return (
-      this.props.item !== nextProps.item ||
-      (this.props.items || []).length !== (nextProps.items || []).length ||
-      this.props.index !== nextProps.index ||
-      this.props.expanded !== nextProps.expanded ||
-      this.props.dragOverStoryIndex !== nextProps.dragOverStoryIndex ||
-      this.props.draggedStoryIndex !== nextProps.draggedStoryIndex
-    );
-  }
-
-  render() {
-    const childCount = Array.isArray(this.props.item.children)
-      ? this.props.item.children.length
-      : 0;
+const ContainsItem = React.memo(
+  function ContainsItem(props: Readonly<ContainsItemProps>) {
+    const childCount = Array.isArray(props.item.children) ? props.item.children.length : 0;
     const isDisabled = childCount > 0;
-    const isExpanded = Boolean(this.props.expanded);
-    const parent = readStoryParent(this.props.item.parent);
+    const isExpanded = Boolean(props.expanded);
+    const parent = readStoryParent(props.item.parent);
 
-    const itemTitle = normalizeDisplayStoryTitle(this.props.item.title);
+    const itemTitle = normalizeDisplayStoryTitle(props.item.title);
     const parentTitle = itemTitle ? undefined : normalizeDisplayStoryTitle(parent.title);
     const storyTitle = itemTitle || parentTitle || "";
     const storyTitleLabel = storyTitle === "" ? "Story" : storyTitle;
 
-    const addinfoText = buildAddinfoText(this.props.item);
+    const addinfoText = buildAddinfoText(props.item);
 
-    const itemCount = Array.isArray(this.props.items) ? this.props.items.length : 0;
-    const isFirst = this.props.index === 0;
-    const isLast = this.props.index === itemCount - 1;
+    const itemCount = Array.isArray(props.items) ? props.items.length : 0;
+    const isFirst = props.index === 0;
+    const isLast = props.index === itemCount - 1;
     let borderRadius = "0";
     if (isFirst) {
       borderRadius = isLast ? "8px" : "8px 8px 0 0";
@@ -69,58 +56,58 @@ class ContainsItem extends React.Component<ContainsItemProps> {
         disableGutters
         expanded={isExpanded}
         data-story-card="true"
-        data-story-index={this.props.index}
-        onChange={() => this.props.onStoryToggle?.(this.props.index)}
+        data-story-index={props.index}
+        onChange={() => props.onStoryToggle?.(props.index)}
         sx={(theme) => ({
-            ...editorSurfaceSx(theme),
-            borderRadius,
-            width: "auto",
-            maxWidth: "100%",
-            mb: isLast ? 0 : 1,
-            overflow: "hidden",
-            transition: "box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease",
-            "&:before": { display: "none" },
-            "& .MuiAccordionSummary-root": {
-                backgroundColor: "transparent",
-            },
-            "& .MuiAccordionDetails-root": {
-                backgroundColor: "transparent",
-            },
+          ...editorSurfaceSx(theme),
+          borderRadius,
+          width: "auto",
+          maxWidth: "100%",
+          mb: isLast ? 0 : 1,
+          overflow: "hidden",
+          transition: "box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease",
+          "&:before": { display: "none" },
+          "& .MuiAccordionSummary-root": {
+            backgroundColor: "transparent",
+          },
+          "& .MuiAccordionDetails-root": {
+            backgroundColor: "transparent",
+          },
         })}
         onDragOver={(event) => {
           event.preventDefault();
           event.dataTransfer.dropEffect = "move";
-          this.props.onStoryDragOver?.(this.props.index);
+          props.onStoryDragOver?.(props.index);
         }}
         onDrop={(event) => {
           event.preventDefault();
           const raw = event.dataTransfer.getData("text/plain");
           const fromIndex = Number(raw);
           if (Number.isInteger(fromIndex)) {
-            this.props.onStoryReorder?.(fromIndex, this.props.index);
+            props.onStoryReorder?.(fromIndex, props.index);
           }
-          this.props.onStoryDragEnd?.();
+          props.onStoryDragEnd?.();
         }}
       >
         <AccordionSummary
           expandIcon={<ExpandMoreIcon />}
           sx={{
-              py: 1.25,
+            py: 1.25,
+            minHeight: 0,
+            "&.Mui-expanded": {
               minHeight: 0,
+            },
+            "& .MuiAccordionSummary-content": {
+              width: "100%",
+              margin: 0,
               "&.Mui-expanded": {
-                  minHeight: 0,
+                margin: 0,
               },
-              "& .MuiAccordionSummary-content": {
-                  width: "100%",
-                  margin: 0,
-                  "&.Mui-expanded": {
-                      margin: 0,
-                  },
-              },
-              "& .MuiAccordionSummary-expandIconWrapper": {
-                  margin: 0,
-                  alignSelf: "center",
-              },
+            },
+            "& .MuiAccordionSummary-expandIconWrapper": {
+              margin: 0,
+              alignSelf: "center",
+            },
           }}
         >
           <Box sx={{ width: "100%", pr: 0.5 }}>
@@ -137,11 +124,11 @@ class ContainsItem extends React.Component<ContainsItemProps> {
                   onDragStart={(event) => {
                     event.stopPropagation();
                     event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", String(this.props.index));
-                    this.props.onStoryDragStart?.(this.props.index);
+                    event.dataTransfer.setData("text/plain", String(props.index));
+                    props.onStoryDragStart?.(props.index);
                   }}
                   onDragEnd={() => {
-                    this.props.onStoryDragEnd?.();
+                    props.onStoryDragEnd?.();
                   }}
                   sx={{ mr: 0.25, cursor: "grab" }}
                 >
@@ -149,58 +136,57 @@ class ContainsItem extends React.Component<ContainsItemProps> {
                 </IconButton>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography
-                      variant="overline"
-                      sx={{
-                          fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                          fontWeight: 500,
-                          fontSize: "0.7rem",
-                          lineHeight: 1.5,
-                          textTransform: "uppercase",
-                          letterSpacing: "0.16em",
-                          color: "text.secondary",
-                          opacity: 0.9,
-                      }}
+                    variant="overline"
+                    sx={{
+                      fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
+                      fontWeight: 500,
+                      fontSize: "0.7rem",
+                      lineHeight: 1.5,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.16em",
+                      color: "text.secondary",
+                      opacity: 0.9,
+                    }}
                   >
-                      {storyTitleLabel}
+                    {storyTitleLabel}
                   </Typography>
 
-                    <Typography
-                        variant="subtitle1"
-                        sx={{
-                            fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                            fontSize: "1rem",
-                            lineHeight: 1.75,
-                            fontWeight: 700,
-                            color: "text.secondary",
-                            letterSpacing: "0.01em",
-                            opacity: 0.9,
-                        }}
-                    >
-                        <IssueReferenceInline
-                            seriesLabel={getSeriesLabel(parent.issue?.series)}
-                            number={parent.issue?.number}
-                            legacy_number={parent.issue?.legacy_number}
-                        />
+                  <Typography
+                    variant="subtitle1"
+                    sx={{
+                      fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
+                      fontSize: "1rem",
+                      lineHeight: 1.75,
+                      fontWeight: 700,
+                      color: "text.secondary",
+                      letterSpacing: "0.01em",
+                      opacity: 0.9,
+                    }}
+                  >
+                    <IssueReferenceInline
+                      seriesLabel={getSeriesLabel(parent.issue?.series)}
+                      number={parent.issue?.number}
+                      legacy_number={parent.issue?.legacy_number}
+                    />
 
-                        <Typography
-                            sx={{
-                                fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                                fontSize: "0.8rem",
-                                lineHeight: 1.75,
-                                fontWeight: 500,
-                                color: "text.secondary",
-                                letterSpacing: "0.01em",
-                                opacity: 0.9,
-                            }}
-                        >
-                            {addinfoText === "" ? null : addinfoText}
-                        </Typography>
+                    <Typography
+                      sx={{
+                        fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
+                        fontSize: "0.8rem",
+                        lineHeight: 1.75,
+                        fontWeight: 500,
+                        color: "text.secondary",
+                        letterSpacing: "0.01em",
+                        opacity: 0.9,
+                      }}
+                    >
+                      {addinfoText === "" ? null : addinfoText}
                     </Typography>
-                  
+                  </Typography>
                 </Box>
               </Box>
               <Box onClick={(event) => event.stopPropagation()}>
-                <RemoveContainsButton {...this.props} disabled={isDisabled} />
+                <RemoveContainsButton {...props} disabled={isDisabled} />
               </Box>
             </Box>
           </Box>
@@ -208,39 +194,49 @@ class ContainsItem extends React.Component<ContainsItemProps> {
 
         <AccordionDetails sx={{ pr: 2, pb: 2, pt: 1.25, pl: 6 }}>
           <Box>
-            {React.cloneElement(this.props.fields as React.ReactElement<Record<string, unknown>>, {
-              ...this.props,
+            {React.cloneElement(props.fields as React.ReactElement<Record<string, unknown>>, {
+              ...props,
               disabled: isDisabled,
             })}
           </Box>
         </AccordionDetails>
       </Accordion>
     );
-  }
-}
+  },
+  (prevProps, nextProps) =>
+    prevProps.item === nextProps.item &&
+    (prevProps.items || []).length === (nextProps.items || []).length &&
+    prevProps.index === nextProps.index &&
+    prevProps.expanded === nextProps.expanded &&
+    prevProps.dragOverStoryIndex === nextProps.dragOverStoryIndex &&
+    prevProps.draggedStoryIndex === nextProps.draggedStoryIndex
+);
 
 function normalizeDisplayStoryTitle(value: string | null | undefined): string {
-    const normalized = value?.trim() || "";
-    return normalized === "Untitled" ? "" : normalized;
+  const normalized = value?.trim() || "";
+  return normalized === "Untitled" ? "" : normalized;
 }
 
 function buildAddinfoText(item: unknown): string {
-    let addinfoText = "";
-    const part = typeof (item as { part?: unknown } | null)?.part === "string" ? (item as { part: string }).part : "";
-    const addinfo =
-      typeof (item as { addinfo?: unknown } | null)?.addinfo === "string"
-        ? (item as { addinfo: string }).addinfo
-        : "";
-    if (part && !part.includes("/x")) {
-        addinfoText += "Teil " + part.replace("/", " von ");
-    }
-    if (addinfoText !== "" && addinfo) {
-        addinfoText += ", ";
-    }
-    if (addinfo) {
-        addinfoText += addinfo;
-    }
-    return addinfoText;
+  let addinfoText = "";
+  const part =
+    typeof (item as { part?: unknown } | null)?.part === "string"
+      ? (item as { part: string }).part
+      : "";
+  const addinfo =
+    typeof (item as { addinfo?: unknown } | null)?.addinfo === "string"
+      ? (item as { addinfo: string }).addinfo
+      : "";
+  if (part && !part.includes("/x")) {
+    addinfoText += "Teil " + part.replace("/", " von ");
+  }
+  if (addinfoText !== "" && addinfo) {
+    addinfoText += ", ";
+  }
+  if (addinfo) {
+    addinfoText += addinfo;
+  }
+  return addinfoText;
 }
 
 function readStoryParent(value: unknown): StoryParentLike {

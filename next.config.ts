@@ -25,6 +25,9 @@ try {
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: devOrigins,
+  reactStrictMode: true,
+  poweredByHeader: false,
+  serverExternalPackages: ["pdfjs-dist", "pg", "graphile-worker"],
 };
 
 export default nextConfig;

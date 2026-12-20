@@ -1,10 +1,11 @@
 import React from "react";
 import { notFound } from "next/navigation";
-import QueryResult from "../generic/QueryResult";
 import Box from "@mui/material/Box";
 import CardHeader from "@mui/material/CardHeader";
 import CardContent from "@mui/material/CardContent";
 import Paper from "@mui/material/Paper";
+import Skeleton from "@mui/material/Skeleton";
+import Stack from "@mui/material/Stack";
 import Alert from "@mui/material/Alert";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
@@ -19,7 +20,6 @@ import { sanitizeHtml } from "../../util/sanitizeHtml";
 import { StoryArcChips } from "./issue-details/StoryArcChips";
 import { IssueVariants } from "./issue-details/variants/IssueVariants";
 import type { VariantIssue } from "./issue-details/variants/types";
-import { IssueDetailsPreview } from "./issue-details/preview/IssueDetailsPreview";
 import { DetailsTable } from "./issue-details/DetailsTable";
 import type { PreviewIssue } from "../issue-preview/utils/issuePreviewUtils";
 import { buildIssueVariantKey, collectIssueArcs, getTodayLocalDate } from "./issue-details/utils/issueDetailsUtils";
@@ -67,39 +67,8 @@ export default function IssueDetails(props: Readonly<IssueDetailsProps>) {
   const DetailsComponent = props.details ?? (() => null);
   const BottomComponent = props.bottom;
   const loadedIssue = (props.initialIssue as Issue | null | undefined) ?? null;
-  const loading = false;
-  const error = null;
   const issueForVariants = loadedIssue ? toIssueWithMockVariants(loadedIssue) : null;
   if (!loadedIssue || !issueForVariants) notFound();
-
-  if (loading && !loadedIssue) {
-    return (
-      <Box>
-        <QueryResult
-          data={undefined}
-          loading={true}
-          selected={selected}
-          placeholder={<IssueDetailsPreview />}
-          placeholderCount={1}
-        />
-      </Box>
-    );
-  }
-
-  if (error || !issueForVariants || !loadedIssue) {
-    return (
-      <Box>
-        <QueryResult
-          error={error}
-          data={loadedIssue}
-          loading={loading}
-          selected={selected}
-          placeholder={<IssueDetailsPreview />}
-          placeholderCount={1}
-        />
-      </Box>
-    );
-  }
 
   const arcs = collectIssueArcs(issueForVariants, us);
   const today = getTodayLocalDate();
@@ -417,13 +386,23 @@ function renderBottomSection(
 
   return (
     <Box sx={{ minWidth: 0, width: "100%", mt: 0 }}>
-      <BottomComponent
-        query={query}
-        selected={issue}
-        issue={issue}
-        us={us}
-        session={session}
-      />
+      <React.Suspense
+        fallback={
+          <Stack spacing={1} sx={{ mt: 1 }}>
+            <Skeleton variant="rounded" height={54} />
+            <Skeleton variant="rounded" height={54} />
+            <Skeleton variant="rounded" height={54} />
+          </Stack>
+        }
+      >
+        <BottomComponent
+          query={query}
+          selected={issue}
+          issue={issue}
+          us={us}
+          session={session}
+        />
+      </React.Suspense>
     </Box>
   );
 }

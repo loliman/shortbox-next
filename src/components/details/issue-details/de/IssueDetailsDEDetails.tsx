@@ -1,18 +1,17 @@
 import React from "react";
-import dateFormat from "dateformat";
 import { DetailsRow } from "../DetailsRow";
-import { toIsbn10, toIsbn13, toShortboxDate } from "../utils/issueMetaFormatters";
+import { formatReleaseDate, toIsbn10, toIsbn13 } from "../utils/issueMetaFormatters";
 
 interface IssueDetailsDEDetailsProps {
   issue?: {
-    format?: string;
-    limitation?: string | number;
+    format?: string | null;
+    limitation?: string | number | null;
     legacy_number?: string | null;
-    pages?: number;
-    releasedate?: string;
-    price?: number | string;
-    currency?: string;
-    isbn?: string;
+    pages?: number | null;
+    releasedate?: string | null;
+    price?: number | string | null;
+    currency?: string | null;
+    isbn?: string | null;
   };
 }
 
@@ -20,9 +19,7 @@ export function IssueDetailsDEDetails(props: Readonly<IssueDetailsDEDetailsProps
   const issue = props.issue ?? {};
   const priceValue = Number(issue.price);
   const limitation = formatLimitation(issue.limitation);
-  const releaseDate = issue.releasedate
-    ? toShortboxDate(dateFormat(new Date(issue.releasedate), "dd.mm.yyyy"))
-    : "";
+  const releaseDate = formatReleaseDate(issue.releasedate);
 
   return (
     <React.Fragment>
@@ -49,7 +46,7 @@ export function IssueDetailsDEDetails(props: Readonly<IssueDetailsDEDetailsProps
   );
 }
 
-function formatLimitation(value: string | number | undefined): string {
+function formatLimitation(value: string | number | null | undefined): string {
   if (value === undefined || value === null) return "";
 
   const raw = String(value).trim();

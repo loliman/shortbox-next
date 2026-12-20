@@ -7,7 +7,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { generateLabel, generateSeoUrl, HierarchyLevel } from "../../lib/routes/hierarchy";
+import { generateEditUrl, generateLabel, HierarchyLevel } from "../../lib/routes/hierarchy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import CheckBoxIcon from "@mui/icons-material/CheckBox";
@@ -96,8 +96,93 @@ interface DropdownProps {
   us?: boolean;
 }
 
-interface DropdownState {
-  deletionOpen: boolean;
+function DropdownBase(props: Readonly<DropdownProps>) {
+  const [deletionOpen, setDeletionOpen] = React.useState(false);
+
+  const selectedItem = props.item ?? props.EditDropdown?.item;
+  if (!selectedItem || !props.session) return null;
+
+  const itemUs = resolveItemUs(selectedItem, props.level, Boolean(props.us));
+  const isUsIssue = props.level === HierarchyLevel.ISSUE && itemUs;
+  const canDelete =
+    !isUsIssue ||
+    (selectedItem.stories || []).every((story) => (story.children?.length || 0) === 0);
+  const isIssueLevel = props.level === HierarchyLevel.ISSUE;
+  const isCollected = Boolean(selectedItem.collected);
+
+  const handleDelete = () => {
+    setDeletionOpen(true);
+    props.handleClose?.();
+  };
+
+  const handleDeletionClose = () => {
+    setDeletionOpen(false);
+  };
+
+  return (
+    <>
+      <Box sx={{ display: "inline-flex", alignItems: "center" }}>
+        <ToggleButtonGroup
+          size="small"
+          aria-label="Detail Aktionen"
+          sx={{
+            backgroundColor: (theme) => getActionButtonBackground(theme),
+            "& .MuiToggleButtonGroup-grouped": {
+              borderColor: "divider",
+            },
+          }}
+        >
+          {isIssueLevel && !isUsIssue ? (
+            <CollectionActionButton
+              item={selectedItem}
+              collected={isCollected}
+              onClose={props.handleClose}
+              enqueueSnackbar={props.enqueueSnackbar}
+            />
+          ) : null}
+
+          <Tooltip title={canDelete ? "Löschen" : "Löschen nicht möglich"}>
+            <span>
+              <ToggleButton
+                value="delete"
+                aria-label="Löschen"
+                disabled={!canDelete}
+                onClick={handleDelete}
+                sx={actionButtonSx}
+              >
+                <DeleteIcon />
+              </ToggleButton>
+            </span>
+          </Tooltip>
+
+          <Tooltip title="Bearbeiten">
+            <ToggleButton
+              value="edit"
+              aria-label="Bearbeiten"
+              onClick={() => {
+                const us = resolveItemUs(selectedItem, props.level, Boolean(props.us));
+                props.onNavigate?.(
+                  generateEditUrl(toSelectedRoot(selectedItem, props.level), us)
+                );
+                props.handleClose?.();
+              }}
+              sx={actionButtonSx}
+            >
+              <EditIcon />
+            </ToggleButton>
+          </Tooltip>
+        </ToggleButtonGroup>
+      </Box>
+
+      <DeletionDialog
+        handleClose={handleDeletionClose}
+        open={deletionOpen}
+        item={selectedItem}
+        level={props.level}
+        us={props.us}
+      />
+    </>
+  );
 }
 
 type IssueMutationInput = {
@@ -118,108 +203,6 @@ type IssueMutationInput = {
   verified?: boolean;
   collected?: boolean;
 };
-
-class DropdownBase extends React.Component<DropdownProps, DropdownState> {
-  constructor(props: DropdownProps) {
-    super(props);
-
-    this.state = {
-      deletionOpen: false,
-    };
-  }
-
-  render() {
-    const selectedItem = this.props.item ?? this.props.EditDropdown?.item;
-    if (!selectedItem || !this.props.session) return null;
-
-    const itemUs = resolveItemUs(selectedItem, this.props.level, Boolean(this.props.us));
-    const isUsIssue = this.props.level === HierarchyLevel.ISSUE && itemUs;
-    const canDelete =
-      !isUsIssue ||
-      (selectedItem.stories || []).every((story) => (story.children?.length || 0) === 0);
-    const isIssueLevel = this.props.level === HierarchyLevel.ISSUE;
-    const isCollected = Boolean(selectedItem.collected);
-
-    return (
-      <>
-        <Box sx={{ display: "inline-flex", alignItems: "center" }}>
-          <ToggleButtonGroup
-            size="small"
-            aria-label="Detail Aktionen"
-            sx={{
-              backgroundColor: (theme) => getActionButtonBackground(theme),
-              "& .MuiToggleButtonGroup-grouped": {
-                borderColor: "divider",
-              },
-            }}
-          >
-            {isIssueLevel && !isUsIssue ? (
-              <CollectionActionButton
-                item={selectedItem}
-                collected={isCollected}
-                onClose={this.props.handleClose}
-                enqueueSnackbar={this.props.enqueueSnackbar}
-              />
-            ) : null}
-
-            <Tooltip title={canDelete ? "Löschen" : "Löschen nicht möglich"}>
-              <span>
-                <ToggleButton
-                  value="delete"
-                  aria-label="Löschen"
-                  disabled={!canDelete}
-                  onClick={() => this.handleDelete()}
-                  sx={actionButtonSx}
-                >
-                  <DeleteIcon />
-                </ToggleButton>
-              </span>
-            </Tooltip>
-
-            <Tooltip title="Bearbeiten">
-              <ToggleButton
-                value="edit"
-                aria-label="Bearbeiten"
-                onClick={() => {
-                  const us = resolveItemUs(selectedItem, this.props.level, Boolean(this.props.us));
-                  this.props.onNavigate?.(
-                    "/edit" + generateSeoUrl(toSelectedRoot(selectedItem, this.props.level), us)
-                  );
-                  this.props.handleClose?.();
-                }}
-                sx={actionButtonSx}
-              >
-                <EditIcon />
-              </ToggleButton>
-            </Tooltip>
-          </ToggleButtonGroup>
-        </Box>
-
-        <DeletionDialog
-          handleClose={this.handleDeletionClose}
-          open={this.state.deletionOpen}
-          item={selectedItem}
-          level={this.props.level}
-          us={this.props.us}
-        />
-      </>
-    );
-  }
-
-  handleDelete = () => {
-    this.setState({
-      deletionOpen: true,
-    });
-
-    this.props.handleClose?.();
-  };
-
-  handleDeletionClose = () => {
-    this.setState({
-      deletionOpen: false,
-    });
-  };
-}
 
 interface ActionMenuItemProps {
   item: DropdownItem;

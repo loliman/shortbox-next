@@ -1,30 +1,34 @@
 "use client";
 
 import React from "react";
-import Accordion from "@mui/material/Accordion";
-import AccordionSummary from "@mui/material/AccordionSummary";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import Paper from "@mui/material/Paper";
+import Box from "@mui/material/Box";
 import { expanded } from "./expanded";
 import type { ItemLike, QueryParams } from "./expanded";
 import type { ContainsTitleSlotComponent } from "../slotTypes";
 
-interface ContainsSimpleItemProps {
-  item: ItemLike;
+interface ContainsSimpleItemProps<TItem extends ItemLike = ItemLike> {
+  item: TItem;
   query?: QueryParams;
-  itemTitle: ContainsTitleSlotComponent;
+  itemTitle: ContainsTitleSlotComponent<TItem>;
   us?: boolean;
   [key: string]: unknown;
 }
 
-export function ContainsSimpleItem(props: Readonly<ContainsSimpleItemProps>) {
+export function ContainsSimpleItem<TItem extends ItemLike = ItemLike>(
+  props: Readonly<ContainsSimpleItemProps<TItem>>
+) {
   const ItemTitle = props.itemTitle;
   const isHighlighted = expanded(props.item, props.query);
 
   return (
-    <Accordion
+    <Paper
+      elevation={1}
       sx={(theme) => ({
+        position: "relative",
         width: "auto",
         maxWidth: "100%",
+        mb: 1,
         border: "1px solid",
         borderColor: isHighlighted
           ? "rgba(124, 130, 139, 0.36)"
@@ -38,7 +42,6 @@ export function ContainsSimpleItem(props: Readonly<ContainsSimpleItemProps>) {
           : theme.shadows[1],
         transform: isHighlighted ? "translateY(-1px)" : "none",
         transition: "box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease",
-        "&:before": { display: "none" },
         "&::after": isHighlighted
           ? {
               content: '""',
@@ -54,12 +57,6 @@ export function ContainsSimpleItem(props: Readonly<ContainsSimpleItemProps>) {
               }),
             }
           : undefined,
-        "& .MuiAccordionSummary-root": {
-          backgroundColor: "#ffffff",
-          ...theme.applyStyles("dark", {
-            backgroundColor: "#161b22",
-          }),
-        },
         ...theme.applyStyles("dark", {
           borderColor: isHighlighted
             ? "rgba(198, 204, 214, 0.52)"
@@ -73,30 +70,9 @@ export function ContainsSimpleItem(props: Readonly<ContainsSimpleItemProps>) {
         }),
       })}
     >
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon sx={{ visibility: "hidden" }} />}
-        sx={{
-          py: 1.25,
-          minHeight: 0,
-          "&.Mui-expanded": {
-            minHeight: 0,
-          },
-          "& .MuiAccordionSummary-content": {
-            width: "100%",
-            margin: 0,
-            "&.Mui-expanded": {
-              margin: 0,
-            },
-          },
-          "& .MuiAccordionSummary-expandIconWrapper": {
-            margin: 0,
-            alignSelf: "center",
-            pointerEvents: "none",
-          },
-        }}
-      >
+      <Box sx={{ px: 2, py: 1.25, width: "100%" }}>
         <ItemTitle {...props} query={props.query} item={props.item} us={props.us} simple />
-      </AccordionSummary>
-    </Accordion>
+      </Box>
+    </Paper>
   );
 }

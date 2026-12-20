@@ -10,9 +10,9 @@ interface IssueDetailsDEStoryDetailsProps {
   item?: {
     parent?: {
       issue?: {
-        arcs?: Array<{ title?: string | null; type?: string | null } | null>;
-      };
-    };
+        arcs?: Array<{ title?: string | null; type?: string | null } | null> | null;
+      } | null;
+    } | null;
   };
   us?: boolean;
   [key: string]: unknown;

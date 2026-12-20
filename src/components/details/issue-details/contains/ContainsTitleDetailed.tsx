@@ -70,7 +70,7 @@ type ContainsItemLike = {
 };
 
 type ContainsTitleDetailedProps = {
-  item: ContainsItemLike;
+  item: ContainsItemLike | Record<string, unknown>;
   us?: boolean;
   simple?: boolean;
   isCover?: boolean;
@@ -86,7 +86,7 @@ type ContainsTitleDetailedProps = {
 };
 
 type ContainsTitleDetailedNavigationProps = {
-  item: ContainsItemLike;
+  item: ContainsItemLike | Record<string, unknown>;
   us?: boolean;
   query?: Record<string, unknown> | null;
 };
@@ -348,7 +348,7 @@ function ContainsTitleDetailedActionArea(props: Readonly<{
 
 export function ContainsTitleDetailed(props: Readonly<ContainsTitleDetailedProps>) {
   const { push } = usePendingNavigation();
-  const item = props.item;
+  const item = props.item as ContainsItemLike;
   const allowInteractiveActions = props.allowInteractiveActions ?? true;
   const issue = resolveIssueForDetails(item);
   const issueSelection = issue ? toIssueSelection(issue) : null;
@@ -470,7 +470,7 @@ export function ContainsTitleDetailedNavigation(
   props: Readonly<ContainsTitleDetailedNavigationProps>
 ) {
   const { push } = usePendingNavigation();
-  const item = props.item;
+  const item = props.item as ContainsItemLike;
   const issue = resolveIssueForDetails(item);
   const issueSelection = issue ? toIssueSelection(issue) : null;
   const storyExpandNumber = readContainsTitleText(item.parent?.number ?? item.number);

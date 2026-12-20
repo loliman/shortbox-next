@@ -1,11 +1,9 @@
 import { notFound } from "next/navigation";
 import CardHeader from "@mui/material/CardHeader";
 import CardContent from "@mui/material/CardContent";
-import QueryResult from "../generic/QueryResult";
 import { generateLabel } from "../../lib/routes/hierarchy";
 import TitleLine from "../generic/TitleLine";
 import { IssueHistoryList } from "./DetailsListingSections";
-import { DetailsPagePlaceholder } from "../placeholders/DetailsPagePlaceholder";
 import { DetailsAddInfo } from "./DetailsAddInfo";
 import DetailsHeaderActionBar from "./DetailsHeaderActionBar";
 import type { PreviewIssue } from "../issue-preview/utils/issuePreviewUtils";
@@ -39,7 +37,6 @@ export default function PublisherDetails(props: Readonly<PublisherDetailsProps>)
   const us = Boolean(props.us);
   const details = props.initialData?.details || null;
   const issues = (props.initialData?.issues || []) as PreviewIssue[];
-  const detailsError = null;
   if (!details) notFound();
   const startYearLabel =
     typeof details.startyear === "number" || typeof details.startyear === "string"
@@ -59,82 +56,64 @@ export default function PublisherDetails(props: Readonly<PublisherDetailsProps>)
   };
 
   return (
-    detailsError || !details ? (
-      <QueryResult
-        error={detailsError}
-        data={details || null}
-        loading={false}
-        selected={selected}
-        placeholder={
-          <DetailsPagePlaceholder
-            query={props.query}
-            compactLayout={false}
-            titleWidth="48%"
-            subheaderWidth="26%"
+    <Box sx={detailsBackgroundSx}>
+      <CardHeader
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "stretch", sm: "center" },
+          gap: { xs: 1.5, sm: 0 },
+          "& .MuiCardHeader-content": {
+            width: "100%",
+          },
+          "& .MuiCardHeader-action": {
+            m: 0,
+            alignSelf: { xs: "flex-end", sm: "center" },
+          },
+        }}
+        titleTypographyProps={{
+          variant: "h5",
+          sx: {
+            fontSize: {
+              xs: "1.15rem",
+              sm: "1.35rem",
+              md: "1.65rem",
+            },
+            fontWeight: 700,
+            lineHeight: 1.25,
+          },
+        }}
+        title={
+          <TitleLine
+            title={generateLabel({ publisher: details, us })}
           />
         }
-        placeholderCount={1}
-      />
-    ) : (
-      <Box sx={detailsBackgroundSx}>
-        <CardHeader
-          sx={{
-            display: "flex",
-            flexDirection: { xs: "column", sm: "row" },
-            alignItems: { xs: "stretch", sm: "center" },
-            gap: { xs: 1.5, sm: 0 },
-            "& .MuiCardHeader-content": {
-              width: "100%",
-            },
-            "& .MuiCardHeader-action": {
-              m: 0,
-              alignSelf: { xs: "flex-end", sm: "center" },
-            },
-          }}
-          titleTypographyProps={{
-            variant: "h5",
-            sx: {
-              fontSize: {
-                xs: "1.15rem",
-                sm: "1.35rem",
-                md: "1.65rem",
-              },
-              fontWeight: 700,
-              lineHeight: 1.25,
-            },
-          }}
-          title={
-            <TitleLine
-              title={generateLabel({ publisher: details, us })}
-            />
-          }
-          subheader={`${startYearLabel} - ${endYearLabel}`}
-          action={
-            <DetailsHeaderActionBar
-              id={(details.id as string | number | undefined) ?? undefined}
-              item={details}
-              query={props.query}
-              selected={selected}
-              session={props.session}
-              level={props.level}
-              us={props.us}
-            />
-          }
-        />
-
-        <CardContent sx={{ pt: 1 }}>
-          <DetailsAddInfo addinfo={details.addinfo ?? undefined} />
-
-          <IssueHistoryList
+        subheader={`${startYearLabel} - ${endYearLabel}`}
+        action={
+          <DetailsHeaderActionBar
+            id={(details.id as string | number | undefined) ?? undefined}
+            item={details}
             query={props.query}
-            compactLayout={false}
-            issues={issues}
-            loadingMore={false}
-            previewProps={previewProps}
-            showSort={false}
+            selected={selected}
+            session={props.session}
+            level={props.level}
+            us={props.us}
           />
-        </CardContent>
-      </Box>
-    )
+        }
+      />
+
+      <CardContent sx={{ pt: 1 }}>
+        <DetailsAddInfo addinfo={details.addinfo ?? undefined} />
+
+        <IssueHistoryList
+          query={props.query}
+          compactLayout={false}
+          issues={issues}
+          loadingMore={false}
+          previewProps={previewProps}
+          showSort={false}
+        />
+      </CardContent>
+    </Box>
   );
 }

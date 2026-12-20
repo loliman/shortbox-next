@@ -27,10 +27,10 @@ type IssueDetailsDeBottomIssue = {
   variantId?: string | number | null;
   storyOwnerId?: string | number | null;
   comicguideid?: string | number | null;
-  series?: Record<string, unknown>;
+  series?: unknown;
   number?: string | number;
-  bundleItems?: BundleItem[];
-  variant?: string;
+  bundleItems?: Array<Record<string, unknown>> | BundleItem[] | null;
+  variant?: string | null;
 };
 
 export async function IssueDetailsDEBottom(props: Readonly<IssueDetailsDEBottomProps>) {
@@ -38,7 +38,7 @@ export async function IssueDetailsDEBottom(props: Readonly<IssueDetailsDEBottomP
   const activeVariantId = issue.variantId ? String(issue.variantId) : null;
   const activeVariantLabel = issue.variant || "";
 
-  const rawBundleItems = issue.bundleItems ?? [];
+  const rawBundleItems = (issue.bundleItems ?? []) as BundleItem[];
   const bundleItems = rawBundleItems.filter((item: BundleItem) => {
     if (item.fkBundleVariant && activeVariantId) {
       return item.fkBundleVariant === activeVariantId;

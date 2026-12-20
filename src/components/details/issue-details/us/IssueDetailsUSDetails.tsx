@@ -1,14 +1,13 @@
 "use client";
 
 import React from "react";
-import dateFormat from "dateformat";
 import { DetailsRow } from "../DetailsRow";
 import { toChipList } from "../contains/toChipList";
-import { toShortboxDate } from "../utils/issueMetaFormatters";
+import { formatReleaseDate } from "../utils/issueMetaFormatters";
 
 interface IssueDetailsUSDetailsProps {
   issue?: {
-    releasedate?: string;
+    releasedate?: string | null;
     legacy_number?: string | null;
     cover?: {
       individuals?: Array<{ type?: string } & Record<string, unknown>>;
@@ -21,9 +20,7 @@ interface IssueDetailsUSDetailsProps {
 export function IssueDetailsUSDetails(props: Readonly<IssueDetailsUSDetailsProps>) {
   const issue = props.issue ?? {};
   const us = Boolean(props.us);
-  const releaseDate = issue.releasedate
-    ? toShortboxDate(dateFormat(new Date(issue.releasedate), "dd.mm.yyyy"))
-    : "";
+  const releaseDate = formatReleaseDate(issue.releasedate);
   const coverArtists = (issue.cover?.individuals ?? []).filter((item) =>
     (item.type ?? "").includes("ARTIST")
   );

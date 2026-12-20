@@ -3,7 +3,7 @@ import "server-only";
 
 import { prisma } from "../prisma/client";
 import { deleteIssueByLookup } from "./issues-write";
-import { Result, success, failure } from "@/src/types/result";
+import { Result, success, failure } from "@/src/util/result";
 
 type PrismaExecutor = Prisma.TransactionClient | PrismaClient;
 

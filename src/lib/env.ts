@@ -40,6 +40,7 @@ const envSchema = Yup.object({
     .integer()
     .positive()
     .default(5),
+  MCP_API_KEY: Yup.string().optional(),
 });
 
 export type Env = Yup.InferType<typeof envSchema>;

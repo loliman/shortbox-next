@@ -3,12 +3,14 @@
 import React, { useMemo } from "react";
 import type { AppThemeMode } from "../../app/theme";
 
+export type DesignFlavor = "mac" | "material";
+
 interface ThemeModeProviderProps {
   children?: React.ReactNode;
   themeMode?: AppThemeMode;
   themeReady?: boolean;
   toggleTheme?: () => void;
-  designFlavor?: "mac" | "material";
+  designFlavor?: DesignFlavor;
   toggleDesignFlavor?: () => void;
 }
 
@@ -16,7 +18,7 @@ export interface ThemeContextValue {
   themeMode: AppThemeMode;
   themeReady: boolean;
   toggleTheme: () => void;
-  designFlavor: "mac" | "material";
+  designFlavor: DesignFlavor;
   toggleDesignFlavor: () => void;
 }
 

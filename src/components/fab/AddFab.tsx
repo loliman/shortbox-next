@@ -11,9 +11,14 @@ import BookIcon from "@mui/icons-material/Book";
 import ListIcon from "@mui/icons-material/List";
 import FileCopyIcon from "@mui/icons-material/FileCopy";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
-import { generateSeoUrl, HierarchyLevel } from "../../lib/routes/hierarchy";
+import {
+  generateCopyIssueUrl,
+  generateCreateIssueUrl,
+  HierarchyLevel,
+} from "../../lib/routes/hierarchy";
 import type { SelectedRoot } from "../../types/domain";
 import type { SessionData } from "../../types/session";
+import { useMobileBottomOffset } from "./useMobileBottomOffset";
 
 interface AddFabProps {
   session?: SessionData | null;
@@ -24,229 +29,101 @@ interface AddFabProps {
   previewImportActive?: boolean;
 }
 
-interface AddFabState {
-  open: boolean;
-  mobileBottomBarHeight: number | null;
-}
+function AddFabView(props: Readonly<AddFabProps>) {
+  const [open, setOpen] = React.useState(false);
+  const mobileBottomOffset = useMobileBottomOffset();
+  const { session } = props;
+  const selected = props.selected ?? { us: Boolean(props.us) };
+  const us = Boolean(props.us);
 
-const DEFAULT_MOBILE_BOTTOM_BAR_HEIGHT = 64;
-const MOBILE_BOTTOM_BAR_SELECTOR = '[data-testid="mobile-bottom-bar"]';
+  if (!session) return null;
 
-class AddFabBase extends React.Component<AddFabProps, AddFabState> {
-  private resizeObserver?: ResizeObserver;
-  private observedBottomBar?: HTMLElement;
-  private rafId?: number;
+  const handleClose = () => setOpen(false);
+  const handleClick = () => setOpen((prev) => !prev);
 
-  constructor(props: AddFabProps) {
-    super(props);
-
-    this.state = {
-      open: false,
-      mobileBottomBarHeight: null,
-    };
-  }
-
-  componentDidMount(): void {
-    this.observeBottomBar();
-    this.updateBottomBarHeight();
-    this.addViewportListeners();
-
-    if (globalThis.window !== undefined) {
-      this.rafId = globalThis.requestAnimationFrame(() => {
-        this.observeBottomBar();
-        this.updateBottomBarHeight();
-      });
-    }
-  }
-
-  componentWillUnmount(): void {
-    this.removeViewportListeners();
-    this.resizeObserver?.disconnect();
-    if (globalThis.window !== undefined && this.rafId !== undefined) {
-      globalThis.cancelAnimationFrame(this.rafId);
-    }
-  }
-
-  componentDidUpdate(): void {
-    this.observeBottomBar();
-    this.updateBottomBarHeight();
-  }
-
-  render() {
-    const { session } = this.props;
-    const selected = this.props.selected ?? { us: Boolean(this.props.us) };
-    const us = Boolean(this.props.us);
-    const mobileBottomOffset = this.getMobileBottomOffsetExpression();
-
-    if (!session) return null;
-
-    return (
-      <ClickAwayListener onClickAway={this.handleClose}>
-        <SpeedDial
-          ariaLabel="Erstellen"
-          icon={<SpeedDialIcon />}
-          onClick={this.handleClick}
-          open={this.state.open}
-          sx={{
-            position: "fixed",
-            bottom: `calc(16px + ${mobileBottomOffset})`,
-            right: { xs: 16, sm: 24 },
+  return (
+    <ClickAwayListener onClickAway={handleClose}>
+      <SpeedDial
+        ariaLabel="Erstellen"
+        icon={<SpeedDialIcon />}
+        onClick={handleClick}
+        open={open}
+        sx={{
+          position: "fixed",
+          bottom: `calc(16px + ${mobileBottomOffset})`,
+          right: { xs: 16, sm: 24 },
+        }}
+      >
+        <SpeedDialAction
+          key="publisher"
+          icon={<AccountBalanceIcon />}
+          slotProps={{ tooltip: { title: "Verlag" } }}
+          onClick={() => {
+            props.onNavigate?.("/create/publisher");
+            handleClose();
           }}
-        >
+        />
+        <SpeedDialAction
+          key="series"
+          icon={<ListIcon />}
+          slotProps={{ tooltip: { title: "Serie" } }}
+          onClick={() => {
+            props.onNavigate?.("/create/series");
+            handleClose();
+          }}
+        />
+        <SpeedDialAction
+          key="issue"
+          icon={<BookIcon />}
+          slotProps={{ tooltip: { title: "Ausgabe" } }}
+          onClick={() => {
+            props.onNavigate?.(generateCreateIssueUrl(props.level, selected, us));
+            handleClose();
+          }}
+        />
+        {props.level === HierarchyLevel.ISSUE && selected.issue ? (
           <SpeedDialAction
-            key="publisher"
-            icon={<AccountBalanceIcon />}
-            slotProps={{ tooltip: { title: "Verlag" } }}
+            key="variant"
+            icon={<FileCopyIcon />}
+            slotProps={{ tooltip: { title: "Variant" } }}
             onClick={() => {
-              this.props.onNavigate?.("/create/publisher");
-              this.handleClose();
+              const selectedCopy: SelectedRoot = {
+                ...selected,
+                issue: selected.issue
+                  ? {
+                      ...selected.issue,
+                      format: undefined,
+                      variant: undefined,
+                    }
+                  : undefined,
+              };
+
+              props.onNavigate?.(generateCopyIssueUrl(selectedCopy, us));
+              handleClose();
             }}
           />
+        ) : null}
+
+        {props.session?.canAdmin ? (
           <SpeedDialAction
-            key="series"
-            icon={<ListIcon />}
-            slotProps={{ tooltip: { title: "Serie" } }}
+            key="preview-import"
+            icon={<UploadFileIcon color={props.previewImportActive ? "secondary" : "inherit"} />}
+            slotProps={{
+              tooltip: {
+                title: props.previewImportActive
+                  ? "Vorschau-Import fortsetzen"
+                  : "Vorschau-Import",
+              },
+            }}
             onClick={() => {
-              this.props.onNavigate?.("/create/series");
-              this.handleClose();
+              props.onNavigate?.("/admin/preview-import");
+              handleClose();
             }}
           />
-          <SpeedDialAction
-            key="issue"
-            icon={<BookIcon />}
-            slotProps={{ tooltip: { title: "Ausgabe" } }}
-            onClick={() => {
-              this.props.onNavigate?.(getIssueCreatePath(this.props.level, selected, us));
-              this.handleClose();
-            }}
-          />
-          {this.props.level === HierarchyLevel.ISSUE && selected.issue ? (
-            <SpeedDialAction
-              key="variant"
-              icon={<FileCopyIcon />}
-              slotProps={{ tooltip: { title: "Variant" } }}
-              onClick={() => {
-                const selectedCopy: SelectedRoot = {
-                  ...selected,
-                  issue: selected.issue
-                    ? {
-                        ...selected.issue,
-                        format: undefined,
-                        variant: undefined,
-                      }
-                    : undefined,
-                };
-
-                this.props.onNavigate?.("/copy/issue" + generateSeoUrl(selectedCopy, us));
-                this.handleClose();
-              }}
-            />
-          ) : null}
-
-          {this.props.session?.canAdmin ? (
-            <SpeedDialAction
-              key="preview-import"
-              icon={<UploadFileIcon color={this.props.previewImportActive ? "secondary" : "inherit"} />}
-              slotProps={{
-                tooltip: {
-                  title: this.props.previewImportActive
-                    ? "Vorschau-Import fortsetzen"
-                    : "Vorschau-Import",
-                },
-              }}
-              onClick={() => {
-                this.props.onNavigate?.("/admin/preview-import");
-                this.handleClose();
-              }}
-            />
-          ) : null}
-        </SpeedDial>
-      </ClickAwayListener>
-    );
-  }
-
-  handleClick = () => {
-    this.setState((state) => ({
-      open: !state.open,
-    }));
-  };
-
-  handleClose = () => {
-    this.setState({ open: false });
-  };
-
-  private getMobileBottomOffsetExpression(): string {
-    if (this.state.mobileBottomBarHeight === null) {
-      return `${DEFAULT_MOBILE_BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom)`;
-    }
-    if (this.state.mobileBottomBarHeight > 0) {
-      return `${this.state.mobileBottomBarHeight}px`;
-    }
-    return "env(safe-area-inset-bottom)";
-  }
-
-  private getBottomBarHeight(): number {
-    if (typeof document === "undefined") return 0;
-    const bottomBar = document.querySelector<HTMLElement>(MOBILE_BOTTOM_BAR_SELECTOR);
-    if (!bottomBar) return 0;
-
-    return Math.ceil(bottomBar.getBoundingClientRect().height || bottomBar.offsetHeight || 0);
-  }
-
-  private readonly updateBottomBarHeight = () => {
-    const nextHeight = this.getBottomBarHeight();
-    if (nextHeight === this.state.mobileBottomBarHeight) return;
-    this.setState({ mobileBottomBarHeight: nextHeight });
-  };
-
-  private addViewportListeners() {
-    if (globalThis.window === undefined) return;
-    globalThis.addEventListener("resize", this.handleViewportChange);
-    globalThis.addEventListener("orientationchange", this.handleViewportChange);
-  }
-
-  private removeViewportListeners() {
-    if (globalThis.window === undefined) return;
-    globalThis.removeEventListener("resize", this.handleViewportChange);
-    globalThis.removeEventListener("orientationchange", this.handleViewportChange);
-  }
-
-  private readonly handleViewportChange = () => {
-    this.observeBottomBar();
-    this.updateBottomBarHeight();
-  };
-
-  private observeBottomBar() {
-    if (typeof ResizeObserver === "undefined" || typeof document === "undefined") return;
-
-    const bottomBar = document.querySelector<HTMLElement>(MOBILE_BOTTOM_BAR_SELECTOR) ?? undefined;
-    if (bottomBar === this.observedBottomBar) return;
-
-    this.resizeObserver?.disconnect();
-    this.observedBottomBar = bottomBar;
-
-    if (!bottomBar) return;
-    this.resizeObserver ??= new ResizeObserver(() => {
-      this.updateBottomBarHeight();
-    });
-    this.resizeObserver.observe(bottomBar);
-  }
-}
-
-function getIssueCreatePath(
-  level: string | undefined,
-  selected: SelectedRoot,
-  us: boolean
-): string {
-  if (level === HierarchyLevel.PUBLISHER || level === HierarchyLevel.SERIES) {
-    return "/create/issue" + generateSeoUrl(selected, us);
-  }
-
-  if (level === HierarchyLevel.ISSUE && selected.issue) {
-    return "/create/issue" + generateSeoUrl({ series: selected.issue.series }, us);
-  }
-
-  return "/create/issue";
+        ) : null}
+      </SpeedDial>
+    </ClickAwayListener>
+  );
 }
 
 export default function AddFab(props: Readonly<AddFabProps>) {
@@ -262,8 +139,4 @@ export default function AddFab(props: Readonly<AddFabProps>) {
       onNavigate={(href) => router.push(href)}
     />
   );
-}
-
-function AddFabView(props: Readonly<AddFabProps>) {
-  return <AddFabBase {...props} />;
 }

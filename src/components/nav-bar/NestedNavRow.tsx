@@ -41,6 +41,7 @@ export const NestedRow = React.memo(function NestedRow(props: Readonly<NestedRow
       className="row"
       divider={false}
       selected={props.selected ?? false}
+      aria-current={props.selected ? "page" : undefined}
       disabled={props.disabled}
       onClick={handleClick}
       sx={{
@@ -157,6 +158,7 @@ const ExpandToggle = React.memo(function ExpandToggle(props: Readonly<ExpandTogg
         <IconButton
           size="small"
           aria-label={props.expanded ? "Einklappen" : "Ausklappen"}
+          aria-expanded={props.expanded}
           onClick={(e) => {
             e.stopPropagation();
             props.onToggle();

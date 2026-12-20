@@ -1,7 +1,9 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
+import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
 
@@ -102,11 +104,20 @@ export default function NotFound() {
             sx={{
               lineHeight: 1.6,
               color: "text.secondary",
-              mb: 0,
+              mb: 3,
             }}
           >
-            Die gewünschte Route ist nicht verfügbar. Bitte prüfe die URL und lade die Seite neu.
+            Die gewünschte Route ist nicht verfügbar. Bitte prüfe die URL oder kehre zur Übersicht zurück.
           </Typography>
+
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+            <Button variant="contained" href="/de">
+              Deutsche Ausgaben
+            </Button>
+            <Button variant="outlined" href="/us">
+              US-Ausgaben
+            </Button>
+          </Stack>
         </Paper>
       </Container>
     </Box>

@@ -1,20 +1,29 @@
-import { UserService } from "./user-auth-service";
+import { LoginRateLimitError, UserService } from "./user-auth-service";
 import { readSessionBySessionId } from "./session";
 import "server-only";
+
+export { LoginRateLimitError };
+
+export class InvalidCredentialsError extends Error {
+  constructor(message = "Ungültige Zugangsdaten") {
+    super(message);
+    this.name = "InvalidCredentialsError";
+  }
+}
 
 type LoginInput = {
   name?: string;
   password?: string;
 };
 
-export async function loginUser(credentials: LoginInput) {
+export async function loginUser(credentials: LoginInput, requestIp?: string) {
   if (!readTextValue(credentials.name) || !readTextValue(credentials.password)) {
     throw new Error("Benutzername und Passwort werden benötigt");
   }
 
-  const user = await new UserService().login(credentials);
+  const user = await new UserService().login(credentials, requestIp);
   if (!user) {
-    throw new Error("Ungültige Zugangsdaten");
+    throw new InvalidCredentialsError("Ungültige Zugangsdaten");
   }
 
   const session = await readSessionBySessionId(user.sessionId);

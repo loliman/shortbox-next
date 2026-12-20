@@ -14,19 +14,21 @@ import type {
   ContainsTitleSlotComponent,
 } from "../slotTypes";
 
-interface ContainsItemProps {
+interface ContainsItemProps<TItem extends ItemLike = ItemLike> {
   idx: number;
   isLast: boolean;
-  item: ItemLike;
+  item: TItem;
   query?: QueryParams;
-  itemTitle: ContainsTitleSlotComponent;
-  itemNavigation?: ContainsNavigationSlotComponent;
-  itemDetails: ContainsDetailsSlotComponent;
+  itemTitle: ContainsTitleSlotComponent<TItem>;
+  itemNavigation?: ContainsNavigationSlotComponent<TItem>;
+  itemDetails: ContainsDetailsSlotComponent<TItem>;
   us?: boolean;
   [key: string]: unknown;
 }
 
-export function ContainsItem(props: Readonly<ContainsItemProps>) {
+export function ContainsItem<TItem extends ItemLike = ItemLike>(
+  props: Readonly<ContainsItemProps<TItem>>
+) {
   const ItemTitle = props.itemTitle;
   const ItemNavigation = props.itemNavigation;
   const ItemDetails = props.itemDetails;

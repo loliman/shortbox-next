@@ -11,23 +11,17 @@ import {
   type NavListAction,
   getSelectedPublisherName,
   getSelectedSeriesKey,
-  isElementVisibleInContainer,
   isSameEntityName,
-  scrollNavElementIntoView,
   type IssueNode,
   type PublisherNode,
   type SeriesNode,
 } from "./listTreeUtils";
-import {
-  getInitialViewportScrollTop,
-  type InitialViewportSelection,
-} from "./branchWindowing";
+import type { InitialViewportSelection } from "./branchWindowing";
 import {
   buildExpandedPublishers,
   buildNavStateKey,
   buildPendingNavigationKey,
   getInitialViewportSelection,
-  getInitialViewportSelectionSignature,
   getSelectedContext,
   getSelectedIssueIndex,
   getSelectedSeriesIndex,
@@ -42,13 +36,18 @@ import { useNavigationFeedbackContext } from "../generic/AppContext";
 import {
   hasNavExpansionState,
   readNavExpansionState,
-  readNavScrollTop,
   writeNavExpansionState,
-  writeNavScrollTop,
 } from "./navStateStorage";
-import { readCachedIssues, readCachedSeries, writeCachedIssues, writeCachedSeries } from "./navDataCache";
+import {
+  readCachedIssues,
+  readCachedSeries,
+  writeCachedIssues,
+  writeCachedSeries,
+} from "./navDataCache";
 import NavLoadingPlaceholder from "./NavLoadingPlaceholder";
 import { TextHighlight } from "./TextHighlight";
+import { useNavTreeFilter } from "./useNavTreeFilter";
+import { useNavViewportScroll } from "./useNavViewportScroll";
 
 interface ListProps {
   initialPublisherNodes?: PublisherNode[];
@@ -73,36 +72,6 @@ interface ListProps {
   [key: string]: unknown;
 }
 
-function applyInitialViewportSelection(input: {
-  container: HTMLDivElement | null;
-  canUseInitialViewportModel: boolean;
-  initialViewportSelection: InitialViewportSelection | null;
-  navStateKey: string;
-  selectedRowKey: string | null;
-  initialViewportAppliedKeyRef: { current: string | null };
-  scrollRowIntoView: (rowKey: string, force?: boolean, behavior?: ScrollBehavior) => boolean;
-}) {
-  if (!input.canUseInitialViewportModel) return false;
-  if (!input.container || !input.initialViewportSelection) return true;
-
-  const initialViewportKey = `${input.navStateKey}|${input.selectedRowKey || ""}|${getInitialViewportSelectionSignature(input.initialViewportSelection)}`;
-  if (input.initialViewportAppliedKeyRef.current === initialViewportKey) return true;
-
-  const resolvedByExactRow = input.selectedRowKey
-    ? input.scrollRowIntoView(input.selectedRowKey, true, "auto")
-    : false;
-
-  if (!resolvedByExactRow) {
-    input.container.scrollTop = getInitialViewportScrollTop(
-      input.initialViewportSelection,
-      input.container.clientHeight
-    );
-  }
-
-  input.initialViewportAppliedKeyRef.current = initialViewportKey;
-  return true;
-}
-
 export default function List(props: Readonly<ListProps>) {
   const { isPending, push } = usePendingNavigation();
   const navigationFeedback = useNavigationFeedbackContext();
@@ -120,111 +89,99 @@ export default function List(props: Readonly<ListProps>) {
   const phonePortrait = props.phonePortrait;
   const listRef = React.useRef<HTMLUListElement | null>(null);
   const navScrollContainerRef = React.useRef<HTMLDivElement | null>(null);
-  const storeScrollTop = React.useCallback(() => {
-    const container = navScrollContainerRef.current;
-    if (container) {
-      writeNavScrollTop(navStateKey, container.scrollTop);
-      return;
-    }
 
-    const listElement = listRef.current;
-    if (listElement) {
-      writeNavScrollTop(navStateKey, listElement.scrollTop);
-    }
-  }, [navStateKey]);
   const selectedPublisherName = getSelectedPublisherName(props.selected);
   const selectedSeriesKey = getSelectedSeriesKey(props.selected);
-  const selectedRowKey = React.useMemo(() => buildPendingNavigationKey(props.selected) || null, [props.selected]);
+  const selectedRowKey = React.useMemo(
+    () => buildPendingNavigationKey(props.selected) || null,
+    [props.selected]
+  );
   const selectedIssue = props.selected?.issue;
   const visiblePublisherNodes = React.useMemo(
     () => props.initialPublisherNodes || [],
     [props.initialPublisherNodes]
   );
-  const [expandedPublishers, setExpandedPublishers] = React.useState<Record<string, boolean>>(() => {
-    if (!selectedPublisherName) return {};
-    const canonicalPublisherName =
-      (props.initialPublisherNodes || []).find((node) => isSameEntityName(node.name, selectedPublisherName))
-        ?.name || selectedPublisherName;
-    return buildExpandedPublishers(canonicalPublisherName ? [canonicalPublisherName] : []);
-  });
-  const [filterText, setFilterText] = React.useState("");
-  const [allSeries, setAllSeries] = React.useState<SeriesNode[]>([]);
-  const [allSeriesLoaded, setAllSeriesLoaded] = React.useState(false);
-  const [loadingAllSeries, setLoadingAllSeries] = React.useState(false);
-
-  const lazyLoadAllSeries = React.useCallback(async () => {
-    if (allSeriesLoaded || loadingAllSeries) return;
-    setLoadingAllSeries(true);
-    try {
-      const params = new URLSearchParams({
-        scope: "series",
-        us: String(us),
-      });
-      if (filterQuery) params.set("filter", filterQuery);
-      if (routeFilterKind) params.set("routeFilterKind", routeFilterKind);
-      if (routeFilterSlug) params.set("routeFilterSlug", routeFilterSlug);
-      
-      const response = await fetch(`/api/public-navigation?${params.toString()}`, { cache: "no-store" });
-      if (response.ok) {
-        const payload = (await response.json()) as { items?: SeriesNode[] };
-        setAllSeries(payload.items || []);
-        setAllSeriesLoaded(true);
-      }
-    } catch (e) {
-      console.error("Failed to load all series for filter", e);
-    } finally {
-      setLoadingAllSeries(false);
+  const [expandedPublishers, setExpandedPublishers] = React.useState<Record<string, boolean>>(
+    () => {
+      if (!selectedPublisherName) return {};
+      const canonicalPublisherName =
+        (props.initialPublisherNodes || []).find((node) =>
+          isSameEntityName(node.name, selectedPublisherName)
+        )?.name || selectedPublisherName;
+      return buildExpandedPublishers(canonicalPublisherName ? [canonicalPublisherName] : []);
     }
-  }, [allSeriesLoaded, loadingAllSeries, us, filterQuery, routeFilterKind, routeFilterSlug]);
+  );
 
   const [publisherExpansionReady, setPublisherExpansionReady] = React.useState(false);
-  const [pendingPublisherKey, setPendingPublisherKey] = React.useState<string | null>(null);
+  const [pendingKeys, setPendingKeys] = React.useState<Record<string, boolean>>({});
+  const inFlightRequestsRef = React.useRef<Map<string, Promise<boolean>>>(new Map());
   const [pendingNavigationKey, setPendingNavigationKey] = React.useState<string | null>(null);
   const [navAction, setNavAction] = React.useState<NavListAction | null>(null);
   const [selectedPathReady, setSelectedPathReady] = React.useState(() => !selectedPublisherName);
   const navActionTokenRef = React.useRef(0);
-  const publisherAutoRevealKeyRef = React.useRef<string | null>(null);
   const selectedPathInitKeyRef = React.useRef<string | null>(null);
   const deferredExpandedPublishersRef = React.useRef<Record<string, boolean> | null>(null);
   const deferredPublisherRestoreCompensationRef = React.useRef<{
     anchorTop: number;
     publisherName: string;
   } | null>(null);
-  const initialViewportAppliedKeyRef = React.useRef<string | null>(null);
-  const [seriesNodesByPublisher, setSeriesNodesByPublisher] = React.useState<Record<string, SeriesNode[]>>(
-    () => {
-      const nextState: Record<string, SeriesNode[]> = props.initialSeriesNodesByPublisher
-        ? { ...props.initialSeriesNodesByPublisher }
-        : {};
-      if (selectedPublisherName && !nextState[selectedPublisherName]) {
-        const cachedSelectedSeries = readCachedSeries(navStateKey, selectedPublisherName);
-        if (cachedSelectedSeries) {
-          nextState[selectedPublisherName] = cachedSelectedSeries;
-        }
+
+  const [seriesNodesByPublisher, setSeriesNodesByPublisher] = React.useState<
+    Record<string, SeriesNode[]>
+  >(() => {
+    const nextState: Record<string, SeriesNode[]> = props.initialSeriesNodesByPublisher
+      ? { ...props.initialSeriesNodesByPublisher }
+      : {};
+    if (selectedPublisherName && !nextState[selectedPublisherName]) {
+      const cachedSelectedSeries = readCachedSeries(navStateKey, selectedPublisherName);
+      if (cachedSelectedSeries) {
+        nextState[selectedPublisherName] = cachedSelectedSeries;
       }
-      for (const publisherName of Object.keys(nextState)) {
-        writeCachedSeries(navStateKey, publisherName, nextState[publisherName] || []);
-      }
-      return nextState;
     }
-  );
-  const [issueNodesBySeriesKey, setIssueNodesBySeriesKey] = React.useState<Record<string, IssueNode[]>>(
-    () => {
-      const nextState: Record<string, IssueNode[]> = props.initialIssueNodesBySeriesKey
-        ? { ...props.initialIssueNodesBySeriesKey }
-        : {};
-      if (selectedSeriesKey && !nextState[selectedSeriesKey]) {
-        const cachedSelectedIssues = readCachedIssues(navStateKey, selectedSeriesKey);
-        if (cachedSelectedIssues) {
-          nextState[selectedSeriesKey] = cachedSelectedIssues;
-        }
-      }
-      for (const seriesKey of Object.keys(nextState)) {
-        writeCachedIssues(navStateKey, seriesKey, nextState[seriesKey] || []);
-      }
-      return nextState;
+    for (const publisherName of Object.keys(nextState)) {
+      writeCachedSeries(navStateKey, publisherName, nextState[publisherName] || []);
     }
-  );
+    return nextState;
+  });
+
+  const [issueNodesBySeriesKey, setIssueNodesBySeriesKey] = React.useState<
+    Record<string, IssueNode[]>
+  >(() => {
+    const nextState: Record<string, IssueNode[]> = props.initialIssueNodesBySeriesKey
+      ? { ...props.initialIssueNodesBySeriesKey }
+      : {};
+    if (selectedSeriesKey && !nextState[selectedSeriesKey]) {
+      const cachedSelectedIssues = readCachedIssues(navStateKey, selectedSeriesKey);
+      if (cachedSelectedIssues) {
+        nextState[selectedSeriesKey] = cachedSelectedIssues;
+      }
+    }
+    for (const seriesKey of Object.keys(nextState)) {
+      writeCachedIssues(navStateKey, seriesKey, nextState[seriesKey] || []);
+    }
+    return nextState;
+  });
+
+  const {
+    filterText,
+    setFilterText,
+    lazyLoadAllSeries,
+    filteredPublishers,
+    effectiveExpandedPublishers,
+    seriesNodesByPublisherFiltered,
+    matchingIssuesBySeries,
+  } = useNavTreeFilter({
+    navStateKey,
+    us,
+    filterQuery,
+    routeFilterKind,
+    routeFilterSlug,
+    visiblePublisherNodes,
+    seriesNodesByPublisher,
+    issueNodesBySeriesKey,
+    expandedPublishers,
+  });
+
   const canonicalSelectedPublisherName = React.useMemo(
     () => resolveCanonicalPublisherName(visiblePublisherNodes, selectedPublisherName),
     [selectedPublisherName, visiblePublisherNodes]
@@ -265,101 +222,6 @@ export default function List(props: Readonly<ListProps>) {
       selectedIssueIndex < 0
   );
 
-  const normalizedQuery = React.useMemo(() => filterText.toLowerCase().trim(), [filterText]);
-
-  const { matchingPublishers, matchingSeriesKeys, matchingIssuesBySeries } = React.useMemo(() => {
-    const pubSet = new Set<string>();
-    const seriesSet = new Set<string>();
-    const issuesMap = new Map<string, IssueNode[]>();
-
-    if (!normalizedQuery) {
-      return { matchingPublishers: pubSet, matchingSeriesKeys: seriesSet, matchingIssuesBySeries: issuesMap };
-    }
-
-    // 1. Match publishers by name
-    for (const pub of visiblePublisherNodes) {
-      if (pub.name?.toLowerCase().includes(normalizedQuery)) {
-        pubSet.add(pub.name);
-      }
-    }
-
-    // 2. Match series (both preloaded and dynamically loaded ones)
-    const allSeriesToSearch = allSeries.length > 0 
-      ? allSeries 
-      : Object.values(seriesNodesByPublisher).flat();
-
-    for (const seriesNode of allSeriesToSearch) {
-      const titleMatches = seriesNode.title?.toLowerCase().includes(normalizedQuery);
-      const pubName = seriesNode.publisher?.name || "";
-      const pubMatches = pubName.toLowerCase().includes(normalizedQuery);
-
-      if (titleMatches || pubMatches) {
-        if (pubName) {
-          pubSet.add(pubName);
-        }
-        seriesSet.add(getSeriesKey(seriesNode));
-      }
-    }
-
-    // 3. Match loaded issues
-    for (const [seriesKey, issues] of Object.entries(issueNodesBySeriesKey)) {
-      const matchingIssues = issues.filter(
-        (issue) =>
-          issue.number?.toLowerCase().includes(normalizedQuery) ||
-          issue.title?.toLowerCase().includes(normalizedQuery) ||
-          issue.legacy_number?.toLowerCase().includes(normalizedQuery)
-      );
-      if (matchingIssues.length > 0) {
-        issuesMap.set(seriesKey, matchingIssues);
-        seriesSet.add(seriesKey);
-        const seriesNode = allSeriesToSearch.find((s) => getSeriesKey(s) === seriesKey);
-        if (seriesNode?.publisher?.name) {
-          pubSet.add(seriesNode.publisher.name);
-        }
-      }
-    }
-
-    return { matchingPublishers: pubSet, matchingSeriesKeys: seriesSet, matchingIssuesBySeries: issuesMap };
-  }, [normalizedQuery, visiblePublisherNodes, allSeries, seriesNodesByPublisher, issueNodesBySeriesKey]);
-
-  const filteredPublishers = React.useMemo(() => {
-    if (!normalizedQuery) return visiblePublisherNodes;
-    return visiblePublisherNodes.filter((pub) => matchingPublishers.has(pub.name || ""));
-  }, [visiblePublisherNodes, normalizedQuery, matchingPublishers]);
-
-  const effectiveExpandedPublishers = React.useMemo(() => {
-    if (normalizedQuery) {
-      const expanded: Record<string, boolean> = {};
-      for (const pubName of matchingPublishers) {
-        expanded[pubName] = true;
-      }
-      return expanded;
-    }
-    return expandedPublishers;
-  }, [expandedPublishers, normalizedQuery, matchingPublishers]);
-
-  const seriesNodesByPublisherFiltered = React.useMemo(() => {
-    const result: Record<string, SeriesNode[]> = {};
-    for (const pub of visiblePublisherNodes) {
-      const pubName = pub.name || "";
-      const defaultSeries = seriesNodesByPublisher[pubName] || [];
-      if (!normalizedQuery) {
-        result[pubName] = defaultSeries;
-        continue;
-      }
-      
-      const allSeriesToSearch = allSeries.length > 0 ? allSeries : defaultSeries;
-      result[pubName] = allSeriesToSearch.filter(
-        (s) =>
-          s.publisher?.name === pubName &&
-          (s.title?.toLowerCase().includes(normalizedQuery) ||
-            pubName.toLowerCase().includes(normalizedQuery) ||
-            matchingSeriesKeys.has(getSeriesKey(s)))
-      );
-    }
-    return result;
-  }, [visiblePublisherNodes, seriesNodesByPublisher, normalizedQuery, allSeries, matchingSeriesKeys]);
-
   const initialViewportSelection = React.useMemo<InitialViewportSelection | null>(
     () =>
       getInitialViewportSelection({
@@ -383,10 +245,23 @@ export default function List(props: Readonly<ListProps>) {
   );
   const canUseInitialViewportModel = Boolean(selectedRowKey && initialViewportSelection);
   const allowAutoRevealFallback =
-    !canUseInitialViewportModel && !isAwaitingIssueViewport
-      ? true
-      : isIssueViewportMiss;
+    !canUseInitialViewportModel && !isAwaitingIssueViewport ? true : isIssueViewportMiss;
   const navigationUiLoading = loading;
+
+  const { storeScrollTop, scrollRowIntoView } = useNavViewportScroll({
+    navStateKey,
+    navScrollContainerRef,
+    listRef,
+    canUseInitialViewportModel,
+    initialViewportSelection,
+    selectedRowKey,
+    selectedPathReady,
+    setSelectedPathReady,
+    visiblePublisherCount: visiblePublisherNodes.length,
+    isAwaitingIssueViewport,
+    selectedPublisherName,
+    selectedSeriesKey,
+  });
 
   React.useEffect(() => {
     setSelectedPathReady(!selectedPublisherName);
@@ -433,18 +308,15 @@ export default function List(props: Readonly<ListProps>) {
     const storedExpansion = readNavExpansionState(navStateKey);
     const hasStoredExpansion = hasNavExpansionState(navStateKey);
 
-    // Resolve canonical publisher name from actual nodes to fix URL-slug casing mismatches
-    // (e.g. parsePublisherSlug("dc-comics") → "Dc Comics", but DB stores "DC Comics")
     const canonicalPublisherName = selectedPublisherName
-      ? (visiblePublisherNodes.find((n) => isSameEntityName(n.name, selectedPublisherName))?.name
-          ?? selectedPublisherName)
+      ? (visiblePublisherNodes.find((n) => isSameEntityName(n.name, selectedPublisherName))
+          ?.name ?? selectedPublisherName)
       : "";
 
     const requiredExpansion = buildExpandedPublishers(
       canonicalPublisherName ? [canonicalPublisherName] : []
     );
 
-    // Normalize any stale stored keys against actual publisher nodes
     let normalizedStored = storedExpansion;
     if (hasStoredExpansion && visiblePublisherNodes.length > 0) {
       normalizedStored = Object.fromEntries(
@@ -481,7 +353,8 @@ export default function List(props: Readonly<ListProps>) {
         ? {
             publisherName: canonicalSelectedPublisherName,
             anchorTop:
-              selectedPublisherRow.getBoundingClientRect().top - container.getBoundingClientRect().top,
+              selectedPublisherRow.getBoundingClientRect().top -
+              container.getBoundingClientRect().top,
           }
         : null;
 
@@ -524,7 +397,9 @@ export default function List(props: Readonly<ListProps>) {
   React.useLayoutEffect(() => {
     setSeriesNodesByPublisher((prev) => {
       const nextState = { ...prev };
-      for (const [publisherName, seriesNodes] of Object.entries(props.initialSeriesNodesByPublisher || {})) {
+      for (const [publisherName, seriesNodes] of Object.entries(
+        props.initialSeriesNodesByPublisher || {}
+      )) {
         nextState[publisherName] = seriesNodes;
         writeCachedSeries(navStateKey, publisherName, seriesNodes);
       }
@@ -540,14 +415,18 @@ export default function List(props: Readonly<ListProps>) {
     if (!cachedSelectedSeries) return;
 
     setSeriesNodesByPublisher((prev) =>
-      prev[selectedPublisherName] ? prev : { ...prev, [selectedPublisherName]: cachedSelectedSeries }
+      prev[selectedPublisherName]
+        ? prev
+        : { ...prev, [selectedPublisherName]: cachedSelectedSeries }
     );
   }, [navStateKey, selectedPublisherName, seriesNodesByPublisher]);
 
   React.useLayoutEffect(() => {
     setIssueNodesBySeriesKey((prev) => {
       const nextState = { ...prev };
-      for (const [seriesKey, issueNodes] of Object.entries(props.initialIssueNodesBySeriesKey || {})) {
+      for (const [seriesKey, issueNodes] of Object.entries(
+        props.initialIssueNodesBySeriesKey || {}
+      )) {
         nextState[seriesKey] = issueNodes;
         writeCachedIssues(navStateKey, seriesKey, issueNodes);
       }
@@ -569,7 +448,7 @@ export default function List(props: Readonly<ListProps>) {
 
   React.useEffect(() => {
     if (isPending) return;
-    setPendingPublisherKey(null);
+    setPendingKeys({});
     setPendingNavigationKey(null);
   }, [isPending]);
 
@@ -579,108 +458,6 @@ export default function List(props: Readonly<ListProps>) {
       navigationFeedback.setNavigationUiLoading(false);
     };
   }, [navigationFeedback, navigationUiLoading]);
-
-  const scrollRowIntoView = React.useCallback(
-    (rowKey: string, force = false, behavior?: ScrollBehavior) => {
-      const container = navScrollContainerRef.current;
-      if (!container) return false;
-
-      const row = container.querySelector<HTMLElement>(`[data-nav-row-key="${CSS.escape(rowKey)}"]`);
-      if (!row) return false;
-      if (!force && isElementVisibleInContainer(row, container)) return true;
-
-      scrollNavElementIntoView(row, container, { behavior });
-      return true;
-    },
-    []
-  );
-
-  React.useLayoutEffect(() => {
-    const initialViewportApplied = applyInitialViewportSelection({
-      container: navScrollContainerRef.current,
-      canUseInitialViewportModel,
-      initialViewportSelection,
-      navStateKey,
-      selectedRowKey,
-      initialViewportAppliedKeyRef,
-      scrollRowIntoView,
-    });
-
-    if (initialViewportApplied) {
-      if (!selectedPathReady) {
-        setSelectedPathReady(true);
-      }
-      return;
-    }
-
-    if (selectedRowKey) return;
-
-    const targetScrollTop = readNavScrollTop(navStateKey);
-    const container = navScrollContainerRef.current;
-    if (container) container.scrollTop = targetScrollTop;
-
-    const listElement = listRef.current;
-    if (listElement) listElement.scrollTop = targetScrollTop;
-  }, [
-    canUseInitialViewportModel,
-    initialViewportSelection,
-    navStateKey,
-    scrollRowIntoView,
-    selectedPathReady,
-    selectedRowKey,
-    visiblePublisherNodes.length,
-  ]);
-
-  React.useEffect(() => {
-    return () => {
-      storeScrollTop();
-    };
-  }, [storeScrollTop]);
-
-  const tryResolveInitialPublisherViewport = React.useCallback(() => {
-    if (isAwaitingIssueViewport) return;
-    if (canUseInitialViewportModel) return;
-    if (!selectedPublisherName) return;
-
-    // Keep deeper explicit targets (series/issue row keys) in control.
-    if (selectedRowKey && !isSameEntityName(selectedRowKey, selectedPublisherName)) return;
-
-    const autoRevealKey = `${navStateKey}|publisher|${selectedPublisherName}|${selectedRowKey || ""}`;
-    if (publisherAutoRevealKeyRef.current === autoRevealKey) return;
-
-    const container = navScrollContainerRef.current;
-    const listElement = listRef.current;
-    if (!container || !listElement) return;
-
-    const selectedRow = Array.from(
-      listElement.querySelectorAll<HTMLElement>("[data-nav-row-key]")
-    ).find((element) => isSameEntityName(element.dataset.navRowKey, selectedPublisherName));
-    if (!selectedRow) return;
-    if (isElementVisibleInContainer(selectedRow, container)) {
-      publisherAutoRevealKeyRef.current = autoRevealKey;
-      if (!selectedSeriesKey) {
-        setSelectedPathReady(true);
-      }
-      return;
-    }
-
-    scrollNavElementIntoView(selectedRow, container, { behavior: "auto" });
-    publisherAutoRevealKeyRef.current = autoRevealKey;
-    if (!selectedSeriesKey) {
-      setSelectedPathReady(true);
-    }
-  }, [
-    canUseInitialViewportModel,
-    isAwaitingIssueViewport,
-    navStateKey,
-    selectedPublisherName,
-    selectedRowKey,
-    selectedSeriesKey,
-  ]);
-
-  React.useLayoutEffect(() => {
-    tryResolveInitialPublisherViewport();
-  }, [tryResolveInitialPublisherViewport, visiblePublisherNodes.length]);
 
   const handleSelectedPathReady = React.useCallback(() => {
     markNavPerf("selected-path:priority-ready", {
@@ -701,44 +478,68 @@ export default function List(props: Readonly<ListProps>) {
       if (seriesNodesByPublisher[publisherName]) return true;
       const cached = readCachedSeries(navStateKey, publisherName);
       if (cached) {
-        markNavPerf("publisher-series:cache-hit", { publisher: publisherName, count: cached.length });
-        setSeriesNodesByPublisher((prev) => (prev[publisherName] ? prev : { ...prev, [publisherName]: cached }));
+        markNavPerf("publisher-series:cache-hit", {
+          publisher: publisherName,
+          count: cached.length,
+        });
+        setSeriesNodesByPublisher((prev) =>
+          prev[publisherName] ? prev : { ...prev, [publisherName]: cached }
+        );
         return true;
       }
 
-      setPendingPublisherKey(`publisher:${publisherName}`);
+      const pendingKey = `publisher:${publisherName}`;
+      const existingRequest = inFlightRequestsRef.current.get(pendingKey);
+      if (existingRequest) return existingRequest;
+
+      setPendingKeys((prev) => ({ ...prev, [pendingKey]: true }));
       markNavPerf("publisher-series:fetch:start", { publisher: publisherName });
-      try {
-        const params = new URLSearchParams({
-          scope: "series",
-          publisher: publisherName,
-          us: String(us),
-        });
-        if (filterQuery) params.set("filter", filterQuery);
-        if (routeFilterKind) params.set("routeFilterKind", routeFilterKind);
-        if (routeFilterSlug) params.set("routeFilterSlug", routeFilterSlug);
-        const response = await fetch(`/api/public-navigation?${params.toString()}`, { cache: "no-store" });
-        if (!response.ok) return false;
-        const payload = (await response.json()) as { items?: SeriesNode[] };
-        const seriesNodes = payload.items || [];
-        markNavPerf("publisher-series:fetch:end", {
-          publisher: publisherName,
-          count: seriesNodes.length,
-        });
-        measureNavPerf(
-          "publisher-series:fetch",
-          "publisher-series:fetch:start",
-          "publisher-series:fetch:end",
-          { publisher: publisherName }
-        );
-        writeCachedSeries(navStateKey, publisherName, seriesNodes);
-        setSeriesNodesByPublisher((prev) => ({ ...prev, [publisherName]: seriesNodes }));
-        return true;
-      } finally {
-        setPendingPublisherKey((prev) =>
-          prev === `publisher:${publisherName}` ? null : prev
-        );
-      }
+
+      const requestPromise = (async () => {
+        try {
+          const params = new URLSearchParams({
+            scope: "series",
+            publisher: publisherName,
+            us: String(us),
+          });
+          if (filterQuery) params.set("filter", filterQuery);
+          if (routeFilterKind) params.set("routeFilterKind", routeFilterKind);
+          if (routeFilterSlug) params.set("routeFilterSlug", routeFilterSlug);
+          const response = await fetch(`/api/public-navigation?${params.toString()}`, {
+            cache: "no-store",
+          });
+          if (!response.ok) return false;
+          const payload = (await response.json()) as { items?: SeriesNode[] };
+          const seriesNodes = payload.items || [];
+          markNavPerf("publisher-series:fetch:end", {
+            publisher: publisherName,
+            count: seriesNodes.length,
+          });
+          measureNavPerf(
+            "publisher-series:fetch",
+            "publisher-series:fetch:start",
+            "publisher-series:fetch:end",
+            { publisher: publisherName }
+          );
+          writeCachedSeries(navStateKey, publisherName, seriesNodes);
+          setSeriesNodesByPublisher((prev) => ({ ...prev, [publisherName]: seriesNodes }));
+          return true;
+        } catch (err) {
+          console.error(`Failed to load series for publisher ${publisherName}`, err);
+          return false;
+        } finally {
+          inFlightRequestsRef.current.delete(pendingKey);
+          setPendingKeys((prev) => {
+            if (!prev[pendingKey]) return prev;
+            const next = { ...prev };
+            delete next[pendingKey];
+            return next;
+          });
+        }
+      })();
+
+      inFlightRequestsRef.current.set(pendingKey, requestPromise);
+      return requestPromise;
     },
     [seriesNodesByPublisher, navStateKey, us, filterQuery, routeFilterKind, routeFilterSlug]
   );
@@ -756,49 +557,70 @@ export default function List(props: Readonly<ListProps>) {
           seriesKey,
           count: cached.length,
         });
-        setIssueNodesBySeriesKey((prev) => (prev[seriesKey] ? prev : { ...prev, [seriesKey]: cached }));
+        setIssueNodesBySeriesKey((prev) =>
+          prev[seriesKey] ? prev : { ...prev, [seriesKey]: cached }
+        );
         return true;
       }
 
-      setPendingPublisherKey(`series:${publisherName}:${seriesKey}`);
+      const pendingKey = `series:${publisherName}:${seriesKey}`;
+      const existingRequest = inFlightRequestsRef.current.get(pendingKey);
+      if (existingRequest) return existingRequest;
+
+      setPendingKeys((prev) => ({ ...prev, [pendingKey]: true }));
       markNavPerf("series-issues:fetch:start", { publisher: publisherName, seriesKey });
-      try {
-        const params = new URLSearchParams({
-          scope: "issues",
-          publisher: publisherName,
-          series: seriesTitle,
-          volume: String(seriesNode.volume ?? 0),
-          us: String(us),
-        });
-        if (Number(seriesNode.startyear || 0) > 0) {
-          params.set("startyear", String(seriesNode.startyear));
+
+      const requestPromise = (async () => {
+        try {
+          const params = new URLSearchParams({
+            scope: "issues",
+            publisher: publisherName,
+            series: seriesTitle,
+            volume: String(seriesNode.volume ?? 0),
+            us: String(us),
+          });
+          if (Number(seriesNode.startyear || 0) > 0) {
+            params.set("startyear", String(seriesNode.startyear));
+          }
+          if (filterQuery) params.set("filter", filterQuery);
+          if (routeFilterKind) params.set("routeFilterKind", routeFilterKind);
+          if (routeFilterSlug) params.set("routeFilterSlug", routeFilterSlug);
+          const response = await fetch(`/api/public-navigation?${params.toString()}`, {
+            cache: "no-store",
+          });
+          if (!response.ok) return false;
+          const payload = (await response.json()) as { items?: IssueNode[] };
+          const issueNodes = payload.items || [];
+          markNavPerf("series-issues:fetch:end", {
+            publisher: publisherName,
+            seriesKey,
+            count: issueNodes.length,
+          });
+          measureNavPerf(
+            "series-issues:fetch",
+            "series-issues:fetch:start",
+            "series-issues:fetch:end",
+            { publisher: publisherName, seriesKey }
+          );
+          writeCachedIssues(navStateKey, seriesKey, issueNodes);
+          setIssueNodesBySeriesKey((prev) => ({ ...prev, [seriesKey]: issueNodes }));
+          return true;
+        } catch (err) {
+          console.error(`Failed to load issues for series ${seriesKey}`, err);
+          return false;
+        } finally {
+          inFlightRequestsRef.current.delete(pendingKey);
+          setPendingKeys((prev) => {
+            if (!prev[pendingKey]) return prev;
+            const next = { ...prev };
+            delete next[pendingKey];
+            return next;
+          });
         }
-        if (filterQuery) params.set("filter", filterQuery);
-        if (routeFilterKind) params.set("routeFilterKind", routeFilterKind);
-        if (routeFilterSlug) params.set("routeFilterSlug", routeFilterSlug);
-        const response = await fetch(`/api/public-navigation?${params.toString()}`, { cache: "no-store" });
-        if (!response.ok) return false;
-        const payload = (await response.json()) as { items?: IssueNode[] };
-        const issueNodes = payload.items || [];
-        markNavPerf("series-issues:fetch:end", {
-          publisher: publisherName,
-          seriesKey,
-          count: issueNodes.length,
-        });
-        measureNavPerf(
-          "series-issues:fetch",
-          "series-issues:fetch:start",
-          "series-issues:fetch:end",
-          { publisher: publisherName, seriesKey }
-        );
-        writeCachedIssues(navStateKey, seriesKey, issueNodes);
-        setIssueNodesBySeriesKey((prev) => ({ ...prev, [seriesKey]: issueNodes }));
-        return true;
-      } finally {
-        setPendingPublisherKey((prev) =>
-          prev === `series:${publisherName}:${seriesKey}` ? null : prev
-        );
-      }
+      })();
+
+      inFlightRequestsRef.current.set(pendingKey, requestPromise);
+      return requestPromise;
     },
     [issueNodesBySeriesKey, navStateKey, us, filterQuery, routeFilterKind, routeFilterSlug]
   );
@@ -949,7 +771,7 @@ export default function List(props: Readonly<ListProps>) {
           navScrollContainerRef={navScrollContainerRef}
           navigationPending={isPending}
           pendingNavigationKey={pendingNavigationKey}
-          pendingPublisherKey={pendingPublisherKey}
+          pendingKeys={pendingKeys}
           navAction={navAction}
           selectedRowKey={selectedRowKey}
           deferNonPriorityInitialization={!selectedPathReady}
@@ -965,12 +787,7 @@ export default function List(props: Readonly<ListProps>) {
       );
 
       let renderedSeriesBranch: React.ReactNode = (
-        <Collapse
-          in={expanded}
-          timeout="auto"
-          unmountOnExit
-          component="div"
-        >
+        <Collapse in={expanded} timeout="auto" unmountOnExit component="div">
           {seriesBranch}
         </Collapse>
       );
@@ -993,7 +810,7 @@ export default function List(props: Readonly<ListProps>) {
             label={<TextHighlight text={publisherName} search={filterText} />}
             expanded={expanded}
             pending={
-              pendingPublisherKey === `publisher:${publisherName}` ||
+              Boolean(pendingKeys[`publisher:${publisherName}`]) ||
               pendingNavigationKey === publisherName
             }
             disabled={isPending}

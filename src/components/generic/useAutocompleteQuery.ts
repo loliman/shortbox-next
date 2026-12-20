@@ -60,7 +60,7 @@ export function useAutocompleteQuery<TOption>({
   const activeRequestKeyRef = React.useRef("");
 
   const loadPage = React.useCallback(
-    async (nextOffset: number) => {
+    async (nextOffset: number, signal?: AbortSignal) => {
       if (skip) {
         return { items: [] as TOption[], hasMore: false };
       }
@@ -68,6 +68,7 @@ export function useAutocompleteQuery<TOption>({
       const response = await fetch("/api/public-autocomplete", {
         method: "POST",
         cache: "no-store",
+        signal,
         headers: {
           "Content-Type": "application/json",
         },
@@ -93,7 +94,7 @@ export function useAutocompleteQuery<TOption>({
   );
 
   React.useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     const requestKey = `${source}:${debouncedInputKey}`;
     activeRequestKeyRef.current = requestKey;
     setOptions([]);
@@ -102,30 +103,30 @@ export function useAutocompleteQuery<TOption>({
 
     if (skip) {
       setLoading(false);
-      return;
+      return () => controller.abort();
     }
 
     setLoading(true);
 
-    void loadPage(0)
+    void loadPage(0, controller.signal)
       .then((result) => {
-        if (cancelled || activeRequestKeyRef.current !== requestKey) return;
+        if (controller.signal.aborted || activeRequestKeyRef.current !== requestKey) return;
         setOptions(result.items);
         setHasMore(result.hasMore);
       })
       .catch((nextError) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setOptions([]);
         setHasMore(false);
         setError(nextError);
       })
       .finally(() => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setLoading(false);
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [debouncedInputKey, loadPage, skip, source]);
 

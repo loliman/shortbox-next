@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Home from "@/src/components/Home";
 import { readHomeFeed } from "@/src/lib/read/home-read";
-import { parseFilter } from "@/src/components/nav-bar/listUtils";
+import { parseFilter } from "@/src/util/filter-normalization";
 import type { PreviewIssue } from "@/src/components/issue-preview/utils/issuePreviewUtils";
 import { readInitialNavigationData } from "@/src/lib/read/navigation-read";
 import { createHomeMetadata } from "@/src/lib/routes/metadata";

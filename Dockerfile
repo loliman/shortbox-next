@@ -4,7 +4,7 @@ ENV NODE_ENV=production
 
 FROM base AS deps
 ENV NODE_ENV=development
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma
 RUN npm ci
 
@@ -26,5 +26,6 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/scripts ./scripts
+USER node
 EXPOSE 3000
 CMD ["node", "scripts/container-runner.mjs"]

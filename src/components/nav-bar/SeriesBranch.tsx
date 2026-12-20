@@ -45,6 +45,7 @@ type SeriesBranchProps = {
   navigationPending?: boolean;
   pendingNavigationKey?: string | null;
   pendingPublisherKey?: string | null;
+  pendingKeys?: Record<string, boolean>;
   navAction?: NavListAction | null;
   selectedRowKey?: string | null;
   deferNonPriorityInitialization?: boolean;
@@ -69,6 +70,7 @@ const SeriesBranch = React.memo(function SeriesBranch(props: Readonly<SeriesBran
     navigationPending,
     pendingNavigationKey,
     pendingPublisherKey,
+    pendingKeys,
     publisher,
     navAction,
     pushSelection,
@@ -473,7 +475,10 @@ const SeriesBranch = React.memo(function SeriesBranch(props: Readonly<SeriesBran
             navScrollContainerRef={navScrollContainerRef}
             navigationPending={navigationPending}
             pendingNavigationKey={pendingNavigationKey}
-            loading={pendingPublisherKey === `series:${publisherName}:${seriesKey}`}
+            loading={
+              Boolean(pendingKeys?.[`series:${publisherName}:${seriesKey}`]) ||
+              pendingPublisherKey === `series:${publisherName}:${seriesKey}`
+            }
             scrollRequestId={navAction?.type === "scrollToSelected" ? navAction.token : 0}
             selectedRowKey={selectedRowKey}
             deferProgressiveWindowing={
@@ -506,6 +511,7 @@ const SeriesBranch = React.memo(function SeriesBranch(props: Readonly<SeriesBran
               selected={selected}
               expanded={expanded}
               pending={
+                Boolean(pendingKeys?.[`series:${publisherName}:${seriesKey}`]) ||
                 pendingPublisherKey === `series:${publisherName}:${seriesKey}` ||
                 pendingNavigationKey ===
                   [publisherName, seriesNode.title, seriesNode.volume, seriesNode.startyear || ""].join("|")

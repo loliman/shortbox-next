@@ -1,13 +1,14 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 
 type GlobalErrorProps = Readonly<{
   error: Error & { digest?: string };
   reset: () => void;
 }>;
 
-export default function GlobalError({ error }: GlobalErrorProps) {
+export default function GlobalError({ error, reset }: GlobalErrorProps) {
   React.useEffect(() => {
     console.error("Shortbox global layout error boundary caught:", error);
   }, [error]);
@@ -110,6 +111,35 @@ export default function GlobalError({ error }: GlobalErrorProps) {
             border-radius: 8px;
             display: inline-block;
           }
+          .actions {
+            margin-top: 28px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+          }
+          .btn {
+            appearance: none;
+            border-radius: 999px;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 150ms ease, background-color 150ms ease;
+          }
+          .btn-primary {
+            background-color: var(--primary);
+            color: var(--primary-text);
+            border: 1px solid var(--primary);
+          }
+          .btn-secondary {
+            background-color: transparent;
+            color: var(--text);
+            border: 1px solid var(--divider);
+          }
           .watermark {
             position: absolute;
             right: 0;
@@ -151,6 +181,15 @@ export default function GlobalError({ error }: GlobalErrorProps) {
                 Fehler-ID: {error.digest}
               </div>
             ) : null}
+
+            <div className="actions">
+              <button type="button" className="btn btn-primary" onClick={() => reset()}>
+                Erneut versuchen
+              </button>
+              <Link href="/de" className="btn btn-secondary">
+                Zur Startseite
+              </Link>
+            </div>
           </section>
         </main>
       </body>

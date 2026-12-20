@@ -2,11 +2,12 @@ import React from "react";
 import Paper from "@mui/material/Paper";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
+import type { Issue } from "../../../types/domain";
 import type { IssueDetailsSlotComponent } from "./slotTypes";
 
 interface DetailsTableProps {
   details: IssueDetailsSlotComponent;
-  issue: unknown;
+  issue?: Issue;
   framed?: boolean;
   [key: string]: unknown;
 }

@@ -14,19 +14,21 @@ import type {
   ContainsTitleSlotComponent,
 } from "../slotTypes";
 
-interface ContainsProps {
+interface ContainsProps<TItem extends ItemLike = ItemLike> {
   header?: string;
   noEntriesHint?: string;
-  items?: ItemLike[] | null;
-  itemTitle: ContainsTitleSlotComponent;
-  itemNavigation?: ContainsNavigationSlotComponent;
-  itemDetails?: ContainsDetailsSlotComponent;
+  items?: TItem[] | null;
+  itemTitle: ContainsTitleSlotComponent<TItem>;
+  itemNavigation?: ContainsNavigationSlotComponent<TItem>;
+  itemDetails?: ContainsDetailsSlotComponent<TItem>;
   query?: QueryParams;
   us?: boolean;
   [key: string]: unknown;
 }
 
-export function Contains(props: Readonly<ContainsProps>) {
+export function Contains<TItem extends ItemLike = ItemLike>(
+  props: Readonly<ContainsProps<TItem>>
+) {
   const items = Array.isArray(props.items) ? props.items : [];
   const ItemTitle = props.itemTitle;
   const ItemNavigation = props.itemNavigation;

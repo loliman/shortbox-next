@@ -32,6 +32,8 @@ model User {
   createdAt DateTime @map("createdat") @db.Timestamptz(6)
   updatedAt DateTime @map("updatedat") @db.Timestamptz(6)
 
+  @@index([sessionId], map: "idx_user_session_id")
+  @@index([name], map: "idx_user_name")
   @@map("user")
   @@schema("shortbox")
 }
@@ -443,6 +445,7 @@ model CurationCandidate {
 
   issue Issue @relation(fields: [fkIssue], references: [id], onDelete: Cascade)
 
+  @@index([fkIssue], map: "idx_curation_candidate_fk_issue")
   @@map("curation_candidate")
   @@schema("shortbox")
 }

@@ -19,14 +19,6 @@ export function wrapItem(item: TypedEntity): SelectedRoot {
   return { us: issue.series?.publisher?.us ? issue.series.publisher.us : false, issue };
 }
 
-export function unwrapItem(item: SelectedRoot & { __typename?: string }) {
-  if (item.__typename === "Publisher") return item.publisher;
-
-  if (item.__typename === "Series") return item.series;
-
-  return item.issue;
-}
-
 export function stripItem<T extends object>(item: T): T {
   const stripped = structuredClone(item) as MutableRecord;
 
@@ -51,14 +43,6 @@ export function stripItem<T extends object>(item: T): T {
   }
 
   return stripped as T;
-}
-
-export function capitalize(string: string): string {
-  return string.charAt(0).toUpperCase() + string.slice(1);
-}
-
-export function decapitalize(string: string): string {
-  return string.charAt(0).toLowerCase() + string.slice(1);
 }
 
 export function romanize(num: string | number): string | number {
@@ -106,13 +90,4 @@ export function romanize(num: string | number): string | number {
     roman = (key[+digit + i * 10] || "") + roman;
   }
   return new Array(+digits.join("") + 1).join("M") + roman;
-}
-
-export function today() {
-  const date = new Date();
-  const dd = String(date.getDate()).padStart(2, "0");
-  const mm = String(date.getMonth() + 1).padStart(2, "0"); // January is 0!
-  const yyyy = String(date.getFullYear());
-
-  return dd + "." + mm + "." + yyyy;
 }
