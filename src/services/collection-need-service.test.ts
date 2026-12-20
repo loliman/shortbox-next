@@ -270,4 +270,76 @@ describe("isIssueNeededInCollection", () => {
       })
     ).toBe(false);
   });
+
+  it("should exclude post-Blood-Hunt legacy Tsunami Venom issues and 2025 Weapon X-Men", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Venom",
+        seriesStartYear: 2003,
+        issueNumber: "250",
+        seriesFirstIssueReleaseDate: "2003-05-07",
+        releaseDate: "2025-01-10",
+        publisherName: "Tsunami",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Weapon X-Men",
+        seriesStartYear: 2025,
+        issueNumber: "2",
+        seriesFirstIssueReleaseDate: "2025-02-19",
+        releaseDate: "2025-03-26",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Weapon X-Men",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-03-06",
+        releaseDate: "2024-03-06",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+  });
+
+  it("should ignore issues without a releaseDate (no startYear fallback)", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Miles Morales: Spider-Man",
+        seriesStartYear: 2023,
+        issueNumber: "37",
+        seriesFirstIssueReleaseDate: "2022-12-07",
+        releaseDate: null,
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Conan the King",
+        seriesStartYear: 1984,
+        issueNumber: "33",
+        releaseDate: null,
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: {
+          seriesTitle: "Avengers",
+          seriesStartYear: 2020,
+          releaseDate: null,
+        },
+        stories: [],
+      })
+    ).toBe(false);
+  });
 });

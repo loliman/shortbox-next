@@ -43,6 +43,7 @@ const EARTH_616_PUBLISHERS = new Set([
   "atlas comics",
   "curtis magazines",
   "magazine management co.",
+  "tsunami",
 ]);
 
 const DOOM_KILL_SWITCH_ARC_PATTERNS = [
@@ -72,7 +73,7 @@ const XMEN_SERIES_PATTERN =
   /\bx-men\b|\bx-force\b|\bx-factor\b|\bwolverine\b|\bphoenix\b|\bstorm\b|\bnyx\b|\bsentinels\b|\bpsylocke\b|\bmagik\b|\bmystique\b|\bdazzler\b|\blaura kinney\b|\bcable\b|\bdeadpool\b|\brogue\b|\bcyclops\b|\bgambit\b|\bsabretooth\b|\bhellverine\b|\bweapon x\b|\balpha flight\b|\bnew mutants\b|\bexcalibur\b|\bmarauders\b|\bhouse of x\b|\bpowers of x\b|\bheir of apocalypse\b|\bage of revelation\b|\bhellfire vigil\b|\bx-vengers\b|\bx-manhunt\b/i;
 
 const XMEN_KRAKOA_FINALE_PATTERN =
-  /\bfall of the house of x\b|\brise of the powers of x\b|\bblood hunt\b|\bheir of apocalypse\b|\bweapon x-men\b/i;
+  /\bfall of the house of x\b|\brise of the powers of x\b|\bblood hunt\b|\bheir of apocalypse\b/i;
 
 function toIsoDateOnly(value: string | Date | null | undefined): string | null {
   if (!value) return null;
@@ -238,6 +239,15 @@ function isXMenKeep(input: UsIssueRuleInput): boolean {
     return true;
   }
 
+  // Weapon X-Men (2024) was a Krakoa-era mini; Weapon X-Men (2025) is post-Krakoa
+  if (/\bweapon x-men\b/i.test(seriesTitle)) {
+    if (startYear !== null && startYear >= 2025) return false;
+    if (firstIssueDate !== null && firstIssueDate >= XMEN_FROM_THE_ASHES_START_DATE) return false;
+    if (startYear === 2024 || (releaseDate !== null && releaseDate <= BLOOD_HUNT_END_DATE)) {
+      return true;
+    }
+  }
+
   // Krakoa X-Men Vol. 6 (2021) ending at #35 / Uncanny #700
   if (startYear !== null && startYear > 0 && startYear <= 2023) {
     if (releaseDate !== null && releaseDate > BLOOD_HUNT_END_DATE) {
@@ -287,20 +297,20 @@ function isEarth616Keep(input: UsIssueRuleInput): boolean {
  * and guardrails (historical base, US on-sale date, Doom kill-switch).
  */
 export function isUsIssueKeptByCollectionRules(input: UsIssueRuleInput): boolean {
+  const releaseDate = toIsoDateOnly(input.releaseDate);
+  if (releaseDate === null) {
+    return false;
+  }
+
   // 1. Doom Kill-Switch applies regardless of date
   if (isDoomSorcererSupremeKillSwitch(input)) {
     return false;
   }
 
   const seriesTitle = normalizeText(input.seriesTitle);
-  const releaseDate = toIsoDateOnly(input.releaseDate);
-  const startYear = input.seriesStartYear ?? null;
 
   // 2. Historical base: everything before 2023-06-01 is kept
-  if (releaseDate !== null && releaseDate < HISTORICAL_BASE_CUTOFF) {
-    return true;
-  }
-  if (releaseDate === null && startYear !== null && startYear > 0 && startYear < 2023) {
+  if (releaseDate < HISTORICAL_BASE_CUTOFF) {
     return true;
   }
 
@@ -348,6 +358,7 @@ export function isIssueNeededInCollection(input: CollectionNeedInput): boolean {
 
   // DE issue: evaluate via contained US parent issues (One-Drop-Rule + duplicate check)
   if (stories.length === 0) {
+    if (toIsoDateOnly(input.issue.releaseDate) === null) return false;
     const startYear = input.issue.seriesStartYear ?? null;
     if (startYear !== null && startYear > 0 && startYear < 2023) {
       return true;
@@ -362,6 +373,7 @@ export function isIssueNeededInCollection(input: CollectionNeedInput): boolean {
 
   const storiesWithParent = stories.filter((story) => Boolean(story.parentIssue));
   if (storiesWithParent.length === 0) {
+    if (toIsoDateOnly(input.issue.releaseDate) === null) return false;
     const startYear = input.issue.seriesStartYear ?? null;
     return startYear !== null && startYear > 0 && startYear < 2023;
   }
