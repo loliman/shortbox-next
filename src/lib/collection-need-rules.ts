@@ -405,9 +405,7 @@ function isIssueKeptIgnoringOwnership(input: CollectionNeedInput): boolean {
 
   // DE issue: evaluate via contained US parent issues (One-Drop-Rule)
   if (stories.length === 0) {
-    if (toIsoDateOnly(input.issue.releaseDate) === null) return false;
-    const startYear = input.issue.seriesStartYear ?? null;
-    return startYear !== null && startYear > 0 && startYear < 2023;
+    return false;
   }
 
   const storiesWithParent = stories.filter((story) => Boolean(story.parentIssue));
@@ -438,8 +436,12 @@ export function isIssueNeededInCollection(input: CollectionNeedInput): boolean {
     return isUsIssueKeptByCollectionRules(input.issue);
   }
 
+  if (stories.length === 0) {
+    return false;
+  }
+
   // Pure duplicate check: all stories already collected elsewhere
-  if (stories.length > 0 && stories.every((story) => story.collected === true)) {
+  if (stories.every((story) => story.collected === true)) {
     return false;
   }
 
@@ -461,5 +463,6 @@ export function isIssueNeededInCollection(input: CollectionNeedInput): boolean {
 export function isIssueNotNeededInCollection(input: CollectionNeedInput): boolean {
   if (!input.hasSession) return false;
   if (input.collected !== true && input.anyVariantCollected !== true) return false;
+  if (!input.us && (input.stories ?? []).length === 0) return false;
   return !isIssueKeptIgnoringOwnership(input);
 }

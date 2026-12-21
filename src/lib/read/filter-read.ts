@@ -1561,6 +1561,11 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
     issueAndConditions.push({
       variants: isNotNeededMode ? { some: { collected: true } } : { none: { collected: true } },
     });
+    if (!filter.us) {
+      issueAndConditions.push({
+        stories: { some: {} },
+      });
+    }
 
     const candidates = await prisma.issue.findMany({
       where: {

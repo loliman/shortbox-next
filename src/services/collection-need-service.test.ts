@@ -515,5 +515,26 @@ describe("isIssueNotNeededInCollection", () => {
         ],
       })
     ).toBe(false);
+
+    // DE issue without stories -> false for both Benötigt and Nicht benötigt
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Spider-Man Magazin", seriesStartYear: 2022, releaseDate: "2022-05-01" },
+        stories: [],
+      })
+    ).toBe(false);
+
+    expect(
+      isIssueNotNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: true,
+        issue: { seriesTitle: "Spider-Man Magazin", seriesStartYear: 2026, releaseDate: "2026-09-01" },
+        stories: [],
+      })
+    ).toBe(false);
   });
 });
