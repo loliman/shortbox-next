@@ -25,6 +25,7 @@ export interface Filter {
   onlyDoubleTripplePublisherCollected?: boolean;
   onlyNotOwnedUsMaterial?: boolean;
   onlyNeededByRules?: boolean;
+  onlyNotNeededByRules?: boolean;
   onlyUnownedFirstPrints?: boolean;
   onlyUnownedPublisherFirstPrints?: boolean;
   crossPublishers?: Array<{ name?: string | null } | null>;

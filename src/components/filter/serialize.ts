@@ -207,6 +207,7 @@ export function serializeFilterValues(
   if (values.onlyIssuesWithMultipleCollectedVariants) payload.onlyIssuesWithMultipleCollectedVariants = true;
   if (values.onlyNeededIssues) payload.onlyNeededIssues = true;
   if (values.onlyNeededByRules) payload.onlyNeededByRules = true;
+  if (values.onlyNotNeededByRules) payload.onlyNotNeededByRules = true;
   if (values.onlyIncompleteSeries) payload.onlyIncompleteSeries = true;
   if (values.onlyUnownedFirstPrints) payload.onlyUnownedFirstPrints = true;
   if (values.onlyUnownedPublisherFirstPrints) payload.onlyUnownedPublisherFirstPrints = true;

@@ -219,6 +219,11 @@ function CollectionSection({
             label="Verkaufsliste"
             onToggle={() => setFieldValue("onlySellingList", !values.onlySellingList)}
           />
+          <FilterSwitch
+            checked={values.onlyNotNeededByRules}
+            label="Nicht benötigt"
+            onToggle={() => setFieldValue("onlyNotNeededByRules", !values.onlyNotNeededByRules)}
+          />
         </Box>
       </Stack>
 

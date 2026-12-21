@@ -1,5 +1,6 @@
 import {
   isIssueNeededInCollection,
+  isIssueNotNeededInCollection,
   isUsIssueKeptByCollectionRules,
 } from "./collection-need-service";
 
@@ -339,6 +340,179 @@ describe("isIssueNeededInCollection", () => {
           releaseDate: null,
         },
         stories: [],
+      })
+    ).toBe(false);
+  });
+
+  it("should exclude the entire Deadpool (2024) Cody Ziglar run as a special rule", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Deadpool",
+        seriesVolume: 9,
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-04-03",
+        releaseDate: "2024-04-03",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Deadpool",
+        seriesVolume: 9,
+        seriesStartYear: 2024,
+        issueNumber: "4",
+        seriesFirstIssueReleaseDate: "2024-04-03",
+        releaseDate: "2024-07-03",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+  });
+
+  it("should exclude Heir of Apocalypse, FCBD 2024 'The Fire Still Burns', and Star Wars: Ahsoka", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "X-Men: Heir of Apocalypse",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-06-12",
+        releaseDate: "2024-06-12",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Free Comic Book Day 2024: Blood Hunt/X-Men",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-05-04",
+        releaseDate: "2024-05-04",
+        storyTitles: ["The Fire Still Burns"],
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Free Comic Book Day 2024: Blood Hunt/X-Men",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-05-04",
+        releaseDate: "2024-05-04",
+        storyTitles: ["Nightfall"],
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(true);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Star Wars: Ahsoka",
+        seriesStartYear: 2024,
+        issueNumber: "4",
+        seriesFirstIssueReleaseDate: "2024-07-10",
+        releaseDate: "2024-10-09",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+  });
+
+  it("should exclude special user exclusions (Aliens vs. Avengers, Predator vs. Black Panther, Spider-Boy 2024, Weapon X-Traction)", () => {
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Aliens vs. Avengers",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-08-28",
+        releaseDate: "2024-08-28",
+        publisherName: "20th Century Studios",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Predator vs. Black Panther",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-08-21",
+        releaseDate: "2024-08-21",
+        publisherName: "20th Century Studios",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Spider-Boy",
+        seriesStartYear: 2024,
+        issueNumber: "5",
+        seriesFirstIssueReleaseDate: "2023-11-01",
+        releaseDate: "2024-03-20",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Incredible Hulk",
+        seriesStartYear: 2023,
+        issueNumber: "14",
+        releaseDate: "2024-07-17",
+        storyTitles: ["Deadpool and Wolverine: Weapon X-Traction Part One"],
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
+  });
+});
+
+describe("isIssueNotNeededInCollection", () => {
+  it("should only match collected issues that do NOT satisfy the needed rules", () => {
+    const keepParent = {
+      seriesTitle: "Avengers",
+      seriesStartYear: 2023,
+      releaseDate: "2024-07-10",
+      publisherName: "Marvel Comics",
+    };
+    const sellParent = {
+      seriesTitle: "Avengers",
+      seriesStartYear: 2023,
+      releaseDate: "2024-09-10",
+      publisherName: "Marvel Comics",
+    };
+
+    // Uncollected issue -> false (only collected = true issues belong in "Nicht benötigt")
+    expect(
+      isIssueNotNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Avengers", seriesStartYear: 2024 },
+        stories: [{ collected: false, parentIssue: sellParent }],
+      })
+    ).toBe(false);
+
+    // Collected issue with only SELL stories -> true (even though story.collected is true on this issue)
+    expect(
+      isIssueNotNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: true,
+        issue: { seriesTitle: "Avengers", seriesStartYear: 2024 },
+        stories: [{ collected: true, parentIssue: sellParent }],
+      })
+    ).toBe(true);
+
+    // Collected issue containing a KEEP story -> false (belongs in collection)
+    expect(
+      isIssueNotNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: true,
+        issue: { seriesTitle: "Avengers", seriesStartYear: 2024 },
+        stories: [
+          { collected: true, parentIssue: keepParent },
+          { collected: true, parentIssue: sellParent },
+        ],
       })
     ).toBe(false);
   });

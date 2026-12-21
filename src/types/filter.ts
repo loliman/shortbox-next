@@ -64,6 +64,7 @@ export interface FilterValues {
   onlyIssuesWithMultipleCollectedVariants: boolean;
   onlyNeededIssues: boolean;
   onlyNeededByRules: boolean;
+  onlyNotNeededByRules: boolean;
   onlyIncompleteSeries: boolean;
   onlyUnownedFirstPrints: boolean;
   onlyUnownedPublisherFirstPrints: boolean;
@@ -122,6 +123,7 @@ export interface FilterSubmitValues {
   onlyIssuesWithMultipleCollectedVariants?: boolean;
   onlyNeededIssues?: boolean;
   onlyNeededByRules?: boolean;
+  onlyNotNeededByRules?: boolean;
   onlyIncompleteSeries?: boolean;
   onlyUnownedFirstPrints?: boolean;
   onlyUnownedPublisherFirstPrints?: boolean;

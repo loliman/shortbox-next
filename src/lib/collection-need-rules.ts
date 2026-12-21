@@ -73,7 +73,7 @@ const XMEN_SERIES_PATTERN =
   /\bx-men\b|\bx-force\b|\bx-factor\b|\bwolverine\b|\bphoenix\b|\bstorm\b|\bnyx\b|\bsentinels\b|\bpsylocke\b|\bmagik\b|\bmystique\b|\bdazzler\b|\blaura kinney\b|\bcable\b|\bdeadpool\b|\brogue\b|\bcyclops\b|\bgambit\b|\bsabretooth\b|\bhellverine\b|\bweapon x\b|\balpha flight\b|\bnew mutants\b|\bexcalibur\b|\bmarauders\b|\bhouse of x\b|\bpowers of x\b|\bheir of apocalypse\b|\bage of revelation\b|\bhellfire vigil\b|\bx-vengers\b|\bx-manhunt\b/i;
 
 const XMEN_KRAKOA_FINALE_PATTERN =
-  /\bfall of the house of x\b|\brise of the powers of x\b|\bblood hunt\b|\bheir of apocalypse\b/i;
+  /\bfall of the house of x\b|\brise of the powers of x\b|\bblood hunt\b/i;
 
 function toIsoDateOnly(value: string | Date | null | undefined): string | null {
   if (!value) return null;
@@ -138,6 +138,11 @@ function isStarWarsKeep(input: UsIssueRuleInput): boolean {
   const releaseDate = toIsoDateOnly(input.releaseDate);
   const firstIssueDate = toIsoDateOnly(input.seriesFirstIssueReleaseDate);
   const num = parseIssueNumberValue(input.issueNumber);
+
+  // Exclude Star Wars: Ahsoka (2024) TV adaptation
+  if (/\bahsoka\b/i.test(seriesTitle)) {
+    return false;
+  }
 
   // Classic / Legends / Dark Horse / Vol. 1 & 2 / pre-2020 runs
   if (/\blegends\b/i.test(seriesTitle)) {
@@ -231,12 +236,36 @@ function isXMenKeep(input: UsIssueRuleInput): boolean {
   const firstIssueDate = toIsoDateOnly(input.seriesFirstIssueReleaseDate);
   const startYear = input.seriesStartYear ?? null;
   const arcTitles = (input.arcTitles ?? []).map((t) => normalizeText(t)).filter(Boolean);
+  const storyTitles = (input.storyTitles ?? []).map((t) => normalizeText(t)).filter(Boolean);
+
+  // Sonderregel: X-Men: Heir of Apocalypse (2024) is part of From the Ashes (post-Krakoa)
+  if (/\bheir of apocalypse\b/i.test(seriesTitle)) {
+    return false;
+  }
+
+  // Sonderregel: FCBD 2024: Blood Hunt/X-Men ("The Fire Still Burns") is a From the Ashes prologue
+  if (
+    /\bfree comic book day 2024\b/i.test(seriesTitle) &&
+    /\bx-men\b/i.test(seriesTitle) &&
+    storyTitles.some((t) => /\bthe fire still burns\b/i.test(t))
+  ) {
+    return false;
+  }
 
   if (
     XMEN_KRAKOA_FINALE_PATTERN.test(seriesTitle) ||
     arcTitles.some((arc) => /\bblood hunt\b|\bfall of x\b|\bkrakoa\b/i.test(arc))
   ) {
     return true;
+  }
+
+  // Sonderregel: Deadpool (2024, Cody Ziglar Run) komplett ausschließen, um den Run nicht anzuschneiden
+  if (
+    /^deadpool$/i.test(seriesTitle) &&
+    ((startYear !== null && startYear >= 2024) ||
+      (firstIssueDate !== null && firstIssueDate >= "2024-04-01"))
+  ) {
+    return false;
   }
 
   // Weapon X-Men (2024) was a Krakoa-era mini; Weapon X-Men (2025) is post-Krakoa
@@ -292,6 +321,35 @@ function isEarth616Keep(input: UsIssueRuleInput): boolean {
   return true;
 }
 
+function isSpecialExcludedByUserRules(input: UsIssueRuleInput): boolean {
+  const seriesTitle = normalizeText(input.seriesTitle);
+  const startYear = input.seriesStartYear ?? null;
+  const firstIssueDate = toIsoDateOnly(input.seriesFirstIssueReleaseDate);
+  const storyTitles = (input.storyTitles ?? []).map((t) => normalizeText(t)).filter(Boolean);
+
+  if (/\baliens vs\.?\s*avengers\b/i.test(seriesTitle)) {
+    return true;
+  }
+
+  if (/\bpredator vs\.?\s*black panther\b/i.test(seriesTitle)) {
+    return true;
+  }
+
+  if (
+    /\bspider-boy\b/i.test(seriesTitle) &&
+    ((startYear !== null && startYear >= 2024) ||
+      (firstIssueDate !== null && firstIssueDate >= "2023-11-01"))
+  ) {
+    return true;
+  }
+
+  if (storyTitles.some((t) => /\bweapon x-traction\b/i.test(t))) {
+    return true;
+  }
+
+  return false;
+}
+
 /**
  * Evaluates whether a single US issue is kept under the 5-pillar collection rules
  * and guardrails (historical base, US on-sale date, Doom kill-switch).
@@ -302,8 +360,8 @@ export function isUsIssueKeptByCollectionRules(input: UsIssueRuleInput): boolean
     return false;
   }
 
-  // 1. Doom Kill-Switch applies regardless of date
-  if (isDoomSorcererSupremeKillSwitch(input)) {
+  // 1. Doom Kill-Switch & user special exclusions apply regardless of date
+  if (isDoomSorcererSupremeKillSwitch(input) || isSpecialExcludedByUserRules(input)) {
     return false;
   }
 
@@ -338,6 +396,30 @@ export function isUsIssueKeptByCollectionRules(input: UsIssueRuleInput): boolean
   return isEarth616Keep(input);
 }
 
+function isIssueKeptIgnoringOwnership(input: CollectionNeedInput): boolean {
+  const stories = input.stories ?? [];
+
+  if (input.us) {
+    return isUsIssueKeptByCollectionRules(input.issue);
+  }
+
+  // DE issue: evaluate via contained US parent issues (One-Drop-Rule)
+  if (stories.length === 0) {
+    if (toIsoDateOnly(input.issue.releaseDate) === null) return false;
+    const startYear = input.issue.seriesStartYear ?? null;
+    return startYear !== null && startYear > 0 && startYear < 2023;
+  }
+
+  const storiesWithParent = stories.filter((story) => Boolean(story.parentIssue));
+  if (storiesWithParent.length === 0) {
+    if (toIsoDateOnly(input.issue.releaseDate) === null) return false;
+    const startYear = input.issue.seriesStartYear ?? null;
+    return startYear !== null && startYear > 0 && startYear < 2023;
+  }
+
+  return storiesWithParent.some((story) => isUsIssueKeptByCollectionRules(story.parentIssue!));
+}
+
 /**
  * Determines whether an issue should display the "Benötigt" badge in the frontend preview.
  * Requires an active session, no collected variant on the issue, no full story duplication,
@@ -356,30 +438,28 @@ export function isIssueNeededInCollection(input: CollectionNeedInput): boolean {
     return isUsIssueKeptByCollectionRules(input.issue);
   }
 
-  // DE issue: evaluate via contained US parent issues (One-Drop-Rule + duplicate check)
-  if (stories.length === 0) {
-    if (toIsoDateOnly(input.issue.releaseDate) === null) return false;
-    const startYear = input.issue.seriesStartYear ?? null;
-    if (startYear !== null && startYear > 0 && startYear < 2023) {
-      return true;
-    }
-    return false;
-  }
-
   // Pure duplicate check: all stories already collected elsewhere
-  if (stories.every((story) => story.collected === true)) {
+  if (stories.length > 0 && stories.every((story) => story.collected === true)) {
     return false;
   }
 
   const storiesWithParent = stories.filter((story) => Boolean(story.parentIssue));
   if (storiesWithParent.length === 0) {
-    if (toIsoDateOnly(input.issue.releaseDate) === null) return false;
-    const startYear = input.issue.seriesStartYear ?? null;
-    return startYear !== null && startYear > 0 && startYear < 2023;
+    return isIssueKeptIgnoringOwnership(input);
   }
 
   // One-Drop-Rule: keep if at least one uncollected contained US story is kept
   return storiesWithParent.some(
     (story) => story.collected !== true && isUsIssueKeptByCollectionRules(story.parentIssue!)
   );
+}
+
+/**
+ * Determines whether a collected issue does NOT match the "Benötigt" collection rules
+ * (used for "Verkaufen -> Nicht benötigt").
+ */
+export function isIssueNotNeededInCollection(input: CollectionNeedInput): boolean {
+  if (!input.hasSession) return false;
+  if (input.collected !== true && input.anyVariantCollected !== true) return false;
+  return !isIssueKeptIgnoringOwnership(input);
 }

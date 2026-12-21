@@ -3,7 +3,10 @@ import "server-only";
 import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import type { Filter, NumberFilter } from "../../types/query-data";
-import { isIssueNeededInCollection } from "../collection-need-rules";
+import {
+  isIssueNeededInCollection,
+  isIssueNotNeededInCollection,
+} from "../collection-need-rules";
 
 type RuntimeFilter = Filter & {
   noComicguideId?: boolean;
@@ -37,6 +40,7 @@ type RuntimeFilter = Filter & {
   onlyIssuesWithMultipleCollectedVariants?: boolean;
   onlyNeededIssues?: boolean;
   onlyNeededByRules?: boolean;
+  onlyNotNeededByRules?: boolean;
   onlyIncompleteSeries?: boolean;
   onlyUnownedFirstPrints?: boolean;
   onlyUnownedPublisherFirstPrints?: boolean;
@@ -90,6 +94,7 @@ const supportedDirectFilterKeys = new Set([
   "onlyIssuesWithMultipleCollectedVariants",
   "onlyNeededIssues",
   "onlyNeededByRules",
+  "onlyNotNeededByRules",
   "onlyNeededDeComics2024",
   "onlyIncompleteSeries",
   "onlyUnownedFirstPrints",
@@ -1233,6 +1238,7 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
   delete directFilter.onlySellingList;
   delete directFilter.onlyNeededDeComics2024;
   delete directFilter.onlyNeededByRules;
+  delete directFilter.onlyNotNeededByRules;
 
   const directWhere = buildDirectIssueFilterWhere(directFilter);
   if (!directWhere) return [];
@@ -1546,9 +1552,14 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
     });
   }
 
-  if (filter.onlyNeededByRules) {
+  if (filter.onlyNeededByRules || filter.onlyNotNeededByRules) {
+    if (filter.onlyNeededByRules && filter.onlyNotNeededByRules) {
+      return [];
+    }
+
+    const isNotNeededMode = Boolean(filter.onlyNotNeededByRules);
     issueAndConditions.push({
-      variants: { none: { collected: true } },
+      variants: isNotNeededMode ? { some: { collected: true } } : { none: { collected: true } },
     });
 
     const candidates = await prisma.issue.findMany({
@@ -1557,7 +1568,9 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
       },
       select: {
         id: true,
+        fkSeries: true,
         number: true,
+        numberNumeric: true,
         title: true,
         arcs: {
           select: {
@@ -1591,6 +1604,7 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
             collected: true,
             parent: {
               select: {
+                title: true,
                 issue: {
                   select: {
                     number: true,
@@ -1638,46 +1652,177 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
       return earliest;
     };
 
-    return candidates
-      .filter((candidate) => {
-        const us = Boolean(candidate.series?.publisher?.original);
-        const anyVariantCollected = candidate.variants.some((v) => v.collected === true);
-        return isIssueNeededInCollection({
-          us,
-          hasSession: true,
-          anyVariantCollected,
-          issue: {
-            seriesTitle: candidate.series?.title,
-            seriesVolume: candidate.series?.volume != null ? Number(candidate.series.volume) : null,
-            seriesStartYear: candidate.series?.startYear != null ? Number(candidate.series.startYear) : null,
-            seriesFirstIssueReleaseDate: pickEarliestDate(candidate.series?.issues?.[0]?.variants),
-            publisherName: candidate.series?.publisher?.name,
-            issueNumber: candidate.number,
-            issueTitle: candidate.title,
-            releaseDate: pickEarliestDate(candidate.variants),
-            arcTitles: candidate.arcs.map((a) => a.arc.title),
+    const toCollectionNeedInput = (candidate: (typeof candidates)[number]) => {
+      const us = Boolean(candidate.series?.publisher?.original);
+      const anyVariantCollected = candidate.variants.some((v) => v.collected === true);
+      return {
+        us,
+        hasSession: true,
+        anyVariantCollected,
+        issue: {
+          seriesTitle: candidate.series?.title,
+          seriesVolume: candidate.series?.volume != null ? Number(candidate.series.volume) : null,
+          seriesStartYear: candidate.series?.startYear != null ? Number(candidate.series.startYear) : null,
+          seriesFirstIssueReleaseDate: pickEarliestDate(candidate.series?.issues?.[0]?.variants),
+          publisherName: candidate.series?.publisher?.name,
+          issueNumber: candidate.number,
+          issueTitle: candidate.title,
+          releaseDate: pickEarliestDate(candidate.variants),
+          arcTitles: candidate.arcs.map((a) => a.arc.title),
+        },
+        stories: candidate.stories.map((story) => ({
+          collected: story.collected,
+          parentIssue: story.parent?.issue
+            ? {
+                seriesTitle: story.parent.issue.series?.title,
+                seriesVolume:
+                  story.parent.issue.series?.volume != null ? Number(story.parent.issue.series.volume) : null,
+                seriesStartYear:
+                  story.parent.issue.series?.startYear != null ? Number(story.parent.issue.series.startYear) : null,
+                seriesFirstIssueReleaseDate: pickEarliestDate(
+                  story.parent.issue.series?.issues?.[0]?.variants
+                ),
+                publisherName: story.parent.issue.series?.publisher?.name,
+                issueNumber: story.parent.issue.number,
+                issueTitle: story.parent.issue.title,
+                releaseDate: pickEarliestDate(story.parent.issue.variants),
+                arcTitles: story.parent.issue.arcs.map((a) => a.arc.title),
+                storyTitles: story.parent.title ? [story.parent.title] : [],
+              }
+            : null,
+        })),
+      };
+    };
+
+    const neededCandidates = candidates.filter((candidate) =>
+      isNotNeededMode
+        ? isIssueNotNeededInCollection(toCollectionNeedInput(candidate))
+        : isIssueNeededInCollection(toCollectionNeedInput(candidate))
+    );
+
+    if (isNotNeededMode) {
+      return neededCandidates.map((c) => Number(c.id));
+    }
+
+    const parseIssueOrderNumber = (
+      issueNumber: string | null | undefined,
+      numberNumeric: unknown
+    ): number | null => {
+      if (numberNumeric != null) return Number(numberNumeric);
+      const match = /^(\d+)/.exec((issueNumber ?? "").trim());
+      return match ? Number(match[1]) : null;
+    };
+
+    // Serien-Abbruch-Regel: If an earlier uncollected issue in the same DE series is already
+    // not needed, treat the series as dropped and exclude later backup-only triggers.
+    const deSeriesIds = Array.from(
+      new Set(
+        neededCandidates
+          .filter(
+            (c) =>
+              !c.series?.publisher?.original &&
+              c.fkSeries != null &&
+              parseIssueOrderNumber(c.number, c.numberNumeric) != null
+          )
+          .map((c) => c.fkSeries!)
+      )
+    );
+
+    const earliestDroppedBySeries = new Map<bigint, number>();
+    if (deSeriesIds.length > 0) {
+      const seriesIssues = await prisma.issue.findMany({
+        where: {
+          fkSeries: { in: deSeriesIds },
+          variants: { none: { collected: true } },
+        },
+        select: {
+          id: true,
+          fkSeries: true,
+          number: true,
+          numberNumeric: true,
+          title: true,
+          arcs: { select: { arc: { select: { title: true } } } },
+          series: {
+            select: {
+              title: true,
+              volume: true,
+              startYear: true,
+              publisher: { select: { name: true, original: true } },
+              issues: {
+                where: { number: "1" },
+                take: 1,
+                select: {
+                  variants: {
+                    orderBy: [{ releaseDate: "asc" }, { id: "asc" }],
+                    take: 1,
+                    select: { releaseDate: true },
+                  },
+                },
+              },
+            },
           },
-          stories: candidate.stories.map((story) => ({
-            collected: story.collected,
-            parentIssue: story.parent?.issue
-              ? {
-                  seriesTitle: story.parent.issue.series?.title,
-                  seriesVolume:
-                    story.parent.issue.series?.volume != null ? Number(story.parent.issue.series.volume) : null,
-                  seriesStartYear:
-                    story.parent.issue.series?.startYear != null ? Number(story.parent.issue.series.startYear) : null,
-                  seriesFirstIssueReleaseDate: pickEarliestDate(
-                    story.parent.issue.series?.issues?.[0]?.variants
-                  ),
-                  publisherName: story.parent.issue.series?.publisher?.name,
-                  issueNumber: story.parent.issue.number,
-                  issueTitle: story.parent.issue.title,
-                  releaseDate: pickEarliestDate(story.parent.issue.variants),
-                  arcTitles: story.parent.issue.arcs.map((a) => a.arc.title),
-                }
-              : null,
-          })),
-        });
+          variants: { select: { collected: true, releaseDate: true } },
+          stories: {
+            select: {
+              collected: true,
+              parent: {
+                select: {
+                  title: true,
+                  issue: {
+                    select: {
+                      number: true,
+                      title: true,
+                      arcs: { select: { arc: { select: { title: true } } } },
+                      series: {
+                        select: {
+                          title: true,
+                          volume: true,
+                          startYear: true,
+                          publisher: { select: { name: true, original: true } },
+                          issues: {
+                            where: { number: "1" },
+                            take: 1,
+                            select: {
+                              variants: {
+                                orderBy: [{ releaseDate: "asc" }, { id: "asc" }],
+                                take: 1,
+                                select: { releaseDate: true },
+                              },
+                            },
+                          },
+                        },
+                      },
+                      variants: { select: { releaseDate: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      for (const si of seriesIssues) {
+        if (si.fkSeries == null) continue;
+        const num = parseIssueOrderNumber(si.number, si.numberNumeric);
+        if (num == null) continue;
+        if (isIssueNeededInCollection(toCollectionNeedInput(si))) continue;
+        const prev = earliestDroppedBySeries.get(si.fkSeries);
+        if (prev === undefined || num < prev) {
+          earliestDroppedBySeries.set(si.fkSeries, num);
+        }
+      }
+    }
+
+    return neededCandidates
+      .filter((c) => {
+        if (c.series?.publisher?.original || c.fkSeries == null) {
+          return true;
+        }
+        const num = parseIssueOrderNumber(c.number, c.numberNumeric);
+        if (num == null) return true;
+        const droppedAt = earliestDroppedBySeries.get(c.fkSeries);
+        return droppedAt === undefined || num <= droppedAt;
       })
       .map((c) => Number(c.id));
   }
@@ -1715,7 +1860,8 @@ function isCustomIdListFilterLeaf(filter: RuntimeFilter): boolean {
     filter.onlySellingList ||
     filter.onlyUnownedPublisherFirstPrints ||
     filter.onlyNeededDeComics2024 ||
-    filter.onlyNeededByRules
+    filter.onlyNeededByRules ||
+    filter.onlyNotNeededByRules
   );
 }
 

@@ -131,6 +131,7 @@ function buildFilterTooltipTitle(isFilterActive: boolean, rawFilter?: string | n
     ["onlyDoubleTripplePublisherCollected", "Doppelt & Dreifach verlagsintern"],
     ["onlyNotOwnedUsMaterial", "Ungesammeltes US-Material"],
     ["onlyNeededByRules", "Benötigt"],
+    ["onlyNotNeededByRules", "Nicht benötigt"],
     ["onlyNeededDeComics2024", "Benötigte deutsche Comics (bis 2024)"],
     ["firstPrint", "Erstveröffentlichung"],
     ["onlyPrint", "Einzige Veröffentlichung"],

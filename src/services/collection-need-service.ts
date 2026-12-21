@@ -1,5 +1,6 @@
 export {
   isIssueNeededInCollection,
+  isIssueNotNeededInCollection,
   isUsIssueKeptByCollectionRules,
   type CollectionNeedInput,
   type CollectionStoryInput,
