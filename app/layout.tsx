@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies, headers } from "next/headers";
 import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
@@ -16,11 +15,8 @@ const outfit = Outfit({
   variable: "--font-outfit",
 });
 import AppProviders from "@/src/components/AppProviders";
-import { getInitialResponsiveGuess, RESPONSIVE_GUESS_COOKIE_NAME } from "@/src/app/responsiveGuess";
 import { buildWebsiteStructuredData } from "@/src/lib/routes/structured-data";
 import { env } from "@/src/lib/env";
-
-export const dynamic = "force-dynamic";
 
 const SITE_URL = env.NEXT_PUBLIC_SITE_URL;
 
@@ -50,18 +46,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const headerStore = await headers();
-  const cookieStore = await cookies();
-  const initialResponsiveGuess = getInitialResponsiveGuess({
-    userAgent: headerStore.get("user-agent"),
-    secChUaMobile: headerStore.get("sec-ch-ua-mobile"),
-    storedGuess: cookieStore.get(RESPONSIVE_GUESS_COOKIE_NAME)?.value,
-  });
   const websiteJsonLd = buildWebsiteStructuredData();
 
   return (
@@ -78,7 +67,7 @@ export default async function RootLayout({
           modeStorageKey="shortbox_theme_mode"
           colorSchemeStorageKey="shortbox_color_scheme"
         />
-        <AppProviders initialResponsiveGuess={initialResponsiveGuess}>
+        <AppProviders>
           {children}
         </AppProviders>
       </body>

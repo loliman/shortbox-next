@@ -534,7 +534,7 @@ function TopBarSearchCenter(props: Readonly<{
         maxWidth: "100%",
         justifySelf: "center",
         px: 1,
-        display: props.compactLayout ? "none" : "flex",
+        display: props.compactLayout ? "none" : { xs: "none", sm: "flex" },
         alignItems: "center",
         gap: 0.5,
       }}
@@ -648,14 +648,22 @@ function DesktopActionsPlaceholder() {
     <Box
       aria-hidden
       sx={{
-        display: "flex",
+        display: { xs: "none", sm: "flex" },
         alignItems: "center",
-        gap: 0.5,
+        gap: 0.75,
         minWidth: 0,
         justifySelf: "end",
       }}
     >
-      <Box sx={{ width: 112, height: 36, borderRadius: 999, bgcolor: "rgba(255,255,255,0.08)" }} />
+      <Box
+        sx={{
+          width: 78,
+          height: 28,
+          borderRadius: "8px",
+          bgcolor: "rgba(255,255,255,0.12)",
+          border: "1px solid rgba(255,255,255,0.16)",
+        }}
+      />
       <ThemeTogglePlaceholder />
     </Box>
   );

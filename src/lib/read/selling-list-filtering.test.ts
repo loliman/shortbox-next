@@ -218,7 +218,7 @@ describe("onlySellingList integration tests", () => {
     expect(ids).not.toContain(Number(issue2.id));
   });
 
-  it("should exclude issues from non-Panini publishers", async () => {
+  it("should include issues from any DE publisher when doublePublisherCollected is true", async () => {
     const nonPaniniIssue = await prisma.issue.create({
       data: {
         title: "Non-Panini Issue",
@@ -226,7 +226,7 @@ describe("onlySellingList integration tests", () => {
         fkSeries: nonPaniniSeriesId,
         fkPublisher: nonPaniniPublisherId,
         noOwnedVariants: false,
-        doublePublisherCollected: true, // selling candidate, but wrong publisher name
+        doublePublisherCollected: true,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -239,7 +239,7 @@ describe("onlySellingList integration tests", () => {
     });
 
     const ids = result.filteredIssueIds || [];
-    expect(ids).not.toContain(Number(nonPaniniIssue.id));
+    expect(ids).toContain(Number(nonPaniniIssue.id));
   });
 
   it("should exclude reprint-only issues if we own a Hardcover variant, but keep them if we only own a Softcover variant", async () => {

@@ -78,7 +78,7 @@ export default function NormalSearchAutocomplete(
       size="small"
       disablePortal
       forcePopupIcon={false}
-      open={focused && (resolvedOptions.length > 0 || !shortQuery)}
+      open={focused && (resolvedOptions.length > 0 || !shortQuery || pattern.trim().length > 0)}
       slotProps={{
         popper: {
           sx: {
@@ -157,7 +157,11 @@ export default function NormalSearchAutocomplete(
             noWrap
             sx={{ fontSize: "1rem", color: "text.primary", minWidth: 0 }}
           >
-            {resolvedError ? "Suche aktuell nicht verfügbar" : "Keine Ergebnisse gefunden"}
+            {resolvedError
+              ? "Suche aktuell nicht verfügbar"
+              : pattern.trim()
+                ? `Keine Ergebnisse für „${pattern.trim()}“ gefunden`
+                : "Keine Ergebnisse gefunden"}
           </Typography>
         )
       }

@@ -2,6 +2,7 @@
 
 import React from "react";
 import dynamic from "next/dynamic";
+import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { IssueNode, PublisherNode, SeriesNode } from "./nav-bar/listTreeUtils";
@@ -195,15 +196,17 @@ function NavListLoadingFallback() {
   if (temporaryDrawer) return null;
 
   return (
-    <NavDrawer
-      temporary={temporaryDrawer}
-      drawerOpen={!temporaryDrawer}
-      navStateKey="nav-loading"
-      navScrollContainerRef={navScrollContainerRef}
-      listRef={listRef}
-      disableScrollToSelected={true}
-    >
-      <NavLoadingPlaceholder compact />
-    </NavDrawer>
+    <Box sx={{ display: { xs: "none", lg: "block" } }}>
+      <NavDrawer
+        temporary={temporaryDrawer}
+        drawerOpen={!temporaryDrawer}
+        navStateKey="nav-loading"
+        navScrollContainerRef={navScrollContainerRef}
+        listRef={listRef}
+        disableScrollToSelected={true}
+      >
+        <NavLoadingPlaceholder compact />
+      </NavDrawer>
+    </Box>
   );
 }

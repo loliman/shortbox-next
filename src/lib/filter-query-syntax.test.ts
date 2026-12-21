@@ -50,16 +50,12 @@ function createDefaultFilterValues() {
     onlyNotCollectedNoOwnedVariants: false,
     noComicguideId: false,
     noContent: false,
-    onlyDoubleTrippleCollected: false,
     onlyDoubleTripplePublisherCollected: false,
-    onlyNotOwnedUsMaterial: false,
     onlyIssuesWithMultipleCollectedVariants: false,
-    onlyNeededIssues: false,
+    onlyNeededByRules: false,
+    onlyNotNeededByRules: false,
     onlyIncompleteSeries: false,
-    onlyUnownedFirstPrints: false,
     onlyUnownedPublisherFirstPrints: false,
-    onlyNewUsMaterial: false,
-    excludeOnlyNewUsMaterial: false,
     onlySellingList: false,
     onlyFirstOfMonthRelease: false,
     crossPublishers: [],
@@ -487,16 +483,14 @@ describe("Extended Expert Mode capabilities", () => {
   });
 
   it("should parse new collection/selling/admin flags", () => {
-    const { values: parsed } = queryStringToFilterValues("mit-varianten AND benötigt AND mehrfach-gesammelt AND ungesammeltes-us-material AND kein-us-material-neu AND benötigte-de-comics-2024");
+    const { values: parsed } = queryStringToFilterValues("mit-varianten AND benötigt AND mehrfach-gesammelt AND verkaufsliste");
     const flat = flattenASTToFlatFilterValues(parsed, createDefaultFilterValues());
     expect(flat).toEqual(
       expect.objectContaining({
         withVariants: true,
-        onlyNeededIssues: true,
+        onlyNeededByRules: true,
         onlyIssuesWithMultipleCollectedVariants: true,
-        onlyNotOwnedUsMaterial: true,
-        excludeOnlyNewUsMaterial: true,
-        onlyNeededDeComics2024: true,
+        onlySellingList: true,
       })
     );
   });
@@ -513,10 +507,8 @@ describe("Extended Expert Mode capabilities", () => {
     const testVals = {
       ...defaultVals,
       withVariants: true,
-      onlyNeededIssues: true,
-      onlyNotOwnedUsMaterial: true,
-      excludeOnlyNewUsMaterial: true,
-      onlyNeededDeComics2024: true,
+      onlyNeededByRules: true,
+      onlySellingList: true,
       crossNumber: "10",
       crossExclusive: true,
       crossPublishers: [{ name: "Condor" }],
@@ -528,9 +520,7 @@ describe("Extended Expert Mode capabilities", () => {
     const qs = filterValuesToQueryString(testVals);
     expect(qs).toContain("mit-varianten");
     expect(qs).toContain("benötigt");
-    expect(qs).toContain("ungesammeltes-us-material");
-    expect(qs).toContain("kein-us-material-neu");
-    expect(qs).toContain("benötigte-de-comics-2024");
+    expect(qs).toContain("verkaufsliste");
     expect(qs).toContain("xn:10");
     expect(qs).toContain("xexklusiv");
     expect(qs).toContain("xv:Condor");

@@ -132,17 +132,17 @@ function DetailsSection({
           size="small"
           sx={{
             gridColumn: { xs: "1", sm: "1 / span 3" },
-            flexWrap: { xs: "wrap", md: "nowrap" },
+            flexWrap: { xs: "wrap", xl: "nowrap" },
             width: "100%",
             mb: 1.1,
-            gap: { xs: "6px", md: 0 },
+            gap: { xs: "6px", xl: 0 },
             "& .MuiToggleButtonGroup-middleButton, & .MuiToggleButtonGroup-firstButton, & .MuiToggleButtonGroup-lastButton": {
-              borderRadius: { xs: "6px !important", md: undefined },
-              border: { xs: "1px solid rgba(100, 116, 139, 0.35) !important", md: undefined },
+              borderRadius: { xs: "6px !important", xl: undefined },
+              border: { xs: "1px solid rgba(100, 116, 139, 0.35) !important", xl: undefined },
             },
             "& .MuiToggleButton-root": {
               textTransform: "none",
-              flex: { xs: "1 1 auto", md: 1 },
+              flex: { xs: "1 1 auto", xl: 1 },
               px: 0.8,
               py: 0.35,
               fontSize: "0.72rem",

@@ -47,4 +47,17 @@ describe("getIssuePreviewFlags", () => {
     expect(getIssuePreviewFlags({ ...neededUsIssue, anyVariantCollected: true }, true, true).needed).toBe(false);
     expect(getIssuePreviewFlags(neededUsIssue, true, false).needed).toBe(false);
   });
+
+  it("should prefer materialized isReprintOnly for isPureReprintDe in de context", () => {
+    expect(
+      getIssuePreviewFlags({ isReprintOnly: true, stories: [{ firstapp: true }] }, false, false)
+        .isPureReprintDe
+    ).toBe(true);
+    expect(
+      getIssuePreviewFlags({ isReprintOnly: false, stories: [] }, false, false).isPureReprintDe
+    ).toBe(false);
+    expect(
+      getIssuePreviewFlags({ isReprintOnly: true, stories: [] }, true, false).isPureReprintDe
+    ).toBe(false);
+  });
 });

@@ -1,39 +1,32 @@
 import { resolveFilterConflicts } from "./filter-conflicts";
 
 describe("resolveFilterConflicts", () => {
-  it("should_prioritize_onlyNewUsMaterial_when_both_only_and_exclude_flags_are_set", () => {
+  it("should_prioritize_positive_flag_when_both_positive_and_negative_are_set", () => {
     const result = resolveFilterConflicts({
-      onlyNewUsMaterial: true,
-      excludeOnlyNewUsMaterial: true,
+      firstPrint: true,
+      notFirstPrint: true,
     });
-    expect(result.onlyNewUsMaterial).toBe(true);
-    expect(result.excludeOnlyNewUsMaterial).toBe(false);
+    expect(result.firstPrint).toBe(true);
+    expect(result.notFirstPrint).toBe(false);
   });
 
-  it("should_keep_excludeOnlyNewUsMaterial_when_only_exclude_is_set", () => {
+  it("should_keep_negative_flag_when_only_negative_is_set", () => {
     const result = resolveFilterConflicts({
-      onlyNewUsMaterial: false,
-      excludeOnlyNewUsMaterial: true,
+      firstPrint: false,
+      notFirstPrint: true,
     });
-    expect(result.onlyNewUsMaterial).toBe(false);
-    expect(result.excludeOnlyNewUsMaterial).toBe(true);
+    expect(result.firstPrint).toBe(false);
+    expect(result.notFirstPrint).toBe(true);
   });
 
-  it("should_keep_onlyNewUsMaterial_when_only_only_is_set", () => {
+  it("should_prioritize_onlyCollected_over_other_collection_modes", () => {
     const result = resolveFilterConflicts({
-      onlyNewUsMaterial: true,
-      excludeOnlyNewUsMaterial: false,
+      onlyCollected: true,
+      onlyNotCollectedNoOwnedVariants: true,
+      onlyNotCollected: true,
     });
-    expect(result.onlyNewUsMaterial).toBe(true);
-    expect(result.excludeOnlyNewUsMaterial).toBe(false);
-  });
-
-  it("should_keep_both_false_when_neither_is_set", () => {
-    const result = resolveFilterConflicts({
-      onlyNewUsMaterial: false,
-      excludeOnlyNewUsMaterial: false,
-    });
-    expect(result.onlyNewUsMaterial).toBe(false);
-    expect(result.excludeOnlyNewUsMaterial).toBe(false);
+    expect(result.onlyCollected).toBe(true);
+    expect(result.onlyNotCollectedNoOwnedVariants).toBe(false);
+    expect(result.onlyNotCollected).toBe(false);
   });
 });

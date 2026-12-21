@@ -31,7 +31,7 @@ export function IssuePreviewChips(props: Readonly<IssuePreviewChipsProps>) {
     );
   }
 
-  if (!us && !flags.hasOnlyApp && flags.hasFirstApp) {
+  if (!us && flags.hasFirstApp) {
     chips.push(
       <Chip
         key="first-app"
@@ -73,7 +73,7 @@ export function IssuePreviewChips(props: Readonly<IssuePreviewChipsProps>) {
       <Chip
         key="reprint"
         size="small"
-        label="Nachdruck"
+        label="Reiner Nachdruck"
         variant="outlined"
         sx={chipSx}
       />

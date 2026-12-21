@@ -1,4 +1,13 @@
 import { editIssue, createIssue } from "./issues-write";
+import {
+  buildBundleItemCreateData,
+  buildBundleItemDeleteWhere,
+} from "./issues-write-bundles";
+import {
+  buildVariantCreateData,
+  buildVariantIdentityWhere,
+  buildVariantUpdateData,
+} from "./issues-write-variants";
 import { prisma } from "../prisma/client";
 
 describe("editIssue identity conflicts", () => {
@@ -528,5 +537,150 @@ describe("editIssue identity conflicts", () => {
     if (globalThis.__shortboxPrismaPool__) {
       await globalThis.__shortboxPrismaPool__.end();
     }
+  });
+});
+
+describe("issues-write extracted helpers", () => {
+  it("should_build_bundle_item_delete_where_with_normalized_variant_label", () => {
+    expect(buildBundleItemDeleteWhere(10, 20, "  A  ")).toEqual({
+      fkBundleIssue: 10n,
+      OR: [
+        { fkBundleVariant: 20n },
+        {
+          fkBundleVariant: null,
+          versionLabel: "A",
+        },
+      ],
+    });
+
+    expect(buildBundleItemDeleteWhere(10, 20, "   ")).toEqual({
+      fkBundleIssue: 10n,
+      OR: [
+        { fkBundleVariant: 20n },
+        {
+          fkBundleVariant: null,
+          versionLabel: "",
+        },
+      ],
+    });
+  });
+
+  it("should_build_bundle_item_create_data_with_normalized_fields_and_fallback_addinfo", () => {
+    expect(
+      buildBundleItemCreateData({
+        bundleIssueId: 10,
+        bundleVariantId: 20,
+        containedIssueId: 30n,
+        variant: " Variant B ",
+        bundleItem: {
+          rawTitle: "  Spider-Man #1 ",
+          addinfo: "  Seiten 1-20 ",
+          position: 0,
+        },
+      }),
+    ).toEqual({
+      fkBundleIssue: 10n,
+      fkBundleVariant: 20n,
+      fkContainedIssue: 30n,
+      rawTitle: "Spider-Man #1",
+      versionLabel: "Variant B",
+      position: 1,
+      addInfo: "Seiten 1-20",
+    });
+  });
+
+  it("should_build_variant_identity_where_for_empty_and_non_empty_labels", () => {
+    expect(buildVariantIdentityWhere(5n, " Heft ", "")).toEqual({
+      fkIssue: 5n,
+      format: "Heft",
+      OR: [{ variantLabel: null }, { variantLabel: "" }],
+    });
+
+    expect(buildVariantIdentityWhere(5n, " Heft ", " A ")).toEqual({
+      fkIssue: 5n,
+      format: "Heft",
+      variantLabel: "A",
+    });
+  });
+
+  it("should_build_variant_update_data_with_optional_reparent_and_partial_flags", () => {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+
+    expect(
+      buildVariantUpdateData(
+        {
+          format: " Paperback ",
+          variant: "",
+          releasedate: "2026-02-03",
+          pages: 120,
+          price: 19.99,
+          currency: " EUR ",
+          isbn: " 123 ",
+          limitation: "500",
+          addinfo: " Limitiert ",
+          verified: true,
+        },
+        99n,
+        now,
+      ),
+    ).toEqual({
+      fkIssue: 99n,
+      format: "Paperback",
+      variantLabel: null,
+      releaseDate: new Date("2026-02-03T00:00:00.000Z"),
+      pages: 120n,
+      price: 19.99,
+      currency: "EUR",
+      isbn: "123",
+      limitation: 500n,
+      addInfo: "Limitiert",
+      updatedAt: now,
+      verified: true,
+    });
+
+    const withoutOptionalIds = buildVariantUpdateData(
+      {
+        format: "Heft",
+        comicguideid: "42",
+        gcdid: null,
+      },
+      undefined,
+      now,
+    );
+    expect(withoutOptionalIds.fkIssue).toBeUndefined();
+    expect(withoutOptionalIds.comicGuideId).toBe(42n);
+    expect(withoutOptionalIds.gcdId).toBeNull();
+  });
+
+  it("should_build_variant_create_data_with_defaults", () => {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+
+    expect(
+      buildVariantCreateData(
+        7n,
+        {
+          format: " Heft ",
+          variant: " C ",
+        },
+        now,
+      ),
+    ).toEqual({
+      fkIssue: 7n,
+      format: "Heft",
+      variantLabel: "C",
+      releaseDate: null,
+      pages: 0n,
+      price: null,
+      currency: "",
+      comicGuideId: null,
+      gcdId: null,
+      isbn: "",
+      limitation: null,
+      addInfo: "",
+      verified: false,
+      collected: null,
+      createdAt: now,
+      updatedAt: now,
+    });
   });
 });

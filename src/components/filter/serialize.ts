@@ -92,16 +92,8 @@ function applyCollectionFlags(payload: FilterSubmitValues, values: FilterValues)
     payload.onlyCollected = true;
   }
 
-  if (values.onlyDoubleTrippleCollected) {
-    payload.onlyDoubleTrippleCollected = true;
-  }
-
   if (values.onlyDoubleTripplePublisherCollected) {
     payload.onlyDoubleTripplePublisherCollected = true;
-  }
-
-  if (values.onlyNotOwnedUsMaterial) {
-    payload.onlyNotOwnedUsMaterial = true;
   }
 
   if (values.onlyNotCollectedNoOwnedVariants) {
@@ -205,17 +197,12 @@ export function serializeFilterValues(
   if (values.noComicguideId) payload.noComicguideId = true;
   if (values.noContent) payload.noContent = true;
   if (values.onlyIssuesWithMultipleCollectedVariants) payload.onlyIssuesWithMultipleCollectedVariants = true;
-  if (values.onlyNeededIssues) payload.onlyNeededIssues = true;
   if (values.onlyNeededByRules) payload.onlyNeededByRules = true;
   if (values.onlyNotNeededByRules) payload.onlyNotNeededByRules = true;
   if (values.onlyIncompleteSeries) payload.onlyIncompleteSeries = true;
-  if (values.onlyUnownedFirstPrints) payload.onlyUnownedFirstPrints = true;
   if (values.onlyUnownedPublisherFirstPrints) payload.onlyUnownedPublisherFirstPrints = true;
-  if (values.onlyNewUsMaterial) payload.onlyNewUsMaterial = true;
-  if (values.excludeOnlyNewUsMaterial) payload.excludeOnlyNewUsMaterial = true;
   if (values.onlySellingList) payload.onlySellingList = true;
   if (values.onlyFirstOfMonthRelease) payload.onlyFirstOfMonthRelease = true;
-  if (values.onlyNeededDeComics2024) payload.onlyNeededDeComics2024 = true;
 
   assignMappedValues(payload, "crossPublishers", values.crossPublishers, (publisher) => {
     const normalizedPublisher = stripItem(publisher);

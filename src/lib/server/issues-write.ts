@@ -9,12 +9,18 @@ import {
 } from "./issue-materialize-write";
 import { updateStoryFilterFlagsForIssue } from "./story-filter-write";
 import {
-  coerceReleaseDateForDb,
   normalizeBigInt,
-  normalizeFloat,
   normalizeOptionalText,
   normalizeText,
 } from "./issues-write-shared";
+import { syncBundleItems, type BundleItemInput } from "./issues-write-bundles";
+import {
+  buildVariantCreateData,
+  buildVariantIdentityWhere,
+  buildVariantUpdateData,
+  deleteCoversForVariant,
+  findVariantForEdit,
+} from "./issues-write-variants";
 import {
   prepareParentIssuePreflight,
   syncStoriesFromParentRefs,
@@ -38,21 +44,6 @@ const ISSUE_TRANSACTION_OPTIONS = {
   maxWait: 10_000,
   timeout: 120_000,
 } as const;
-
-type BundleItemInput = {
-  position?: number | string | null;
-  rawTitle?: string | null;
-  addInfo?: string | null;
-  addinfo?: string | null;
-  containedIssue?: {
-    number?: string | null;
-    series?: {
-      title?: string | null;
-      volume?: number | string | null;
-      publisher?: PublisherRef | null;
-    } | null;
-  } | null;
-};
 
 type IssueInput = {
   id?: string | number | null;
@@ -191,42 +182,7 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
         tx,
       );
 
-      let existingVariant = null;
-      const variantId = normalizeBigInt(item.variantId);
-      if (variantId != null) {
-        existingVariant = await tx.variant.findUnique({
-          where: { id: variantId },
-        });
-      }
-
-      if (!existingVariant) {
-        existingVariant = await tx.variant.findFirst({
-          where: {
-            fkIssue: resolvedExisting.id,
-            format: normalizeText(item.format),
-            ...(normalizeOptionalText(item.variant) === null
-              ? {
-                  OR: [
-                    { variantLabel: null },
-                    { variantLabel: "" },
-                  ],
-                }
-              : {
-                  variantLabel: normalizeOptionalText(item.variant),
-                }),
-          },
-        });
-      }
-
-      if (!existingVariant) {
-        const variants = await tx.variant.findMany({
-          where: { fkIssue: resolvedExisting.id },
-        });
-        if (variants.length === 1) {
-          existingVariant = variants[0];
-        }
-      }
-
+      const existingVariant = await findVariantForEdit(resolvedExisting.id, item, tx);
       if (!existingVariant) throw new Error("Variant not found");
 
       const targetIssue = await tx.issue.findFirst({
@@ -242,20 +198,7 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
       if (targetIssue && targetIssue.id !== resolvedExisting.id) {
         // CONFLICT PATH: Re-parent the variant to targetIssue
         const duplicateVariantInTarget = await tx.variant.findFirst({
-          where: {
-            fkIssue: targetIssue.id,
-            format: normalizeText(item.format),
-            ...(normalizeOptionalText(item.variant) === null
-              ? {
-                  OR: [
-                    { variantLabel: null },
-                    { variantLabel: "" },
-                  ],
-                }
-              : {
-                  variantLabel: normalizeOptionalText(item.variant),
-                }),
-          },
+          where: buildVariantIdentityWhere(targetIssue.id, item.format, item.variant),
         });
         if (duplicateVariantInTarget) {
           throw new Error("Variant already exists in target issue");
@@ -265,27 +208,7 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
           where: {
             id: existingVariant.id,
           },
-          data: {
-            fkIssue: targetIssue.id,
-            format: normalizeText(item.format),
-            variantLabel: normalizeOptionalText(item.variant),
-            releaseDate: coerceReleaseDateForDb(item.releasedate),
-            pages: normalizeBigInt(item.pages) ?? BigInt(0),
-            price: normalizeFloat(item.price),
-            currency: normalizeOptionalText(item.currency) ?? "",
-            isbn: normalizeOptionalText(item.isbn) ?? "",
-            limitation: normalizeBigInt(item.limitation),
-            addInfo: normalizeOptionalText(item.addinfo) ?? "",
-            updatedAt: new Date(),
-            ...(typeof item.verified === "boolean" ? { verified: item.verified } : {}),
-            ...(typeof item.collected === "boolean" ? { collected: item.collected } : {}),
-            ...(item.comicguideid === undefined
-              ? {}
-              : { comicGuideId: normalizeBigInt(item.comicguideid) }),
-            ...(item.gcdid === undefined
-              ? {}
-              : { gcdId: normalizeBigInt(item.gcdid) }),
-          },
+          data: buildVariantUpdateData(item, targetIssue.id),
         });
 
         updatedIssue = await tx.issue.update({
@@ -338,18 +261,7 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
 
         const duplicateVariantInSameIssue = await tx.variant.findFirst({
           where: {
-            fkIssue: resolvedExisting.id,
-            format: normalizeText(item.format),
-            ...(normalizeOptionalText(item.variant) === null
-              ? {
-                  OR: [
-                    { variantLabel: null },
-                    { variantLabel: "" },
-                  ],
-                }
-              : {
-                  variantLabel: normalizeOptionalText(item.variant),
-                }),
+            ...buildVariantIdentityWhere(resolvedExisting.id, item.format, item.variant),
             NOT: {
               id: existingVariant.id,
             },
@@ -384,26 +296,7 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
           where: {
             id: existingVariant.id,
           },
-          data: {
-            format: normalizeText(item.format),
-            variantLabel: normalizeOptionalText(item.variant),
-            releaseDate: coerceReleaseDateForDb(item.releasedate),
-            pages: normalizeBigInt(item.pages) ?? BigInt(0),
-            price: normalizeFloat(item.price),
-            currency: normalizeOptionalText(item.currency) ?? "",
-            isbn: normalizeOptionalText(item.isbn) ?? "",
-            limitation: normalizeBigInt(item.limitation),
-            addInfo: normalizeOptionalText(item.addinfo) ?? "",
-            updatedAt: new Date(),
-            ...(typeof item.verified === "boolean" ? { verified: item.verified } : {}),
-            ...(typeof item.collected === "boolean" ? { collected: item.collected } : {}),
-            ...(item.comicguideid === undefined
-              ? {}
-              : { comicGuideId: normalizeBigInt(item.comicguideid) }),
-            ...(item.gcdid === undefined
-              ? {}
-              : { gcdId: normalizeBigInt(item.gcdid) }),
-          },
+          data: buildVariantUpdateData(item),
         });
       }
 
@@ -625,61 +518,11 @@ export async function deleteIssueByLookup(item: IssueInput, executor: PrismaExec
       if (!parentIssue) throw new Error("Issue not found");
 
       const variant = await tx.variant.findFirst({
-        where: {
-          fkIssue: parentIssue.id,
-          format: normalizeText(item.format),
-          ...(normalizeOptionalText(item.variant) === null
-            ? {
-                OR: [
-                  { variantLabel: null },
-                  { variantLabel: "" },
-                ],
-              }
-            : {
-                variantLabel: normalizeOptionalText(item.variant),
-              }),
-        },
+        where: buildVariantIdentityWhere(parentIssue.id, item.format, item.variant),
       });
       if (!variant) throw new Error("Variant not found");
 
-      const coverRows = await tx.cover.findMany({
-        where: {
-          fkVariant: variant.id,
-        },
-        select: {
-          id: true,
-        },
-      });
-      const coverIds = coverRows.map((entry) => entry.id);
-
-      if (coverIds.length > 0) {
-        await tx.cover.updateMany({
-          where: {
-            fkParent: {
-              in: coverIds,
-            },
-          },
-          data: {
-            fkParent: null,
-          },
-        });
-
-        await tx.coverIndividual.deleteMany({
-          where: {
-            fkCover: {
-              in: coverIds,
-            },
-          },
-        });
-
-        await tx.cover.deleteMany({
-          where: {
-            id: {
-              in: coverIds,
-            },
-          },
-        });
-      }
+      await deleteCoversForVariant(variant.id, tx);
 
       await tx.variant.delete({
         where: {
@@ -754,44 +597,14 @@ async function createIssueRecord(
   }
 
   const duplicateVariant = await tx.variant.findFirst({
-    where: {
-      fkIssue: parentIssue.id,
-      format: normalizeText(item.format),
-      ...(normalizeOptionalText(item.variant) === null
-        ? {
-            OR: [
-              { variantLabel: null },
-              { variantLabel: "" },
-            ],
-          }
-        : {
-            variantLabel: normalizeOptionalText(item.variant),
-          }),
-    },
+    where: buildVariantIdentityWhere(parentIssue.id, item.format, item.variant),
   });
   if (duplicateVariant) {
     throw new Error("Issue already exists");
   }
 
   const createdVariant = await tx.variant.create({
-    data: {
-      fkIssue: parentIssue.id,
-      format: normalizeText(item.format),
-      variantLabel: normalizeOptionalText(item.variant),
-      releaseDate: coerceReleaseDateForDb(item.releasedate),
-      pages: normalizeBigInt(item.pages) ?? BigInt(0),
-      price: normalizeFloat(item.price),
-      currency: normalizeOptionalText(item.currency) ?? "",
-      comicGuideId: normalizeBigInt(item.comicguideid),
-      gcdId: normalizeBigInt(item.gcdid),
-      isbn: normalizeOptionalText(item.isbn) ?? "",
-      limitation: normalizeBigInt(item.limitation),
-      addInfo: normalizeOptionalText(item.addinfo) ?? "",
-      verified: Boolean(item.verified),
-      collected: typeof item.collected === "boolean" ? item.collected : null,
-      createdAt: now,
-      updatedAt: now,
-    },
+    data: buildVariantCreateData(parentIssue.id, item, now),
   });
 
   const fullParentIssue = await tx.issue.findUnique({
@@ -1004,72 +817,4 @@ async function findIssueBySeriesIdentity(
   });
 
   return matchedVariant ? { id: matchedVariant.fkIssue } : null;
-}
-
-async function syncBundleItems(
-  bundleIssueId: number,
-  bundleVariantId: number,
-  item: IssueInput,
-  executor: PrismaExecutor,
-) {
-  const inputBundleItems = Array.isArray(item.bundleItems) ? item.bundleItems : [];
-  const normalizedVariantLabel = normalizeOptionalText(item.variant) ?? "";
-
-  await executor.issueBundleItem.deleteMany({
-    where: {
-      fkBundleIssue: BigInt(bundleIssueId),
-      OR: [
-        { fkBundleVariant: BigInt(bundleVariantId) },
-        {
-          fkBundleVariant: null,
-          versionLabel: normalizedVariantLabel,
-        },
-      ],
-    },
-  });
-
-  if (inputBundleItems.length === 0) {
-    return;
-  }
-
-  for (const bundleItem of inputBundleItems) {
-    let containedIssueId: bigint | null = null;
-
-    if (bundleItem.containedIssue) {
-      const containedPub = await findPublisher(bundleItem.containedIssue.series?.publisher, executor);
-      if (containedPub) {
-        const containedSeries = await executor.series.findFirst({
-          where: {
-            title: normalizeText(bundleItem.containedIssue.series?.title),
-            volume: BigInt(Number(bundleItem.containedIssue.series?.volume ?? 0)),
-            fkPublisher: containedPub.id,
-          },
-        });
-
-        if (containedSeries) {
-          const resolvedContainedIssue = await executor.issue.findFirst({
-            where: {
-              fkSeries: containedSeries.id,
-              number: normalizeText(bundleItem.containedIssue.number),
-            },
-          });
-          if (resolvedContainedIssue) {
-            containedIssueId = resolvedContainedIssue.id;
-          }
-        }
-      }
-    }
-
-    await executor.issueBundleItem.create({
-      data: {
-        fkBundleIssue: BigInt(bundleIssueId),
-        fkBundleVariant: BigInt(bundleVariantId),
-        fkContainedIssue: containedIssueId,
-        rawTitle: normalizeText(bundleItem.rawTitle),
-        versionLabel: normalizeOptionalText(item.variant) ?? "",
-        position: Number(bundleItem.position || 1),
-        addInfo: normalizeText(bundleItem.addInfo ?? bundleItem.addinfo),
-      },
-    });
-  }
 }

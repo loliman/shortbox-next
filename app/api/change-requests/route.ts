@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { RateLimiterMemory } from "rate-limiter-flexible";
 import { requireApiAdminSession } from "@/src/lib/server/guards";
+import {
+  asRateLimiterRes,
+  createRateLimiter,
+  extractClientIp,
+  toRetryAfterSeconds,
+} from "@/src/lib/server/rate-limit";
 import {
   invalidateChangeRequestsCache,
   invalidateNavigationCache,
@@ -14,20 +19,11 @@ import * as Yup from "yup";
 
 const MAX_CHANGE_REQUEST_BYTES = 100_000;
 
-const changeRequestRateLimiter = new RateLimiterMemory({
+const changeRequestRateLimiter = createRateLimiter({
   keyPrefix: "change_request_post",
   points: 20,
   duration: 600,
 });
-
-function extractClientIp(request: NextRequest): string {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) return firstIp;
-  }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
 
 const ChangeRequestBodySchema = Yup.object({
   issue: Yup.object().optional(),
@@ -43,10 +39,15 @@ export async function POST(request: NextRequest) {
     const clientIp = extractClientIp(request);
     try {
       await changeRequestRateLimiter.consume(clientIp, 1);
-    } catch {
+    } catch (error) {
+      const rateLimitError = asRateLimiterRes(error);
+      const headers: Record<string, string> = { "Cache-Control": "no-store" };
+      if (rateLimitError) {
+        headers["Retry-After"] = String(toRetryAfterSeconds(rateLimitError.msBeforeNext));
+      }
       return NextResponse.json(
         { error: "Zu viele Änderungsanträge. Bitte versuche es später erneut." },
-        { status: 429, headers: { "Cache-Control": "no-store" } }
+        { status: 429, headers }
       );
     }
 

@@ -5,6 +5,15 @@ export type InitialResponsiveGuess = {
 };
 
 export const RESPONSIVE_GUESS_COOKIE_NAME = "shortbox_viewport";
+export const PHONE_MEDIA_QUERY = "(max-width:599.95px)";
+export const DESKTOP_MEDIA_QUERY = "(min-width:1200px)";
+export const LANDSCAPE_MEDIA_QUERY = "(orientation: landscape)";
+
+export const DEFAULT_INITIAL_RESPONSIVE_GUESS: InitialResponsiveGuess = {
+  isPhone: false,
+  isDesktop: true,
+  isLandscape: true,
+};
 
 type ResponsiveGuessHeaders = {
   userAgent?: string | null;
@@ -55,6 +64,61 @@ export function serializeResponsiveGuess(guess: InitialResponsiveGuess): string 
     return "desktop";
   }
   return guess.isLandscape ? "tablet-landscape" : "tablet-portrait";
+}
+
+export function areResponsiveGuessesEqual(
+  a: InitialResponsiveGuess,
+  b: InitialResponsiveGuess
+): boolean {
+  return (
+    a.isPhone === b.isPhone &&
+    a.isDesktop === b.isDesktop &&
+    a.isLandscape === b.isLandscape
+  );
+}
+
+export function parseResponsiveGuessCookie(
+  cookieHeader?: string | null
+): InitialResponsiveGuess | null {
+  if (!cookieHeader) return null;
+
+  const prefix = `${RESPONSIVE_GUESS_COOKIE_NAME}=`;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(prefix)) continue;
+    const rawValue = trimmed.slice(prefix.length).trim();
+    let decodedValue = rawValue;
+    try {
+      decodedValue = decodeURIComponent(rawValue);
+    } catch {
+      decodedValue = rawValue;
+    }
+    return parseStoredResponsiveGuess(decodedValue);
+  }
+  return null;
+}
+
+export function getClientResponsiveGuess(): InitialResponsiveGuess {
+  if (globalThis.window === undefined) {
+    return { ...DEFAULT_INITIAL_RESPONSIVE_GUESS };
+  }
+
+  if (typeof globalThis.matchMedia === "function") {
+    return {
+      isPhone: globalThis.matchMedia(PHONE_MEDIA_QUERY).matches,
+      isDesktop: globalThis.matchMedia(DESKTOP_MEDIA_QUERY).matches,
+      isLandscape: globalThis.matchMedia(LANDSCAPE_MEDIA_QUERY).matches,
+    };
+  }
+
+  const cookieGuess =
+    typeof document !== "undefined" ? parseResponsiveGuessCookie(document.cookie) : null;
+  if (cookieGuess) return cookieGuess;
+
+  return getInitialResponsiveGuess({
+    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
+  });
 }
 
 export function getInitialResponsiveGuess(

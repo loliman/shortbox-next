@@ -25,8 +25,8 @@ const eslintConfig = [
         },
       },
       "boundaries/elements": [
-        { type: "components", pattern: "src/app/**", mode: "full" },
-        { type: "app", pattern: "app/**", mode: "full" },
+        { type: "components", pattern: "src/app/**", partialMatch: false },
+        { type: "app", pattern: "app/**", partialMatch: false },
         { type: "components", pattern: "src/components/**" },
         { type: "worker", pattern: "src/worker/**" },
         { type: "services", pattern: "src/services/**" },

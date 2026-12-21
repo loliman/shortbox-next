@@ -591,10 +591,6 @@ function buildDetailedActionChips({
 }): React.ReactElement[] {
   const chips: React.ReactElement[] = [];
 
-  if (!isCover && item.url && item.number === 0) {
-    chips.push(<Chip key="cover" label="Cover" color="default" />);
-  }
-
   if (!isCover && item.onlyapp && item.parent) {
     chips.push(
       <Chip key="onlyapp" variant="outlined" label="Einzige Veröffentlichung" color="secondary" />
@@ -618,7 +614,7 @@ function buildDetailedActionChips({
   }
 
   if (exclusive) {
-    chips.push(<Chip key="exclusive" label="Exklusiv" color="secondary" />);
+    chips.push(<Chip key="exclusive" label="Exklusiver Inhalt" color="secondary" />);
   }
 
   if (!isCover && !exclusive && !us && hasSession && item.parent) {

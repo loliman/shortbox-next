@@ -231,7 +231,7 @@ export async function runRebuildSearchIndex(
   if (!dryRun) {
     await prisma.$transaction(
       async (tx) => {
-        await tx.$executeRawUnsafe("TRUNCATE TABLE shortbox.search_index RESTART IDENTITY");
+        await tx.$executeRaw(Prisma.sql`TRUNCATE TABLE shortbox.search_index RESTART IDENTITY`);
 
         for (let i = 0; i < rows.length; i += INSERT_BATCH_SIZE) {
           const chunk = rows.slice(i, i + INSERT_BATCH_SIZE);

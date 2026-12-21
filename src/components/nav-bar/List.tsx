@@ -1,13 +1,10 @@
 "use client";
 
 import React from "react";
-import Collapse from "@mui/material/Collapse";
-import Box from "@mui/material/Box";
 import { generateSeoUrl } from "../../lib/routes/hierarchy";
 import { buildRouteHref } from "../generic/routeHref";
 import type { SelectedRoot } from "../../types/domain";
 import {
-  getSeriesKey,
   type NavListAction,
   getSelectedPublisherName,
   getSelectedSeriesKey,
@@ -29,8 +26,8 @@ import {
 } from "./listState";
 import { markNavPerf, measureNavPerf, printNavPerfSummary } from "./navPerfDebug";
 import NavDrawer from "./NavDrawer";
-import SeriesBranch from "./SeriesBranch";
-import { NestedEmptyRow, NestedRow } from "./NestedNavRow";
+import PublisherBranch from "./PublisherBranch";
+import { NestedEmptyRow } from "./NestedNavRow";
 import { usePendingNavigation } from "../generic/usePendingNavigation";
 import { useNavigationFeedbackContext } from "../generic/AppContext";
 import {
@@ -38,14 +35,8 @@ import {
   readNavExpansionState,
   writeNavExpansionState,
 } from "./navStateStorage";
-import {
-  readCachedIssues,
-  readCachedSeries,
-  writeCachedIssues,
-  writeCachedSeries,
-} from "./navDataCache";
 import NavLoadingPlaceholder from "./NavLoadingPlaceholder";
-import { TextHighlight } from "./TextHighlight";
+import { useNavBranchData } from "./useNavBranchData";
 import { useNavTreeFilter } from "./useNavTreeFilter";
 import { useNavViewportScroll } from "./useNavViewportScroll";
 
@@ -113,8 +104,6 @@ export default function List(props: Readonly<ListProps>) {
   );
 
   const [publisherExpansionReady, setPublisherExpansionReady] = React.useState(false);
-  const [pendingKeys, setPendingKeys] = React.useState<Record<string, boolean>>({});
-  const inFlightRequestsRef = React.useRef<Map<string, Promise<boolean>>>(new Map());
   const [pendingNavigationKey, setPendingNavigationKey] = React.useState<string | null>(null);
   const [navAction, setNavAction] = React.useState<NavListAction | null>(null);
   const [selectedPathReady, setSelectedPathReady] = React.useState(() => !selectedPublisherName);
@@ -126,40 +115,23 @@ export default function List(props: Readonly<ListProps>) {
     publisherName: string;
   } | null>(null);
 
-  const [seriesNodesByPublisher, setSeriesNodesByPublisher] = React.useState<
-    Record<string, SeriesNode[]>
-  >(() => {
-    const nextState: Record<string, SeriesNode[]> = props.initialSeriesNodesByPublisher
-      ? { ...props.initialSeriesNodesByPublisher }
-      : {};
-    if (selectedPublisherName && !nextState[selectedPublisherName]) {
-      const cachedSelectedSeries = readCachedSeries(navStateKey, selectedPublisherName);
-      if (cachedSelectedSeries) {
-        nextState[selectedPublisherName] = cachedSelectedSeries;
-      }
-    }
-    for (const publisherName of Object.keys(nextState)) {
-      writeCachedSeries(navStateKey, publisherName, nextState[publisherName] || []);
-    }
-    return nextState;
-  });
-
-  const [issueNodesBySeriesKey, setIssueNodesBySeriesKey] = React.useState<
-    Record<string, IssueNode[]>
-  >(() => {
-    const nextState: Record<string, IssueNode[]> = props.initialIssueNodesBySeriesKey
-      ? { ...props.initialIssueNodesBySeriesKey }
-      : {};
-    if (selectedSeriesKey && !nextState[selectedSeriesKey]) {
-      const cachedSelectedIssues = readCachedIssues(navStateKey, selectedSeriesKey);
-      if (cachedSelectedIssues) {
-        nextState[selectedSeriesKey] = cachedSelectedIssues;
-      }
-    }
-    for (const seriesKey of Object.keys(nextState)) {
-      writeCachedIssues(navStateKey, seriesKey, nextState[seriesKey] || []);
-    }
-    return nextState;
+  const {
+    seriesNodesByPublisher,
+    issueNodesBySeriesKey,
+    pendingKeys,
+    updateNavOpenState,
+    ensureIssueNodesLoaded,
+  } = useNavBranchData({
+    navStateKey,
+    us,
+    filterQuery,
+    routeFilterKind,
+    routeFilterSlug,
+    initialSeriesNodesByPublisher: props.initialSeriesNodesByPublisher,
+    initialIssueNodesBySeriesKey: props.initialIssueNodesBySeriesKey,
+    selectedPublisherName,
+    selectedSeriesKey,
+    isPending,
   });
 
   const {
@@ -394,61 +366,8 @@ export default function List(props: Readonly<ListProps>) {
     writeNavExpansionState(navStateKey, expandedPublishers);
   }, [expandedPublishers, navStateKey, publisherExpansionReady]);
 
-  React.useLayoutEffect(() => {
-    setSeriesNodesByPublisher((prev) => {
-      const nextState = { ...prev };
-      for (const [publisherName, seriesNodes] of Object.entries(
-        props.initialSeriesNodesByPublisher || {}
-      )) {
-        nextState[publisherName] = seriesNodes;
-        writeCachedSeries(navStateKey, publisherName, seriesNodes);
-      }
-      return nextState;
-    });
-  }, [props.initialSeriesNodesByPublisher, navStateKey]);
-
-  React.useLayoutEffect(() => {
-    if (!selectedPublisherName) return;
-    if (seriesNodesByPublisher[selectedPublisherName]) return;
-
-    const cachedSelectedSeries = readCachedSeries(navStateKey, selectedPublisherName);
-    if (!cachedSelectedSeries) return;
-
-    setSeriesNodesByPublisher((prev) =>
-      prev[selectedPublisherName]
-        ? prev
-        : { ...prev, [selectedPublisherName]: cachedSelectedSeries }
-    );
-  }, [navStateKey, selectedPublisherName, seriesNodesByPublisher]);
-
-  React.useLayoutEffect(() => {
-    setIssueNodesBySeriesKey((prev) => {
-      const nextState = { ...prev };
-      for (const [seriesKey, issueNodes] of Object.entries(
-        props.initialIssueNodesBySeriesKey || {}
-      )) {
-        nextState[seriesKey] = issueNodes;
-        writeCachedIssues(navStateKey, seriesKey, issueNodes);
-      }
-      return nextState;
-    });
-  }, [props.initialIssueNodesBySeriesKey, navStateKey]);
-
-  React.useLayoutEffect(() => {
-    if (!selectedSeriesKey) return;
-    if (issueNodesBySeriesKey[selectedSeriesKey]) return;
-
-    const cachedSelectedIssues = readCachedIssues(navStateKey, selectedSeriesKey);
-    if (!cachedSelectedIssues) return;
-
-    setIssueNodesBySeriesKey((prev) =>
-      prev[selectedSeriesKey] ? prev : { ...prev, [selectedSeriesKey]: cachedSelectedIssues }
-    );
-  }, [issueNodesBySeriesKey, navStateKey, selectedSeriesKey]);
-
   React.useEffect(() => {
     if (isPending) return;
-    setPendingKeys({});
     setPendingNavigationKey(null);
   }, [isPending]);
 
@@ -472,158 +391,6 @@ export default function List(props: Readonly<ListProps>) {
     );
     setSelectedPathReady(true);
   }, [canonicalSelectedPublisherName, selectedPublisherName, selectedRowKey, selectedSeriesKey]);
-
-  const updateNavOpenState = React.useCallback(
-    async (publisherName: string) => {
-      if (seriesNodesByPublisher[publisherName]) return true;
-      const cached = readCachedSeries(navStateKey, publisherName);
-      if (cached) {
-        markNavPerf("publisher-series:cache-hit", {
-          publisher: publisherName,
-          count: cached.length,
-        });
-        setSeriesNodesByPublisher((prev) =>
-          prev[publisherName] ? prev : { ...prev, [publisherName]: cached }
-        );
-        return true;
-      }
-
-      const pendingKey = `publisher:${publisherName}`;
-      const existingRequest = inFlightRequestsRef.current.get(pendingKey);
-      if (existingRequest) return existingRequest;
-
-      setPendingKeys((prev) => ({ ...prev, [pendingKey]: true }));
-      markNavPerf("publisher-series:fetch:start", { publisher: publisherName });
-
-      const requestPromise = (async () => {
-        try {
-          const params = new URLSearchParams({
-            scope: "series",
-            publisher: publisherName,
-            us: String(us),
-          });
-          if (filterQuery) params.set("filter", filterQuery);
-          if (routeFilterKind) params.set("routeFilterKind", routeFilterKind);
-          if (routeFilterSlug) params.set("routeFilterSlug", routeFilterSlug);
-          const response = await fetch(`/api/public-navigation?${params.toString()}`, {
-            cache: "no-store",
-          });
-          if (!response.ok) return false;
-          const payload = (await response.json()) as { items?: SeriesNode[] };
-          const seriesNodes = payload.items || [];
-          markNavPerf("publisher-series:fetch:end", {
-            publisher: publisherName,
-            count: seriesNodes.length,
-          });
-          measureNavPerf(
-            "publisher-series:fetch",
-            "publisher-series:fetch:start",
-            "publisher-series:fetch:end",
-            { publisher: publisherName }
-          );
-          writeCachedSeries(navStateKey, publisherName, seriesNodes);
-          setSeriesNodesByPublisher((prev) => ({ ...prev, [publisherName]: seriesNodes }));
-          return true;
-        } catch (err) {
-          console.error(`Failed to load series for publisher ${publisherName}`, err);
-          return false;
-        } finally {
-          inFlightRequestsRef.current.delete(pendingKey);
-          setPendingKeys((prev) => {
-            if (!prev[pendingKey]) return prev;
-            const next = { ...prev };
-            delete next[pendingKey];
-            return next;
-          });
-        }
-      })();
-
-      inFlightRequestsRef.current.set(pendingKey, requestPromise);
-      return requestPromise;
-    },
-    [seriesNodesByPublisher, navStateKey, us, filterQuery, routeFilterKind, routeFilterSlug]
-  );
-
-  const ensureIssueNodesLoaded = React.useCallback(
-    async (seriesNode: SeriesNode) => {
-      const publisherName = seriesNode.publisher?.name || "";
-      const seriesTitle = seriesNode.title || "";
-      const seriesKey = getSeriesKey(seriesNode);
-      if (issueNodesBySeriesKey[seriesKey]) return true;
-      const cached = readCachedIssues(navStateKey, seriesKey);
-      if (cached) {
-        markNavPerf("series-issues:cache-hit", {
-          publisher: publisherName,
-          seriesKey,
-          count: cached.length,
-        });
-        setIssueNodesBySeriesKey((prev) =>
-          prev[seriesKey] ? prev : { ...prev, [seriesKey]: cached }
-        );
-        return true;
-      }
-
-      const pendingKey = `series:${publisherName}:${seriesKey}`;
-      const existingRequest = inFlightRequestsRef.current.get(pendingKey);
-      if (existingRequest) return existingRequest;
-
-      setPendingKeys((prev) => ({ ...prev, [pendingKey]: true }));
-      markNavPerf("series-issues:fetch:start", { publisher: publisherName, seriesKey });
-
-      const requestPromise = (async () => {
-        try {
-          const params = new URLSearchParams({
-            scope: "issues",
-            publisher: publisherName,
-            series: seriesTitle,
-            volume: String(seriesNode.volume ?? 0),
-            us: String(us),
-          });
-          if (Number(seriesNode.startyear || 0) > 0) {
-            params.set("startyear", String(seriesNode.startyear));
-          }
-          if (filterQuery) params.set("filter", filterQuery);
-          if (routeFilterKind) params.set("routeFilterKind", routeFilterKind);
-          if (routeFilterSlug) params.set("routeFilterSlug", routeFilterSlug);
-          const response = await fetch(`/api/public-navigation?${params.toString()}`, {
-            cache: "no-store",
-          });
-          if (!response.ok) return false;
-          const payload = (await response.json()) as { items?: IssueNode[] };
-          const issueNodes = payload.items || [];
-          markNavPerf("series-issues:fetch:end", {
-            publisher: publisherName,
-            seriesKey,
-            count: issueNodes.length,
-          });
-          measureNavPerf(
-            "series-issues:fetch",
-            "series-issues:fetch:start",
-            "series-issues:fetch:end",
-            { publisher: publisherName, seriesKey }
-          );
-          writeCachedIssues(navStateKey, seriesKey, issueNodes);
-          setIssueNodesBySeriesKey((prev) => ({ ...prev, [seriesKey]: issueNodes }));
-          return true;
-        } catch (err) {
-          console.error(`Failed to load issues for series ${seriesKey}`, err);
-          return false;
-        } finally {
-          inFlightRequestsRef.current.delete(pendingKey);
-          setPendingKeys((prev) => {
-            if (!prev[pendingKey]) return prev;
-            const next = { ...prev };
-            delete next[pendingKey];
-            return next;
-          });
-        }
-      })();
-
-      inFlightRequestsRef.current.set(pendingKey, requestPromise);
-      return requestPromise;
-    },
-    [issueNodesBySeriesKey, navStateKey, us, filterQuery, routeFilterKind, routeFilterSlug]
-  );
 
   React.useEffect(() => {
     const expandedPublisherNames = Object.keys(expandedPublishers).filter(
@@ -754,14 +521,20 @@ export default function List(props: Readonly<ListProps>) {
         publisherName,
         canonicalSelectedPublisherName
       );
-      const bypassSeriesCollapse =
-        expanded && selected && !selectedPathReady && isCanonicalSelectedPublisher;
-      const seriesBranch = (
-        <SeriesBranch
+
+      return (
+        <PublisherBranch
+          key={publisherName || "publisher-empty"}
           us={us}
-          publisher={publisherNode}
-          initialSeriesNodes={seriesNodesByPublisherFiltered[publisherName]}
-          initialIssueNodesBySeriesKey={issueNodesBySeriesKey}
+          publisherNode={publisherNode}
+          showDivider={index !== 0}
+          expanded={expanded}
+          selected={selected}
+          isCanonicalSelectedPublisher={isCanonicalSelectedPublisher}
+          selectedPathReady={selectedPathReady}
+          publisherRouteSelected={publisherRouteSelected}
+          seriesNodes={seriesNodesByPublisherFiltered[publisherName]}
+          issueNodesBySeriesKey={issueNodesBySeriesKey}
           navStateKey={navStateKey}
           activeSeriesKey={selected ? selectedSeriesKey : null}
           selectedIssue={selectedIssue}
@@ -769,56 +542,18 @@ export default function List(props: Readonly<ListProps>) {
           pushSelection={pushSelection}
           ensureIssueNodesLoaded={ensureIssueNodesLoaded}
           navScrollContainerRef={navScrollContainerRef}
-          navigationPending={isPending}
+          isPending={isPending}
           pendingNavigationKey={pendingNavigationKey}
           pendingKeys={pendingKeys}
           navAction={navAction}
           selectedRowKey={selectedRowKey}
-          deferNonPriorityInitialization={!selectedPathReady}
-          deferProgressiveWindowing={!selectedPathReady && isCanonicalSelectedPublisher}
-          restoreStoredExpansion={selectedPathReady || !isCanonicalSelectedPublisher}
-          collapseStoredExpansion={selected && publisherRouteSelected}
           allowAutoRevealFallback={allowAutoRevealFallback}
-          bypassInitialIssueCollapseAnimation={bypassSeriesCollapse}
           onPriorityPathReady={isCanonicalSelectedPublisher ? handleSelectedPathReady : undefined}
           filterText={filterText}
           matchingIssuesBySeries={matchingIssuesBySeries}
+          onTogglePublisher={handleTogglePublisher}
+          onPublisherClick={handlePublisherClick}
         />
-      );
-
-      let renderedSeriesBranch: React.ReactNode = (
-        <Collapse in={expanded} timeout="auto" unmountOnExit component="div">
-          {seriesBranch}
-        </Collapse>
-      );
-      if (bypassSeriesCollapse) {
-        renderedSeriesBranch = <Box component="div">{seriesBranch}</Box>;
-      }
-
-      return (
-        <Box
-          key={publisherName || "publisher-empty"}
-          component="li"
-          sx={{ listStyle: "none", m: 0, p: 0 }}
-        >
-          <NestedRow
-            rowKey={publisherName}
-            depth={0}
-            showDivider={index !== 0}
-            navRowKey={publisherName}
-            selected={selected}
-            label={<TextHighlight text={publisherName} search={filterText} />}
-            expanded={expanded}
-            pending={
-              Boolean(pendingKeys[`publisher:${publisherName}`]) ||
-              pendingNavigationKey === publisherName
-            }
-            disabled={isPending}
-            onToggle={handleTogglePublisher}
-            onClick={handlePublisherClick}
-          />
-          {renderedSeriesBranch}
-        </Box>
       );
     });
   }

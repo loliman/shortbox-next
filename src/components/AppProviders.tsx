@@ -10,6 +10,10 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import ThemeModeProvider, { NavigationFeedbackContext } from "./generic/AppContext";
 import { getAppTheme, type AppThemeMode } from "../app/theme";
 import {
+  DEFAULT_INITIAL_RESPONSIVE_GUESS,
+  DESKTOP_MEDIA_QUERY,
+  LANDSCAPE_MEDIA_QUERY,
+  PHONE_MEDIA_QUERY,
   RESPONSIVE_GUESS_COOKIE_NAME,
   serializeResponsiveGuess,
   type InitialResponsiveGuess,
@@ -20,16 +24,13 @@ export const THEME_MODE_STORAGE_KEY = "shortbox_theme_mode";
 const THEME_COLOR_SCHEME_STORAGE_KEY = "shortbox_color_scheme";
 const MIN_NAVIGATION_FEEDBACK_MS = 240;
 const MAX_NAVIGATION_FEEDBACK_MS = 8000;
-const PHONE_MEDIA_QUERY = "(max-width:599.95px)";
-const DESKTOP_MEDIA_QUERY = "(min-width:1200px)";
-const LANDSCAPE_MEDIA_QUERY = "(orientation: landscape)";
 const EDITOR_SNACKBAR_TOP_OFFSET = {
   xs: "calc(env(safe-area-inset-top, 0px) + 72px)",
   sm: "calc(env(safe-area-inset-top, 0px) + 80px)",
 };
 
 type AppProvidersProps = {
-  initialResponsiveGuess: InitialResponsiveGuess;
+  initialResponsiveGuess?: InitialResponsiveGuess;
   children?: ReactNode;
 };
 
@@ -256,7 +257,9 @@ function ThemeModeBridge(
         toggleDesignFlavor={props.toggleDesignFlavor}
       >
         <NavigationFeedbackContext.Provider value={navigationFeedbackValue}>
-          <ResponsiveGuessProvider initialGuess={props.initialResponsiveGuess}>
+          <ResponsiveGuessProvider
+            initialGuess={props.initialResponsiveGuess ?? DEFAULT_INITIAL_RESPONSIVE_GUESS}
+          >
             <GlobalStyles
               styles={{
                 ".app-snackbar-top-center, .app-snackbar-top-left, .app-snackbar-top-right": {

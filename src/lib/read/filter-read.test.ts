@@ -1,4 +1,13 @@
-import { buildDirectIssueFilterWhere, selectGroupRepresentatives } from "./filter-read";
+import {
+  buildDirectIssueFilterWhere,
+  readFilterCount,
+  resolveFilterState,
+  selectGroupRepresentatives,
+} from "./filter-read";
+import {
+  hasCustomIdListFilterInTree,
+  isCustomIdListFilterLeaf,
+} from "./filter-read-custom";
 import type { Filter } from "../../types/query-data";
 
 type WhereWithAggregates = {
@@ -205,9 +214,7 @@ describe("buildDirectIssueFilterWhere – fallback gating", () => {
   it("should_handle_materialized_collection_flags_in_direct_path", () => {
     const flags = [
       "onlyNotCollectedNoOwnedVariants",
-      "onlyDoubleTrippleCollected",
       "onlyDoubleTripplePublisherCollected",
-      "onlyNotOwnedUsMaterial",
     ];
     for (const flag of flags) {
       const where = buildDirectIssueFilterWhere(makeFilter({ [flag]: true }));
@@ -568,145 +575,6 @@ describe("buildDirectIssueFilterWhere – individuals", () => {
 });
 
 describe("buildDirectIssueFilterWhere – new custom filter flags", () => {
-  it("should emit correct conditions for onlyNeededIssues", () => {
-    const where = buildDirectIssueFilterWhere({
-      onlyNeededIssues: true,
-      us: false,
-    }) as any;
-
-    expect(where.AND).toContainEqual({
-      noOwnedVariants: true,
-      stories: { some: { collected: false } },
-      OR: [
-        { stories: { some: { firstApp: true, collected: false } } },
-        { hasOtherOnlyTb: true },
-        { hasExclusiveStory: true },
-        {
-          variants: {
-            some: { format: { equals: "Hardcover", mode: "insensitive" } },
-            none: { format: { equals: "Softcover", mode: "insensitive" } },
-          },
-        },
-      ],
-    });
-  });
-
-  it("should emit correct conditions for onlyNeededDeComics2024", () => {
-    const where = buildDirectIssueFilterWhere({
-      onlyNeededDeComics2024: true,
-      us: false,
-    }) as any;
-
-    expect(where.AND).toContainEqual({
-      noOwnedVariants: true,
-      OR: [
-        {
-          stories: {
-            some: {
-              collected: false,
-              parent: {
-                issue: {
-                  series: {
-                    startYear: { lte: BigInt(2024) },
-                  },
-                },
-              },
-            },
-          },
-        },
-        {
-          stories: {
-            some: {
-              otherOnlyTb: true,
-              parent: {
-                issue: {
-                  series: {
-                    startYear: { lte: BigInt(2024) },
-                  },
-                },
-              },
-            },
-          },
-        },
-        {
-          hasExclusiveStory: true,
-          series: {
-            startYear: { lte: BigInt(2024) },
-          },
-        },
-      ],
-    });
-  });
-
-  it("should emit correct conditions for onlyUnownedFirstPrints", () => {
-    const where = buildDirectIssueFilterWhere({
-      onlyUnownedFirstPrints: true,
-      us: false,
-    }) as any;
-
-    expect(where.AND).toContainEqual({
-      noOwnedVariants: true,
-      hasFirstPrint: true,
-    });
-  });
-
-  it("should emit correct conditions for onlyNewUsMaterial", () => {
-    const where = buildDirectIssueFilterWhere({
-      onlyNewUsMaterial: true,
-      us: false,
-    }) as any;
-
-    expect(where.AND).toContainEqual({
-      noOwnedVariants: false,
-      stories: {
-        some: {},
-        none: {
-          OR: [
-            { fkParent: null },
-            {
-              parent: {
-                issue: {
-                  series: {
-                    startYear: { lt: BigInt(2025) },
-                  },
-                },
-              },
-            },
-          ],
-        },
-      },
-    });
-  });
-
-  it("should emit correct conditions for excludeOnlyNewUsMaterial", () => {
-    const where = buildDirectIssueFilterWhere({
-      excludeOnlyNewUsMaterial: true,
-      us: false,
-    }) as any;
-
-    expect(where.AND).toContainEqual({
-      NOT: {
-        stories: {
-          some: {},
-          none: {
-            OR: [
-              { fkParent: null },
-              {
-                parent: {
-                  issue: {
-                    series: {
-                      startYear: { lt: BigInt(2025) },
-                    },
-                  },
-                },
-              },
-            ],
-          },
-        },
-      },
-    });
-  });
-
   it("should_not_emit_direct_where_conditions_for_onlyUnownedPublisherFirstPrints", () => {
     // onlyUnownedPublisherFirstPrints is resolved via SQL in resolveCustomFilterToIssueIds,
     // not via buildDirectIssueFilterWhere. The direct filter should still return non-null
@@ -1026,4 +894,40 @@ describe("buildDirectIssueFilterWhere – publisher and series wildcard * contai
     });
   });
 });
+
+describe("filter-read – extracted module & facade regression", () => {
+  it("should_return_empty_state_when_resolveFilterState_receives_null_or_undefined", async () => {
+    await expect(resolveFilterState(null)).resolves.toEqual({
+      directIssueWhere: null,
+      filteredIssueIds: null,
+      filteredIssueIdsBigInt: null,
+      initialFilterCount: undefined,
+    });
+    await expect(readFilterCount(undefined)).resolves.toBeUndefined();
+  });
+
+  it("should_detect_custom_id_list_filters_in_leaf_and_nested_ast", () => {
+    expect(isCustomIdListFilterLeaf(makeFilter({ firstPrint: true }))).toBe(false);
+    expect(isCustomIdListFilterLeaf(makeFilter({ onlySellingList: true }))).toBe(true);
+    expect(
+      hasCustomIdListFilterInTree({
+        operator: "and",
+        operands: [
+          makeFilter({ firstPrint: true }),
+          {
+            operator: "or",
+            operands: [makeFilter({ onlyIncompleteSeries: true })],
+          },
+        ],
+      })
+    ).toBe(true);
+    expect(
+      hasCustomIdListFilterInTree({
+        operator: "and",
+        operands: [makeFilter({ firstPrint: true })],
+      })
+    ).toBe(false);
+  });
+});
+
 

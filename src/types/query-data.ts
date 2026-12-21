@@ -21,12 +21,9 @@ export interface Filter {
   appearances?: Array<{ name?: string | null } | null>;
   noComicguideId?: boolean;
   noContent?: boolean;
-  onlyDoubleTrippleCollected?: boolean;
   onlyDoubleTripplePublisherCollected?: boolean;
-  onlyNotOwnedUsMaterial?: boolean;
   onlyNeededByRules?: boolean;
   onlyNotNeededByRules?: boolean;
-  onlyUnownedFirstPrints?: boolean;
   onlyUnownedPublisherFirstPrints?: boolean;
   crossPublishers?: Array<{ name?: string | null } | null>;
   crossSeries?: Array<{ title?: string | null; volume?: number | null; startyear?: number | null; endyear?: number | null } | null>;

@@ -69,6 +69,7 @@ export type PreviewIssue = {
   releasedate?: string | null;
   arcs?: Array<{ title?: string | null } | null> | null;
   notOwnedUsMaterial?: boolean | null;
+  isReprintOnly?: boolean | null;
   format?: string | null;
   variant?: string | null;
   series?: {
@@ -93,11 +94,6 @@ export type IssuePreviewFlags = {
   hasExclusive: boolean;
   isPureReprintDe: boolean;
   hasNoStoriesDe: boolean;
-  hasOnlyOnePrintUs: boolean;
-  hasOnlyTbUs: boolean;
-  notPublishedInDe: boolean;
-  hasReprintOfUs: boolean;
-  hasReprintsUs: boolean;
 };
 
 export function getIssueVariantLabel(issue: PreviewIssue): string {
@@ -138,7 +134,7 @@ function readStories(issue: PreviewIssue): StoryLike[] {
   return (issue.stories || []).filter((story): story is StoryLike => Boolean(story));
 }
 
-function readStoryFlags(stories: StoryLike[], us: boolean) {
+function readStoryFlags(stories: StoryLike[], us: boolean, isReprintOnly?: boolean | null) {
   const hasFirstApp = stories.some((story) => Boolean(story.firstapp));
   const allAreChildrenReprints =
     stories.length > 0 && stories.every((story) => (story.parent?.children?.length || 0) > 1);
@@ -148,13 +144,11 @@ function readStoryFlags(stories: StoryLike[], us: boolean) {
     hasFirstApp,
     hasOtherOnlyTb: stories.some((story) => Boolean(story.otheronlytb)),
     hasExclusive: stories.some((story) => Boolean(story.exclusive)),
-    hasOnlyOnePrintUs: stories.some((story) => Boolean(story.onlyoneprint)),
-    hasOnlyTbUs: stories.some((story) => Boolean(story.onlytb)),
-    hasReprintOfUs: stories.some((story) => Boolean(story.reprintOf)),
-    hasReprintsUs: stories.some((story) => (story.reprints?.length || 0) > 0),
-    isPureReprintDe: !us && allAreChildrenReprints && !hasFirstApp,
+    isPureReprintDe:
+      typeof isReprintOnly === "boolean"
+        ? !us && isReprintOnly
+        : !us && allAreChildrenReprints && !hasFirstApp,
     hasNoStoriesDe: !us && stories.length === 0,
-    notPublishedInDe: us && stories.every((story) => (story.children?.length || 0) === 0),
   };
 }
 
@@ -198,7 +192,7 @@ export function getIssuePreviewFlags(
   hasSession: boolean
 ): IssuePreviewFlags {
   const stories = readStories(issue);
-  const flags = readStoryFlags(stories, us);
+  const flags = readStoryFlags(stories, us, issue.isReprintOnly);
   let collectionState = { collected: false, collectedMultipleTimes: false, sellable: 0 };
 
   if (hasSession) {

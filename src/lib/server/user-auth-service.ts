@@ -1,7 +1,11 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { RateLimiterMemory, type RateLimiterRes } from "rate-limiter-flexible";
 import { env } from "../env";
 import { readUserByName } from "../read/user-read";
+import {
+  asRateLimiterRes,
+  createRateLimiter,
+  toRetryAfterSeconds,
+} from "./rate-limit";
 import { clearUserSession, updateUserLoginSession } from "./user-write";
 
 type LoginInput = {
@@ -31,7 +35,7 @@ export class UserService {
   private static readonly LOGIN_RATE_LIMIT_MAX_ATTEMPTS = env.LOGIN_MAX_ATTEMPTS;
   private static readonly LOGIN_RATE_LIMIT_WINDOW_SECONDS = env.LOGIN_WINDOW_SECONDS;
   private static readonly LOGIN_RATE_LIMIT_LOCK_SECONDS = env.LOGIN_LOCK_SECONDS;
-  private static readonly loginRateLimiter = new RateLimiterMemory({
+  private static readonly loginRateLimiter = createRateLimiter({
     keyPrefix: "login",
     points: UserService.LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
     duration: UserService.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
@@ -86,17 +90,6 @@ export class UserService {
     return `${normalizedName}|${normalizedIp}`;
   }
 
-  private toRetryAfterSeconds(msBeforeNext: number | undefined): number {
-    if (!msBeforeNext || msBeforeNext <= 0) return 1;
-    return Math.max(1, Math.ceil(msBeforeNext / 1000));
-  }
-
-  private asRateLimiterRes(error: unknown): RateLimiterRes | null {
-    if (!error || typeof error !== "object") return null;
-    if (!("msBeforeNext" in error) || !("remainingPoints" in error)) return null;
-    return error as RateLimiterRes;
-  }
-
   private async clearLoginRateLimit(key: string) {
     await UserService.loginRateLimiter.delete(key);
   }
@@ -106,7 +99,7 @@ export class UserService {
     if (!state) return;
 
     if (state.remainingPoints <= 0 && state.msBeforeNext > 0) {
-      throw new LoginRateLimitError(this.toRetryAfterSeconds(state.msBeforeNext));
+      throw new LoginRateLimitError(toRetryAfterSeconds(state.msBeforeNext));
     }
   }
 
@@ -114,9 +107,9 @@ export class UserService {
     try {
       await UserService.loginRateLimiter.consume(key, 1);
     } catch (error) {
-      const state = this.asRateLimiterRes(error);
+      const state = asRateLimiterRes(error);
       if (state) {
-        throw new LoginRateLimitError(this.toRetryAfterSeconds(state.msBeforeNext));
+        throw new LoginRateLimitError(toRetryAfterSeconds(state.msBeforeNext));
       }
       throw error;
     }

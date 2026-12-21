@@ -204,37 +204,22 @@ const FLAG_MAP: Record<string, FlagTarget[]> = {
   "not-no-print": [{ field: "notNoPrint", value: true }],
   "mehrfach-gesammelt": [{ field: "onlyIssuesWithMultipleCollectedVariants", value: true }],
   "multiple-collected": [{ field: "onlyIssuesWithMultipleCollectedVariants", value: true }],
-  "benötigt": [{ field: "onlyNeededIssues", value: true }],
-  "benoetigt": [{ field: "onlyNeededIssues", value: true }],
-  needed: [{ field: "onlyNeededIssues", value: true }],
+  "benötigt": [{ field: "onlyNeededByRules", value: true }],
+  "benoetigt": [{ field: "onlyNeededByRules", value: true }],
+  needed: [{ field: "onlyNeededByRules", value: true }],
   "benötigt-regeln": [{ field: "onlyNeededByRules", value: true }],
   "benoetigt-regeln": [{ field: "onlyNeededByRules", value: true }],
   "needed-rules": [{ field: "onlyNeededByRules", value: true }],
   "nicht-benötigt-regeln": [{ field: "onlyNotNeededByRules", value: true }],
   "nicht-benoetigt-regeln": [{ field: "onlyNotNeededByRules", value: true }],
   "not-needed-rules": [{ field: "onlyNotNeededByRules", value: true }],
-  "benötigte-de-comics-2024": [{ field: "onlyNeededDeComics2024", value: true }],
-  "benoetigte-de-comics-2024": [{ field: "onlyNeededDeComics2024", value: true }],
-  "needed-de-comics-2024": [{ field: "onlyNeededDeComics2024", value: true }],
-  "benötigt-de-2024": [{ field: "onlyNeededDeComics2024", value: true }],
-  "benoetigt-de-2024": [{ field: "onlyNeededDeComics2024", value: true }],
-  "needed-de-2024": [{ field: "onlyNeededDeComics2024", value: true }],
   "unvollständige-serien": [{ field: "onlyIncompleteSeries", value: true }],
   "unvollstaendige-serien": [{ field: "onlyIncompleteSeries", value: true }],
   "incomplete-series": [{ field: "onlyIncompleteSeries", value: true }],
-  "fehlende-erstausgaben": [{ field: "onlyUnownedFirstPrints", value: true }],
-  "unowned-firstprints": [{ field: "onlyUnownedFirstPrints", value: true }],
   "fehlende-verlagserstausgaben": [{ field: "onlyUnownedPublisherFirstPrints", value: true }],
   "unowned-publisher-firstprints": [{ field: "onlyUnownedPublisherFirstPrints", value: true }],
-  "mehrfach-vorhanden": [{ field: "onlyDoubleTrippleCollected", value: true }],
-  "double-collected": [{ field: "onlyDoubleTrippleCollected", value: true }],
   "mehrfach-vorhanden-verlag": [{ field: "onlyDoubleTripplePublisherCollected", value: true }],
   "double-publisher-collected": [{ field: "onlyDoubleTripplePublisherCollected", value: true }],
-  "us-material-neu": [{ field: "onlyNewUsMaterial", value: true }],
-  "new-us-material": [{ field: "onlyNewUsMaterial", value: true }],
-  "kein-us-material-neu": [{ field: "excludeOnlyNewUsMaterial", value: true }],
-  "kein-neues-us-material": [{ field: "excludeOnlyNewUsMaterial", value: true }],
-  "no-new-us-material": [{ field: "excludeOnlyNewUsMaterial", value: true }],
   verkaufsliste: [{ field: "onlySellingList", value: true }],
   "selling-list": [{ field: "onlySellingList", value: true }],
   "ohne-comicguide": [{ field: "noComicguideId", value: true }],
@@ -248,9 +233,6 @@ const FLAG_MAP: Record<string, FlagTarget[]> = {
   "with-variants": [{ field: "withVariants", value: true }],
   "nicht-gesammelt-ohne-varianten": [{ field: "onlyNotCollectedNoOwnedVariants", value: true }],
   "not-collected-no-owned-variants": [{ field: "onlyNotCollectedNoOwnedVariants", value: true }],
-  "ungesammeltes-us-material": [{ field: "onlyNotOwnedUsMaterial", value: true }],
-  "us-material-ungesammelt": [{ field: "onlyNotOwnedUsMaterial", value: true }],
-  "uncollected-us-material": [{ field: "onlyNotOwnedUsMaterial", value: true }],
   "inhalt-und": [{ field: "contentFilterMode", value: "and" }],
   "content-and": [{ field: "contentFilterMode", value: "and" }],
   "inhalt-oder": [{ field: "contentFilterMode", value: "or" }],
@@ -734,18 +716,11 @@ function flatFilterValuesToTokenStrings(values: FilterValues): string[] {
 
   // New collection and admin flags
   if (values.onlyIssuesWithMultipleCollectedVariants) parts.push("mehrfach-gesammelt");
-  if (values.onlyNeededIssues) parts.push("benötigt");
-  if (values.onlyNeededByRules) parts.push("benötigt-regeln");
+  if (values.onlyNeededByRules) parts.push("benötigt");
   if (values.onlyNotNeededByRules) parts.push("nicht-benötigt-regeln");
-  if (values.onlyNeededDeComics2024) parts.push("benötigte-de-comics-2024");
   if (values.onlyIncompleteSeries) parts.push("unvollständige-serien");
-  if (values.onlyUnownedFirstPrints) parts.push("fehlende-erstausgaben");
   if (values.onlyUnownedPublisherFirstPrints) parts.push("fehlende-verlagserstausgaben");
-  if (values.onlyDoubleTrippleCollected) parts.push("mehrfach-vorhanden");
   if (values.onlyDoubleTripplePublisherCollected) parts.push("mehrfach-vorhanden-verlag");
-  if (values.onlyNotOwnedUsMaterial) parts.push("ungesammeltes-us-material");
-  if (values.onlyNewUsMaterial) parts.push("us-material-neu");
-  if (values.excludeOnlyNewUsMaterial) parts.push("kein-us-material-neu");
   if (values.onlySellingList) parts.push("verkaufsliste");
   if (values.noComicguideId) parts.push("ohne-comicguide");
   if (values.noContent) parts.push("ohne-stories");
@@ -1188,19 +1163,12 @@ function resetToDefaults(_val?: FilterValues): FilterValues {
     onlyNotCollectedNoOwnedVariants: false,
     noComicguideId: false,
     noContent: false,
-    onlyDoubleTrippleCollected: false,
     onlyDoubleTripplePublisherCollected: false,
-    onlyNotOwnedUsMaterial: false,
     onlyIssuesWithMultipleCollectedVariants: false,
-    onlyNeededIssues: false,
     onlyNeededByRules: false,
     onlyNotNeededByRules: false,
-    onlyNeededDeComics2024: false,
     onlyIncompleteSeries: false,
-    onlyUnownedFirstPrints: false,
     onlyUnownedPublisherFirstPrints: false,
-    onlyNewUsMaterial: false,
-    excludeOnlyNewUsMaterial: false,
     onlySellingList: false,
     onlyFirstOfMonthRelease: false,
     crossPublishers: [],
@@ -1250,19 +1218,12 @@ export function mergeFlatFilterValues(a: FilterValues, b: FilterValues): FilterV
   if (b.onlyNotCollectedNoOwnedVariants) result.onlyNotCollectedNoOwnedVariants = true;
   if (b.noComicguideId) result.noComicguideId = true;
   if (b.noContent) result.noContent = true;
-  if (b.onlyDoubleTrippleCollected) result.onlyDoubleTrippleCollected = true;
   if (b.onlyDoubleTripplePublisherCollected) result.onlyDoubleTripplePublisherCollected = true;
-  if (b.onlyNotOwnedUsMaterial) result.onlyNotOwnedUsMaterial = true;
   if (b.onlyIssuesWithMultipleCollectedVariants) result.onlyIssuesWithMultipleCollectedVariants = true;
-  if (b.onlyNeededIssues) result.onlyNeededIssues = true;
   if (b.onlyNeededByRules) result.onlyNeededByRules = true;
   if (b.onlyNotNeededByRules) result.onlyNotNeededByRules = true;
-  if (b.onlyNeededDeComics2024) result.onlyNeededDeComics2024 = true;
   if (b.onlyIncompleteSeries) result.onlyIncompleteSeries = true;
-  if (b.onlyUnownedFirstPrints) result.onlyUnownedFirstPrints = true;
   if (b.onlyUnownedPublisherFirstPrints) result.onlyUnownedPublisherFirstPrints = true;
-  if (b.onlyNewUsMaterial) result.onlyNewUsMaterial = true;
-  if (b.excludeOnlyNewUsMaterial) result.excludeOnlyNewUsMaterial = true;
   if (b.onlySellingList) result.onlySellingList = true;
   if (b.onlyFirstOfMonthRelease) result.onlyFirstOfMonthRelease = true;
   if (b.crossExclusive) result.crossExclusive = true;
