@@ -1565,6 +1565,11 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
       issueAndConditions.push({
         stories: { some: {} },
       });
+      if (!isNotNeededMode) {
+        issueAndConditions.push({
+          hasFirstPrint: true,
+        });
+      }
     }
 
     const candidates = await prisma.issue.findMany({
@@ -1607,6 +1612,7 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
         stories: {
           select: {
             collected: true,
+            firstApp: true,
             parent: {
               select: {
                 title: true,
@@ -1677,6 +1683,7 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
         },
         stories: candidate.stories.map((story) => ({
           collected: story.collected,
+          firstApp: Boolean(story.firstApp),
           parentIssue: story.parent?.issue
             ? {
                 seriesTitle: story.parent.issue.series?.title,
@@ -1770,6 +1777,7 @@ async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Promise<num
           stories: {
             select: {
               collected: true,
+              firstApp: true,
               parent: {
                 select: {
                   title: true,

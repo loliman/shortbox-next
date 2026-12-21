@@ -13,6 +13,7 @@ export interface UsIssueRuleInput {
 
 export interface CollectionStoryInput {
   collected?: boolean | null;
+  firstApp?: boolean | null;
   parentIssue?: UsIssueRuleInput | null;
 }
 
@@ -347,6 +348,10 @@ function isSpecialExcludedByUserRules(input: UsIssueRuleInput): boolean {
     return true;
   }
 
+  if (/\bspectacular spider-men\b/i.test(seriesTitle)) {
+    return true;
+  }
+
   return false;
 }
 
@@ -450,10 +455,20 @@ export function isIssueNeededInCollection(input: CollectionNeedInput): boolean {
     return isIssueKeptIgnoringOwnership(input);
   }
 
-  // One-Drop-Rule: keep if at least one uncollected contained US story is kept
+  // One-Drop-Rule: keep if at least one uncollected first-print contained US story is kept
   return storiesWithParent.some(
-    (story) => story.collected !== true && isUsIssueKeptByCollectionRules(story.parentIssue!)
+    (story) =>
+      story.collected !== true &&
+      story.firstApp !== false &&
+      isUsIssueKeptByCollectionRules(story.parentIssue!)
   );
+}
+
+function hasUnknownClassicDate(input: UsIssueRuleInput): boolean {
+  if (toIsoDateOnly(input.releaseDate) !== null) return false;
+  if (isDoomSorcererSupremeKillSwitch(input) || isSpecialExcludedByUserRules(input)) return false;
+  const startYear = input.seriesStartYear ?? null;
+  return startYear === null || startYear < 2025;
 }
 
 /**
@@ -463,6 +478,18 @@ export function isIssueNeededInCollection(input: CollectionNeedInput): boolean {
 export function isIssueNotNeededInCollection(input: CollectionNeedInput): boolean {
   if (!input.hasSession) return false;
   if (input.collected !== true && input.anyVariantCollected !== true) return false;
-  if (!input.us && (input.stories ?? []).length === 0) return false;
+
+  const stories = input.stories ?? [];
+  if (!input.us) {
+    if (stories.length === 0) return false;
+    const storiesWithParent = stories.filter((story) => Boolean(story.parentIssue));
+    if (storiesWithParent.length === 0) return false;
+    if (storiesWithParent.some((story) => hasUnknownClassicDate(story.parentIssue!))) {
+      return false;
+    }
+  } else if (hasUnknownClassicDate(input.issue)) {
+    return false;
+  }
+
   return !isIssueKeptIgnoringOwnership(input);
 }

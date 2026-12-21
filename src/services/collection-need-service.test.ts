@@ -270,6 +270,28 @@ describe("isIssueNeededInCollection", () => {
         stories: [{ collected: true, parentIssue: keepParent }],
       })
     ).toBe(false);
+
+    // Reprint-only (firstApp: false) -> NOT needed even if uncollected and KEEP US material
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Star Wars Comics: The Clone Wars Deluxe", seriesStartYear: 2026 },
+        stories: [{ collected: false, firstApp: false, parentIssue: keepParent }],
+      })
+    ).toBe(false);
+
+    // First-print (firstApp: true) uncollected KEEP story -> needed
+    expect(
+      isIssueNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: false,
+        issue: { seriesTitle: "Avengers", seriesStartYear: 2024 },
+        stories: [{ collected: false, firstApp: true, parentIssue: keepParent }],
+      })
+    ).toBe(true);
   });
 
   it("should exclude post-Blood-Hunt legacy Tsunami Venom issues and 2025 Weapon X-Men", () => {
@@ -462,6 +484,17 @@ describe("isIssueNeededInCollection", () => {
         publisherName: "Marvel Comics",
       })
     ).toBe(false);
+
+    expect(
+      isUsIssueKeptByCollectionRules({
+        seriesTitle: "Spectacular Spider-Men",
+        seriesStartYear: 2024,
+        issueNumber: "1",
+        seriesFirstIssueReleaseDate: "2024-03-06",
+        releaseDate: "2024-03-06",
+        publisherName: "Marvel Comics",
+      })
+    ).toBe(false);
   });
 });
 
@@ -536,5 +569,47 @@ describe("isIssueNotNeededInCollection", () => {
         stories: [],
       })
     ).toBe(false);
+
+    // Historical classic without US releaseDate -> NOT marked as Nicht benötigt
+    expect(
+      isIssueNotNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: true,
+        issue: { seriesTitle: "Bastei Comic Edition", seriesStartYear: 1990, releaseDate: "1990-01-01" },
+        stories: [
+          {
+            collected: true,
+            parentIssue: {
+              seriesTitle: "Marvel Graphic Novel",
+              seriesStartYear: 1982,
+              releaseDate: null,
+              publisherName: "Marvel Comics",
+            },
+          },
+        ],
+      })
+    ).toBe(false);
+
+    // 2025 series without US releaseDate -> still marked as Nicht benötigt
+    expect(
+      isIssueNotNeededInCollection({
+        us: false,
+        hasSession: true,
+        anyVariantCollected: true,
+        issue: { seriesTitle: "Jeff Der Landhai", seriesStartYear: 2026, releaseDate: "2026-05-26" },
+        stories: [
+          {
+            collected: true,
+            parentIssue: {
+              seriesTitle: "Jeff the Land Shark",
+              seriesStartYear: 2025,
+              releaseDate: null,
+              publisherName: "Marvel Comics",
+            },
+          },
+        ],
+      })
+    ).toBe(true);
   });
 });

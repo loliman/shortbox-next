@@ -225,6 +225,7 @@ export function getIssuePreviewFlags(
     },
     stories: stories.map((story) => ({
       collected: story.collected,
+      firstApp: Boolean(story.firstapp),
       parentIssue: story.parent?.issue
         ? {
             seriesTitle: story.parent.issue.series?.title,
