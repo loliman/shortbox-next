@@ -356,7 +356,7 @@ export async function readLastEditedIssues(
             issue: where,
           },
           orderBy: [
-            { releaseDate: sortDirection },
+            { releaseDate: { sort: sortDirection, nulls: "last" } },
             { id: sortDirection },
           ],
           select: {

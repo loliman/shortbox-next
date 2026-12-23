@@ -13,8 +13,7 @@ type LayoutChromeStateArgs = {
 export function getDefaultDrawerOpen(args: Readonly<LayoutChromeStateArgs> | null): boolean {
   if (!args) return false;
   if (typeof args.drawerOpen === "boolean") return args.drawerOpen;
-  if (args.temporaryDrawer) return false;
-  return args.navWide;
+  return false;
 }
 
 export function useLayoutChromeState(args: Readonly<LayoutChromeStateArgs> | null) {
@@ -40,8 +39,6 @@ export function useLayoutChromeState(args: Readonly<LayoutChromeStateArgs> | nul
     }
     if (!previousTemporaryDrawerRef.current && temporaryDrawer) {
       setLocalDrawerOpen(false);
-    } else if (!previousNavWideRef.current && navWide && !temporaryDrawer) {
-      setLocalDrawerOpen(true);
     }
     previousNavWideRef.current = navWide;
     previousTemporaryDrawerRef.current = temporaryDrawer;
@@ -50,6 +47,15 @@ export function useLayoutChromeState(args: Readonly<LayoutChromeStateArgs> | nul
   const toggleDrawer = React.useCallback(() => {
     if (!args) return;
     setLocalDrawerOpen((prev) => !prev);
+  }, [args]);
+
+  React.useEffect(() => {
+    if (!args) return;
+    const handleOpenDrawer = () => {
+      setLocalDrawerOpen(true);
+    };
+    window.addEventListener("shortbox:open-drawer", handleOpenDrawer);
+    return () => window.removeEventListener("shortbox:open-drawer", handleOpenDrawer);
   }, [args]);
 
   const resetNavigationState = React.useCallback(() => {

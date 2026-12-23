@@ -86,6 +86,15 @@ export default function PersistentCatalogChromeClient(
   );
   const routeScopedNavigationState =
     navigationStateRouteKey === routeKey ? navigationState : null;
+  const hasFilterQuery = Boolean(
+    typeof query?.filter === "string" && query.filter.trim().length > 0
+  );
+  const isBrowseMode = searchParams.get("browse") === "1";
+  const hideSearchBar =
+    (pathname === "/de" || pathname === "/us" || pathname === "/") &&
+    !routeFilter &&
+    !hasFilterQuery &&
+    !isBrowseMode;
 
   React.useEffect(() => {
     resetNavPerfSession(routeKey, {
@@ -180,6 +189,7 @@ export default function PersistentCatalogChromeClient(
         selected={selected}
         us={props.us}
         showNavigation={true}
+        hideSearchBar={hideSearchBar}
         query={query}
         initialPublisherNodes={routeScopedNavigationState?.initialPublisherNodes}
         initialSeriesNodesByPublisher={routeScopedNavigationState?.initialSeriesNodesByPublisher}

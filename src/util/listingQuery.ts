@@ -10,7 +10,7 @@ export type ListingQuery =
   | null
   | undefined;
 
-export const DEFAULT_ORDER = "updatedat";
+export const DEFAULT_ORDER = "releasedate";
 export const DEFAULT_DIRECTION = "DESC";
 
 export function parseListingFilter(query: ListingQuery, us: boolean): Record<string, unknown> {
@@ -32,7 +32,7 @@ export function getListingDirection(query: ListingQuery): string {
 }
 
 export function getListingView(query: ListingQuery): "strip" | "gallery" {
-  return query?.view === "gallery" ? "gallery" : "strip";
+  return query?.view === "strip" ? "strip" : "gallery";
 }
 
 export function buildSortNavigationQuery(

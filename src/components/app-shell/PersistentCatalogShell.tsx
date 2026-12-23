@@ -26,10 +26,7 @@ export default async function PersistentCatalogShell(
     secChUaMobile: headerStore.get("sec-ch-ua-mobile"),
     storedGuess: cookieStore.get(RESPONSIVE_GUESS_COOKIE_NAME)?.value,
   });
-  const initialTablet = !initialResponsiveGuess.isPhone && !initialResponsiveGuess.isDesktop;
-  const initialNavWide =
-    initialResponsiveGuess.isDesktop || (initialTablet && initialResponsiveGuess.isLandscape);
-  const initialNavOffset = initialNavWide ? `${getNavDrawerWidth(false)}px` : "0px";
+  const initialNavOffset = "0px";
   const initialNavGutter = initialResponsiveGuess.isDesktop ? `${getNavDrawerWidth(false)}px` : "0px";
 
   return (

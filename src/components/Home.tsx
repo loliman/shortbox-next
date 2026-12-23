@@ -3,6 +3,7 @@ import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import HomeFeedClient from "./HomeFeedClient";
+import HomeSearchBarClient from "./HomeSearchBarClient";
 import SortContainer from "./SortContainer";
 import { HIDE_IN_COMPACT_LAYOUT_MEDIA_QUERY } from "./layoutMetrics";
 import type { PreviewIssue } from "./issue-preview/utils/issuePreviewUtils";
@@ -35,6 +36,108 @@ interface HomeProps {
 
 export default function Home(props: Readonly<HomeProps>) {
   const snapshotItems = props.seoSnapshot?.items ?? [];
+  const hasActiveFilter = Boolean(
+    typeof props.query?.filter === "string" && props.query.filter.trim().length > 0
+  );
+  const isBrowseMode = hasActiveFilter || props.query?.browse === "1";
+
+  if (!isBrowseMode) {
+    return (
+      <Stack
+        spacing={3}
+        sx={{
+          flex: 1,
+          minHeight: { xs: "calc(100dvh - 220px)", sm: "calc(100dvh - 240px)" },
+          alignItems: "center",
+          justifyContent: "flex-start",
+          pt: { xs: "8vh", sm: "14vh" },
+          pb: { xs: 10, sm: 6 },
+          px: { xs: 1.5, sm: 3 },
+        }}
+      >
+        <Box sx={{ textAlign: "center", maxWidth: 660, width: "100%" }}>
+          <Typography
+            component="h1"
+            variant="h4"
+            sx={{
+              fontFamily: "var(--font-outfit), sans-serif",
+              fontSize: { xs: "1.75rem", sm: "2.3rem", md: "2.6rem" },
+              fontWeight: 800,
+              lineHeight: 1.18,
+              letterSpacing: "-0.025em",
+            }}
+          >
+            All-New, All-Different Shortbox
+          </Typography>
+          <Typography
+            variant="subtitle1"
+            sx={{
+              fontSize: { xs: "0.92rem", sm: "1.02rem" },
+              fontWeight: 500,
+              opacity: 0.72,
+              mt: 0.75,
+            }}
+          >
+            {props.us ? "Das US-Archiv für Marvel Comics" : "Das deutsche Archiv für Marvel Comics"}
+          </Typography>
+        </Box>
+
+        <Box sx={{ width: "100%", maxWidth: 660, position: "relative" }}>
+          <HomeSearchBarClient
+            us={props.us}
+            query={props.query}
+            hasSession={Boolean(props.session?.loggedIn)}
+            initialFilterCount={props.initialFilterCount}
+          />
+        </Box>
+
+        <Typography
+          component="p"
+          sx={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            p: 0,
+            m: -1,
+            overflow: "hidden",
+            clip: "rect(0 0 0 0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          {HOME_SEO_SUMMARY}
+        </Typography>
+
+        {props.seoSnapshot && snapshotItems.length > 0 ? (
+          <Box
+            component="section"
+            aria-label={props.seoSnapshot.heading}
+            sx={{
+              position: "absolute",
+              width: 1,
+              height: 1,
+              p: 0,
+              m: -1,
+              overflow: "hidden",
+              clip: "rect(0 0 0 0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
+            <Typography component="h2">{props.seoSnapshot.heading}</Typography>
+            <ul>
+              {snapshotItems.slice(0, 30).map((item, idx) => (
+                <li key={`seo-snapshot-${idx}-${item?.id || item?.number || "x"}`}>
+                  <a href={getIssueUrl(item, props.us)}>{getIssueLabel(item) || "Issue"}</a>
+                </li>
+              ))}
+            </ul>
+          </Box>
+        ) : null}
+      </Stack>
+    );
+  }
+
   return (
     <Stack spacing={3} sx={{ p: { xs: 2, sm: 2 } }}>
       <Box>

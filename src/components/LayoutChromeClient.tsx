@@ -18,13 +18,14 @@ import { useLayoutChromeState } from "./useLayoutChromeState";
 
 const DeferredNavList = dynamic(() => import("./nav-bar/List"), {
   ssr: false,
-  loading: () => <NavListLoadingFallback />,
+  loading: () => null,
 });
 
 interface LayoutChromeClientProps {
   selected: LayoutRouteData["selected"];
   us: boolean;
   showNavigation?: boolean;
+  hideSearchBar?: boolean;
   query?: RouteQuery | null;
   initialPublisherNodes?: PublisherNode[];
   initialSeriesNodesByPublisher?: Record<string, SeriesNode[]>;
@@ -106,9 +107,9 @@ export default function LayoutChromeClient(props: Readonly<LayoutChromeClientPro
         us={props.us}
         loading={props.navigationLoading}
       />
-    ) : (
+    ) : chromeState.drawerOpen ? (
       <NavListLoadingFallback />
-    );
+    ) : null;
   }
 
   return (
@@ -119,6 +120,7 @@ export default function LayoutChromeClient(props: Readonly<LayoutChromeClientPro
         us={props.us}
         showNavigation={showNavigation}
         compactLayout={isCompact}
+        hideSearchBar={props.hideSearchBar}
         session={session}
         query={props.query}
         selected={props.selected}

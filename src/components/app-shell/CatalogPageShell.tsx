@@ -48,13 +48,10 @@ async function readInitialNavLayout(showNavigation: boolean): Promise<InitialNav
     secChUaMobile: headerStore.get("sec-ch-ua-mobile"),
     storedGuess: cookieStore.get(RESPONSIVE_GUESS_COOKIE_NAME)?.value,
   });
-  const initialTablet = !initialResponsiveGuess.isPhone && !initialResponsiveGuess.isDesktop;
-  const initialNavWide =
-    initialResponsiveGuess.isDesktop || (initialTablet && initialResponsiveGuess.isLandscape);
   const navWidth = `${getNavDrawerWidth(false)}px`;
 
   return {
-    offset: initialNavWide ? navWidth : "0px",
+    offset: "0px",
     gutter: initialResponsiveGuess.isDesktop ? navWidth : "0px",
   };
 }

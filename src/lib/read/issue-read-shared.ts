@@ -47,7 +47,7 @@ export function buildConnectionFromNodes<T>(nodes: T[]): Connection<T> {
 
 export function normalizeSortField(field?: string | null) {
   const normalized = normalizeText(field).toLowerCase();
-  return ALLOWED_LAST_EDITED_SORT_FIELDS.has(normalized) ? normalized : "updatedat";
+  return ALLOWED_LAST_EDITED_SORT_FIELDS.has(normalized) ? normalized : "releasedate";
 }
 
 export function normalizeSortDirection(direction?: string | null): SortDirection {

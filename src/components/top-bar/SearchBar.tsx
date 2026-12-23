@@ -4,15 +4,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Box from "@mui/material/Box";
 import Backdrop from "@mui/material/Backdrop";
 import Badge from "@mui/material/Badge";
+import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import TerminalIcon from "@mui/icons-material/Terminal";
 import { alpha, type SxProps, type Theme } from "@mui/material/styles";
 import { AppFilterIcon, AppClearIcon } from "../generic/Icons";
+import { buildRouteHref } from "../generic/routeHref";
 import { useThemeModeContext } from "../generic/AppContext";
 import { usePendingNavigation } from "../generic/usePendingNavigation";
 import FilterQueryChips from "./FilterQueryChips";
-import FilterPanel from "./FilterPanel";
 import {
   parseQueryString,
   filterValuesToQueryString,
@@ -46,6 +47,7 @@ interface SearchBarProps {
   us?: boolean;
   autoFocus?: boolean;
   compactLayout?: boolean;
+  inContentGrid?: boolean;
   onFocus?: (event: SearchFocusEvent, focus: boolean) => void;
   /** Current active filter JSON string (from ?filter= query param) */
   filterQuery?: string | null;
@@ -64,8 +66,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   const { navigationPending, push } = usePendingNavigation();
   const [pattern, setPattern] = useState("");
   const [focused, setFocused] = useState(false);
-  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const [luckyLoading, setLuckyLoading] = useState(false);
 
   const shortcutHint = useMemo(() => {
     if (typeof navigator === "undefined") return "⌘K";
@@ -78,8 +79,8 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
 
   const us = Boolean(ownProps.us);
   const compactLayout = Boolean(ownProps.compactLayout);
+  const inContentGrid = Boolean(ownProps.inContentGrid);
   const filterQuery = ownProps.filterQuery ?? null;
-  const hasSession = Boolean(ownProps.hasSession);
 
   // ---------------------------------------------------------------------------
   // Expert mode and filter query state
@@ -492,7 +493,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
           : "none",
       transition: "box-shadow 200ms, border-color 180ms ease, transform 220ms ease",
       cursor: "text",
-      transform: focused ? (compactLayout ? "scale(1)" : "scale(1.1)") : "scale(1)",
+      transform: focused ? (compactLayout || inContentGrid ? "scale(1)" : "scale(1.1)") : "scale(1)",
       transformOrigin: "top center",
       "& input::placeholder": {
         color: "var(--shortbox-search-placeholder)",
@@ -526,48 +527,50 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
         },
       }),
     }),
-    [compactLayout, focused, validationError, isFilterActive]
+    [compactLayout, focused, inContentGrid, validationError, isFilterActive]
   );
 
   return (
     <Box sx={{ width: "100%" }}>
-      <Backdrop
-        open={focused}
-        onClick={handleBackdropClick}
-        sx={(theme) => ({
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: -1,
-          backgroundColor: alpha(theme.palette.common.black, 0.36),
-          backdropFilter: "blur(1.5px)",
-          ...theme.applyStyles("dark", {
-            backgroundColor: alpha(theme.palette.common.black, 0.58),
-          }),
-        })}
-      />
+      {inContentGrid ? null : (
+        <Backdrop
+          open={focused}
+          onClick={handleBackdropClick}
+          sx={(theme) => ({
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: -1,
+            backgroundColor: alpha(theme.palette.common.black, 0.36),
+            backdropFilter: "blur(1.5px)",
+            ...theme.applyStyles("dark", {
+              backgroundColor: alpha(theme.palette.common.black, 0.58),
+            }),
+          })}
+        />
+      )}
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, width: "100%" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: inContentGrid ? 1 : 0.5, width: "100%" }}>
         <Box
           sx={{
             flex: 1,
             minWidth: 0,
             position: "relative",
-            height: compactLayout ? "auto" : "40px",
+            height: compactLayout ? "auto" : inContentGrid ? "48px" : "40px",
             zIndex: (t) => t.zIndex.appBar + 2,
             "--shortbox-search-bg": "#ffffff",
             "--shortbox-search-color": "#111111",
             "--shortbox-search-placeholder": "rgba(0, 0, 0, 0.45)",
-            "--shortbox-search-border": "rgba(0, 0, 0, 0.30)",
-            "--shortbox-search-border-hover": "rgba(0, 0, 0, 0.45)",
+            "--shortbox-search-border": inContentGrid ? "rgba(0, 0, 0, 0.14)" : "rgba(0, 0, 0, 0.30)",
+            "--shortbox-search-border-hover": inContentGrid ? "rgba(0, 0, 0, 0.28)" : "rgba(0, 0, 0, 0.45)",
             '[data-theme="dark"] &': {
-              "--shortbox-search-bg": "rgba(255, 255, 255, 0.16)",
+              "--shortbox-search-bg": inContentGrid ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.16)",
               "--shortbox-search-color": "#ffffff",
               "--shortbox-search-placeholder": "rgba(255, 255, 255, 0.6)",
-              "--shortbox-search-border": "rgba(255, 255, 255, 0.35)",
-              "--shortbox-search-border-hover": "rgba(255, 255, 255, 0.55)",
+              "--shortbox-search-border": inContentGrid ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.35)",
+              "--shortbox-search-border-hover": inContentGrid ? "rgba(255, 255, 255, 0.35)" : "rgba(255, 255, 255, 0.55)",
             },
           }}
         >
@@ -729,6 +732,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               inputRef={normalInputRef}
               focused={focused}
               compactLayout={compactLayout}
+              inContentGrid={inContentGrid}
               autoFocus={Boolean(ownProps.autoFocus)}
               shortcutHint={shortcutHint}
               flavor={flavor}
@@ -762,7 +766,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
           )}
         </Box>
 
-        {!compactLayout && ownProps.onFilterChange && (
+        {!compactLayout && !inContentGrid && ownProps.onFilterChange && (
           <Tooltip title={isFilterActive ? "Filter bearbeiten" : "Filter öffnen"} describeChild>
             <Box sx={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
               <Badge
@@ -778,11 +782,19 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                 }}
               >
                 <IconButton
-                  ref={filterButtonRef}
                   size="small"
                   color={isFilterActive ? "primary" : "inherit"}
-                  aria-label="Filter-Panel öffnen"
-                  onClick={() => setFilterPanelOpen((prev) => !prev)}
+                  aria-label="Filter öffnen"
+                  onClick={() => {
+                    const fromPath =
+                      typeof window !== "undefined" ? window.location.pathname : us ? "/us" : "/de";
+                    push(
+                      buildRouteHref(us ? "/filter/us" : "/filter/de", null, {
+                        filter: filterQuery,
+                        from: fromPath,
+                      })
+                    );
+                  }}
                   sx={(theme) => ({
                     color: isFilterActive
                       ? theme.palette.secondary.main
@@ -805,18 +817,109 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
         )}
       </Box>
 
-      <FilterPanel
-        anchorEl={filterButtonRef.current}
-        open={filterPanelOpen}
-        onClose={() => setFilterPanelOpen(false)}
-        us={us}
-        filterQuery={filterQuery}
-        hasSession={hasSession}
-        onFilterChange={(next) => {
-          ownProps.onFilterChange?.(next);
-          setFilterPanelOpen(false);
-        }}
-      />
+      {inContentGrid ? (
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 1.5,
+            mt: 2.5,
+          }}
+        >
+          <Button
+            variant="contained"
+            disableElevation
+            disabled={luckyLoading || navigationPending}
+            onClick={async () => {
+              if (expertModeActive && expertValue.trim().length > 0) {
+                handleExpertCommit(expertValue);
+                return;
+              }
+              const trimmed = pattern.trim();
+              if (trimmed.length > 0) {
+                const payload = rawQueryToPayload(trimmed, us);
+                if (payload && ownProps.onFilterChange) {
+                  ownProps.onFilterChange(payload);
+                  return;
+                }
+                if (resolvedOptions[0]?.url) {
+                  push(resolvedOptions[0].url);
+                  return;
+                }
+              }
+              if (filterTokens.length > 0 && ownProps.onFilterChange) {
+                ownProps.onFilterChange(filterQuery);
+                return;
+              }
+              setLuckyLoading(true);
+              try {
+                const response = await fetch(`/api/public-random-issue?us=${us ? "true" : "false"}`, {
+                  cache: "no-store",
+                });
+                const data = (await response.json()) as { url?: string | null };
+                if (data?.url) {
+                  push(data.url);
+                }
+              } finally {
+                setLuckyLoading(false);
+              }
+            }}
+            sx={{
+              borderRadius: "20px",
+              px: 3,
+              py: 0.9,
+              textTransform: "none",
+              fontWeight: 600,
+            }}
+          >
+            Suchen
+          </Button>
+
+          <Button
+            variant="outlined"
+            disabled={navigationPending}
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("shortbox:open-drawer"));
+              }
+              push(buildRouteHref(us ? "/us" : "/de", null, { browse: "1" }));
+            }}
+            sx={{
+              borderRadius: "20px",
+              px: 2.75,
+              py: 0.9,
+              textTransform: "none",
+              fontWeight: 600,
+            }}
+          >
+            Stöbern
+          </Button>
+
+          <Button
+            variant="outlined"
+            disabled={navigationPending}
+            onClick={() => {
+              push(
+                buildRouteHref(us ? "/filter/us" : "/filter/de", null, {
+                  filter: filterQuery,
+                  from: us ? "/us" : "/de",
+                })
+              );
+            }}
+            sx={{
+              borderRadius: "20px",
+              px: 2.75,
+              py: 0.9,
+              textTransform: "none",
+              fontWeight: 600,
+            }}
+          >
+            Expertensuche
+          </Button>
+        </Box>
+      ) : null}
     </Box>
   );
 }

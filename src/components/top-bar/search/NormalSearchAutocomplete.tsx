@@ -23,6 +23,7 @@ interface NormalSearchAutocompleteProps {
   inputRef: React.RefObject<HTMLInputElement | null>;
   focused: boolean;
   compactLayout: boolean;
+  inContentGrid?: boolean;
   autoFocus: boolean;
   shortcutHint: string;
   flavor: DesignFlavor;
@@ -53,6 +54,7 @@ export default function NormalSearchAutocomplete(
     inputRef,
     focused,
     compactLayout,
+    inContentGrid = false,
     autoFocus,
     shortcutHint,
     flavor,
@@ -81,39 +83,53 @@ export default function NormalSearchAutocomplete(
       open={focused && (resolvedOptions.length > 0 || !shortQuery || pattern.trim().length > 0)}
       slotProps={{
         popper: {
-          sx: {
-            position: "fixed !important",
-            top: { xs: "86px !important", sm: "94px !important" },
-            left: "50% !important",
-            right: "auto !important",
-            transform: "translateX(-50%) !important",
-            width: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
-            maxWidth: compactLayout ? "95vw !important" : "96vw !important",
-            minWidth: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
-            zIndex: (theme) => theme.zIndex.appBar + 3,
-          },
+          sx: inContentGrid
+            ? {
+                zIndex: (theme) => theme.zIndex.appBar + 3,
+                pt: 1,
+              }
+            : {
+                position: "fixed !important",
+                top: { xs: "86px !important", sm: "94px !important" },
+                left: "50% !important",
+                right: "auto !important",
+                transform: "translateX(-50%) !important",
+                width: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
+                maxWidth: compactLayout ? "95vw !important" : "96vw !important",
+                minWidth: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
+                zIndex: (theme) => theme.zIndex.appBar + 3,
+              },
         },
         paper: {
           sx: {
-            borderRadius: 2,
-            border: "2px solid",
+            borderRadius: inContentGrid ? 3 : 2,
+            border: inContentGrid ? "1px solid" : "2px solid",
             borderColor: (theme) =>
-              alpha(theme.palette.text.primary, theme.palette.mode === "dark" ? 0.3 : 0.22),
+              inContentGrid
+                ? alpha(theme.palette.text.primary, theme.palette.mode === "dark" ? 0.18 : 0.14)
+                : alpha(theme.palette.text.primary, theme.palette.mode === "dark" ? 0.3 : 0.22),
             boxShadow: (theme) =>
-              `0 18px 44px ${alpha(theme.palette.common.black, 0.42)}`,
-            backdropFilter: "blur(10px)",
-            backgroundColor: getResultsSurfaceColor,
+              inContentGrid
+                ? `0 12px 32px ${alpha(theme.palette.common.black, theme.palette.mode === "dark" ? 0.45 : 0.14)}`
+                : `0 18px 44px ${alpha(theme.palette.common.black, 0.42)}`,
+            backdropFilter: inContentGrid ? "none" : "blur(10px)",
+            backgroundColor: (theme) =>
+              inContentGrid
+                ? theme.palette.mode === "dark"
+                  ? "#111827"
+                  : "#ffffff"
+                : getResultsSurfaceColor(theme),
             backgroundImage: "none",
             width: "100%",
             height: "auto",
             minHeight: "auto",
             maxHeight: "none",
-            transform: focused ? "scale(1.02)" : "scale(1)",
+            transform: focused && !inContentGrid ? "scale(1.02)" : "scale(1)",
             transformOrigin: "top center",
             transition: "transform 220ms ease",
             overflow: "hidden",
             "& .MuiAutocomplete-listbox": {
-              maxHeight: "min(70dvh, 520px)",
+              maxHeight: inContentGrid ? "min(48dvh, 420px)" : "min(70dvh, 520px)",
               p: 0,
             },
             "& .MuiAutocomplete-noOptions": {
@@ -224,12 +240,16 @@ export default function NormalSearchAutocomplete(
       }}
       sx={(theme) => ({
         width: "100%",
-        transform: resolveSearchTransform(focused, compactLayout),
+        transform: inContentGrid ? "none" : resolveSearchTransform(focused, compactLayout),
         transformOrigin: "top center",
         transition: "transform 220ms ease",
         "& .MuiOutlinedInput-root": {
           backgroundColor: "var(--shortbox-search-bg) !important",
-          borderRadius: 2.5,
+          borderRadius: inContentGrid ? "24px" : 2.5,
+          minHeight: inContentGrid ? 48 : undefined,
+          boxShadow: inContentGrid
+            ? `0 2px 10px ${alpha(theme.palette.common.black, theme.palette.mode === "dark" ? 0.25 : 0.06)}`
+            : "none",
           transition: "box-shadow 180ms ease, border-color 180ms ease",
           "& input": {
             color: "var(--shortbox-search-color) !important",
@@ -243,33 +263,44 @@ export default function NormalSearchAutocomplete(
             opacity: "1 !important",
           },
           "& fieldset": {
-            borderWidth: "1.5px !important",
+            borderWidth: inContentGrid ? "1px !important" : "1.5px !important",
             borderColor: isFilterActive
               ? alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.75 : 0.6)
               : theme.palette.mode === "dark"
-                ? "rgba(255, 255, 255, 0.35) !important"
-                : "rgba(0, 0, 0, 0.30) !important",
+                ? inContentGrid
+                  ? "rgba(255, 255, 255, 0.18) !important"
+                  : "rgba(255, 255, 255, 0.35) !important"
+                : inContentGrid
+                  ? "rgba(0, 0, 0, 0.14) !important"
+                  : "rgba(0, 0, 0, 0.30) !important",
           },
           "&:hover fieldset": {
-            borderWidth: "1.5px !important",
+            borderWidth: inContentGrid ? "1px !important" : "1.5px !important",
             borderColor: isFilterActive
               ? alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.85 : 0.7)
               : theme.palette.mode === "dark"
-                ? "rgba(255, 255, 255, 0.55) !important"
-                : "rgba(0, 0, 0, 0.45) !important",
+                ? inContentGrid
+                  ? "rgba(255, 255, 255, 0.34) !important"
+                  : "rgba(255, 255, 255, 0.55) !important"
+                : inContentGrid
+                  ? "rgba(0, 0, 0, 0.28) !important"
+                  : "rgba(0, 0, 0, 0.45) !important",
           },
           "&.Mui-focused fieldset": {
-            borderWidth: "2px !important",
-            borderColor:
-              theme.palette.mode === "dark"
+            borderWidth: inContentGrid ? "1.5px !important" : "2px !important",
+            borderColor: inContentGrid
+              ? `${theme.palette.primary.main} !important`
+              : theme.palette.mode === "dark"
                 ? theme.palette.primary.light
                 : "#000000 !important",
           },
           "&.Mui-focused": {
-            boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.2)}, 0 10px 26px ${alpha(
-              theme.palette.common.black,
-              0.35
-            )}`,
+            boxShadow: inContentGrid
+              ? `0 6px 24px ${alpha(theme.palette.common.black, theme.palette.mode === "dark" ? 0.38 : 0.12)}`
+              : `0 0 0 3px ${alpha(theme.palette.primary.main, 0.2)}, 0 10px 26px ${alpha(
+                  theme.palette.common.black,
+                  0.35
+                )}`,
             backgroundColor: "var(--shortbox-search-bg)",
           },
           ...theme.applyStyles("dark", {
@@ -286,24 +317,34 @@ export default function NormalSearchAutocomplete(
                 : "rgba(255, 255, 255, 0.55) !important",
             },
             "&.Mui-focused fieldset": {
-              borderWidth: "2px !important",
+              borderWidth: inContentGrid ? "1.5px !important" : "2px !important",
               borderColor: `${theme.palette.primary.light} !important`,
             },
             "&.Mui-focused": {
               backgroundColor: "var(--mui-palette-background-paper)",
-              boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.28)}, 0 10px 26px ${alpha(
-                theme.palette.common.black,
-                0.35
-              )}`,
+              boxShadow: inContentGrid
+                ? `0 6px 24px ${alpha(theme.palette.common.black, 0.38)}`
+                : `0 0 0 3px ${alpha(theme.palette.primary.main, 0.28)}, 0 10px 26px ${alpha(
+                    theme.palette.common.black,
+                    0.35
+                  )}`,
             },
           }),
         },
         "& .MuiAutocomplete-paper": {
-          backgroundColor: getResultsSurfaceColor,
+          backgroundColor: inContentGrid
+            ? theme.palette.mode === "dark"
+              ? "#111827"
+              : "#ffffff"
+            : getResultsSurfaceColor(theme),
           backgroundImage: "none",
         },
         "& .MuiAutocomplete-listbox": {
-          backgroundColor: getResultsSurfaceColor,
+          backgroundColor: inContentGrid
+            ? theme.palette.mode === "dark"
+              ? "#111827"
+              : "#ffffff"
+            : getResultsSurfaceColor(theme),
           backgroundImage: "none",
         },
         "& .MuiAutocomplete-option": {

@@ -108,6 +108,7 @@ interface TopBarProps {
   us: boolean;
   showNavigation?: boolean;
   compactLayout?: boolean;
+  hideSearchBar?: boolean;
   session?: { loggedIn?: boolean; canAdmin?: boolean } | null;
   query?: RouteQuery | null;
   selected: SelectedRoot;
@@ -203,6 +204,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
     | undefined;
   const showNavigation = ownProps.showNavigation ?? true;
   const compactLayout = Boolean(ownProps.compactLayout);
+  const hideSearchBar = Boolean(ownProps.hideSearchBar);
   const [mobileSearchOpen, setMobileSearchOpen] = React.useState(false);
   let isFilter: string | null = null;
   if (typeof query?.filter === "string") {
@@ -281,7 +283,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
       if (isEditableTarget(event.target)) return;
 
       event.preventDefault();
-      if (compactLayout) {
+      if (compactLayout && !hideSearchBar) {
         setMobileSearchOpen(true);
         globalThis.requestAnimationFrame(() => {
           focusQuickSearchInput();
@@ -294,7 +296,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
 
     globalThis.addEventListener("keydown", handleShortcut);
     return () => globalThis.removeEventListener("keydown", handleShortcut);
-  }, [compactLayout, focusQuickSearchInput]);
+  }, [compactLayout, focusQuickSearchInput, hideSearchBar]);
 
   return (
     <>
@@ -358,15 +360,19 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
             session={ownProps.session}
           />
 
-          <TopBarSearchCenter
-            compactLayout={compactLayout}
-            us={us}
-            selected={selected}
-            isFilterActive={isFilter}
-            initialFilterCount={ownProps.initialFilterCount}
-            query={query}
-            session={ownProps.session}
-          />
+          {hideSearchBar ? (
+            <Box sx={{ display: compactLayout ? "none" : { xs: "none", sm: "block" } }} />
+          ) : (
+            <TopBarSearchCenter
+              compactLayout={compactLayout}
+              us={us}
+              selected={selected}
+              isFilterActive={isFilter}
+              initialFilterCount={ownProps.initialFilterCount}
+              query={query}
+              session={ownProps.session}
+            />
+          )}
 
           {compactLayout ? null : (
             <DeferredDesktopActions
@@ -386,7 +392,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
           )}
         </Toolbar>
 
-        {compactLayout && mobileSearchOpen ? (
+        {compactLayout && mobileSearchOpen && !hideSearchBar ? (
           <MobileSearchOverlay
             us={us}
             query={query}
@@ -411,7 +417,13 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
           localeSwitchAriaLabel={localeSwitchAriaLabel}
           changeRequestsCount={changeRequestsCount}
           previewImportActive={previewImportActive}
-          onOpenSearch={() => setMobileSearchOpen(true)}
+          onOpenSearch={() => {
+            if (hideSearchBar) {
+              focusQuickSearchInput();
+              return;
+            }
+            setMobileSearchOpen(true);
+          }}
           onToggleDrawer={showNavigation ? () => toggleDrawer?.() : undefined}
           onNavigate={navigate}
           navigationPending={navigationPending}

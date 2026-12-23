@@ -258,7 +258,7 @@ function toValidSortOption(value: string): SortOption {
   if ((SORT_OPTIONS as readonly string[]).includes(value)) {
     return value as SortOption;
   }
-  return "updatedat";
+  return "releasedate";
 }
 
 function toDirection(value: string): "ASC" | "DESC" {

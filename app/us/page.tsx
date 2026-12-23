@@ -43,15 +43,17 @@ export default async function UsHomePage({
         selected,
         loggedIn: Boolean(session?.loggedIn),
       }),
-      readHomeFeed({
-        us: true,
-        offset: 0,
-        limit: 50,
-        order: typeof query?.order === "string" ? query.order : null,
-        direction: typeof query?.direction === "string" ? query.direction : null,
-        filter: parseFilter(filterQuery),
-        loggedIn: Boolean(session?.loggedIn),
-      }),
+      filterQuery || query?.browse === "1"
+        ? readHomeFeed({
+            us: true,
+            offset: 0,
+            limit: 50,
+            order: typeof query?.order === "string" ? query.order : null,
+            direction: typeof query?.direction === "string" ? query.direction : null,
+            filter: parseFilter(filterQuery),
+            loggedIn: Boolean(session?.loggedIn),
+          })
+        : Promise.resolve({ items: [], hasMore: false, nextCursor: null }),
     ]);
     initialFilterCount = navigationData.initialFilterCount ?? 0;
     initialItems = initialHomeData.items.filter(Boolean) as PreviewIssue[];
