@@ -32,73 +32,52 @@ function ErrorFabView(props: Readonly<ErrorFabProps>) {
     <Box
       sx={{
         position: "fixed",
-        bottom: `calc(16px + ${mobileBottomOffset})`,
+        bottom: `calc(24px + ${mobileBottomOffset})`,
         right: { xs: 16, sm: 24 },
         zIndex: (theme) => theme.zIndex.speedDial,
       }}
     >
       {isHovered ? (
         <Box
-          sx={{
+          sx={(theme) => ({
             position: "absolute",
-            right: { xs: -4, sm: 8 },
-            bottom: "calc(100% + 18px)",
-            maxWidth: 280,
-            minWidth: 220,
-            px: 2.25,
-            py: 1.75,
-            borderRadius: "28px",
-            backgroundColor: "#fff",
-            color: "#111",
-            border: "3px solid #111",
-            fontSize: 16,
+            right: 0,
+            bottom: "calc(100% + 12px)",
+            maxWidth: 260,
+            minWidth: 200,
+            px: 2,
+            py: 1.25,
+            borderRadius: "16px",
+            backgroundColor: "background.paper",
+            color: "text.primary",
+            border: "1px solid",
+            borderColor: "divider",
+            boxShadow: theme.shadows[4],
+            fontSize: "0.85rem",
             fontWeight: 500,
             lineHeight: 1.35,
             textAlign: "center",
-            transformOrigin: "calc(100% - 34px) 100%",
             animation: "errorFabBubbleEnter 180ms cubic-bezier(0.22, 1, 0.36, 1)",
             "@keyframes errorFabBubbleEnter": {
               "0%": {
                 opacity: 0,
-                transform: "translateY(10px) scale(0.92)",
+                transform: "translateY(8px) scale(0.95)",
               },
               "100%": {
                 opacity: 1,
                 transform: "translateY(0) scale(1)",
               },
             },
-            "&::after": {
-              content: '""',
-              position: "absolute",
-              right: 28,
-              top: "100%",
-              width: 0,
-              height: 0,
-              borderStyle: "solid",
-              borderWidth: "18px 14px 0 14px",
-              borderColor: "#111 transparent transparent transparent",
-            },
-            "&::before": {
-              content: '""',
-              position: "absolute",
-              right: 31,
-              top: "100%",
-              width: 0,
-              height: 0,
-              borderStyle: "solid",
-              borderWidth: "13px 11px 0 11px",
-              borderColor: "#fff transparent transparent transparent",
-              zIndex: 1,
-            },
-          }}
+          })}
         >
-          Mit mir kannst du Fehler melden!
+          Fehler melden
         </Box>
       ) : null}
 
       <Fab
         aria-label="Fehler melden"
         color="primary"
+        size="medium"
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -106,6 +85,7 @@ function ErrorFabView(props: Readonly<ErrorFabProps>) {
         onBlur={() => setIsHovered(false)}
         sx={{
           position: "relative",
+          boxShadow: 3,
         }}
       >
         <BugReportIcon />

@@ -24,13 +24,23 @@ function FormActions({ isSubmitting, onReset, onCancel, onSubmit }: Readonly<For
           Zurücksetzen
         </Button>
 
-        <Button disabled={isSubmitting} onClick={onCancel} variant="outlined" color="inherit">
+        <Button
+          disabled={isSubmitting}
+          onClick={onCancel}
+          variant="text"
+          color="inherit"
+          sx={{
+            bgcolor: "action.hover",
+            px: 2.5,
+            "&:hover": { bgcolor: "action.selected" },
+          }}
+        >
           Abbrechen
         </Button>
       </Box>
 
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", justifyContent: "flex-end" }}>
-        <Button disabled={isSubmitting} onClick={onSubmit} variant="contained" color="primary">
+        <Button disabled={isSubmitting} onClick={onSubmit} variant="contained" color="primary" sx={{ px: 3 }}>
           Filtern
         </Button>
       </Box>

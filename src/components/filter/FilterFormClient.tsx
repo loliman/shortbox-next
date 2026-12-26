@@ -13,6 +13,7 @@ import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import Typography from "@mui/material/Typography";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import { alpha } from "@mui/material/styles";
 import { Form, Formik } from "formik";
 import FormActions from "./FormActions";
 import { createDefaultFilterValues } from "./defaults";
@@ -90,15 +91,15 @@ export default function FilterFormClient(props: Readonly<FilterFormClientProps>)
                 width: 240,
                 position: "sticky",
                 top: 88,
-                borderRadius: 2,
+                p: 1,
+                borderRadius: "20px",
                 border: "1px solid",
                 borderColor: "divider",
                 overflow: "hidden",
-                backgroundColor: "rgba(255, 255, 255, 0.65)",
+                backgroundColor: "background.paper",
                 ...theme.applyStyles("dark", {
-                  backgroundColor: "rgba(18, 18, 18, 0.75)",
+                  backgroundColor: "background.paper",
                 }),
-                backdropFilter: "blur(20px)",
               })}
             >
               <List disablePadding>
@@ -108,15 +109,23 @@ export default function FilterFormClient(props: Readonly<FilterFormClientProps>)
                     selected={activeSection === sec.id}
                     onClick={() => setActiveSection(sec.id)}
                     sx={(theme) => ({
-                      py: 1.5,
-                      px: 2.5,
-                      borderLeft: "4px solid transparent",
+                      py: 1.25,
+                      px: 2,
+                      mb: 0.5,
+                      "&:last-of-type": { mb: 0 },
+                      borderRadius: "9999px",
+                      "& .MuiListItemText-primary": {
+                        fontWeight: 500,
+                      },
                       "&.Mui-selected": {
-                        borderLeftColor: "primary.main",
-                        backgroundColor: "rgba(0, 0, 0, 0.03)",
-                        ...theme.applyStyles("dark", {
-                          backgroundColor: "rgba(255, 255, 255, 0.05)",
-                        }),
+                        backgroundColor: alpha(theme.palette.primary.main, 0.12),
+                        color: "primary.main",
+                        "& .MuiListItemText-primary": {
+                          fontWeight: 600,
+                        },
+                        "&:hover": {
+                          backgroundColor: alpha(theme.palette.primary.main, 0.18),
+                        },
                       },
                     })}
                   >

@@ -130,38 +130,54 @@ function DetailsSection({
             setFieldValue("releasedateTo", range.to);
           }}
           size="small"
-          sx={{
+          sx={(theme) => ({
             gridColumn: { xs: "1", sm: "1 / span 3" },
-            flexWrap: { xs: "wrap", xl: "nowrap" },
+            flexWrap: "wrap",
             width: "100%",
-            mb: 1.1,
-            gap: { xs: "6px", xl: 0 },
+            mb: 1.25,
+            gap: "8px",
+            backgroundColor: "transparent !important",
+            p: "0 !important",
+            borderRadius: "0 !important",
             "& .MuiToggleButtonGroup-middleButton, & .MuiToggleButtonGroup-firstButton, & .MuiToggleButtonGroup-lastButton": {
-              borderRadius: { xs: "6px !important", xl: undefined },
-              border: { xs: "1px solid rgba(100, 116, 139, 0.35) !important", xl: undefined },
+              borderRadius: "9999px !important",
+              border: `1px solid ${theme.palette.divider} !important`,
+              marginLeft: "0 !important",
             },
             "& .MuiToggleButton-root": {
               textTransform: "none",
-              flex: { xs: "1 1 auto", xl: 1 },
-              px: 0.8,
-              py: 0.35,
-              fontSize: "0.72rem",
+              flex: "0 0 auto",
+              px: 1.5,
+              py: 0.45,
+              fontSize: "0.78rem",
+              fontWeight: 500,
               whiteSpace: "nowrap",
+              borderRadius: "9999px !important",
               backgroundColor: "background.paper",
-              color: "text.primary",
-              borderColor: "rgba(100, 116, 139, 0.35)",
+              color: "text.secondary",
+              borderColor: theme.palette.divider,
               "&:hover": {
                 backgroundColor: "action.hover",
               },
               "&.Mui-selected": {
-                backgroundColor: "action.selected",
-                color: "text.primary",
+                fontWeight: 600,
+                backgroundColor: "rgba(225, 29, 72, 0.1)",
+                color: "primary.main",
+                borderColor: `${theme.palette.primary.main} !important`,
               },
               "&.Mui-selected:hover": {
-                backgroundColor: "action.selected",
+                backgroundColor: "rgba(225, 29, 72, 0.16)",
               },
+              ...theme.applyStyles("dark", {
+                "&.Mui-selected": {
+                  backgroundColor: "rgba(251, 113, 133, 0.16)",
+                },
+                "&.Mui-selected:hover": {
+                  backgroundColor: "rgba(251, 113, 133, 0.24)",
+                },
+              }),
             },
-          }}
+          })}
         >
           <ToggleButton value="nextYear">Nächstes Jahr</ToggleButton>
           <ToggleButton value="nextMonth">Nächster Monat</ToggleButton>

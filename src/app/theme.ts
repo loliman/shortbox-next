@@ -16,23 +16,23 @@ function getThemeTokens(mode: AppThemeMode, flavor: "mac" | "material"): ThemeTo
   if (flavor === "mac") {
     if (mode === "dark") {
       return {
-        bg: "#000000",
-        paperBg: "#1c1c1e",
-        text: "#ffffff",
-        textSecondary: "#8e8e93",
-        border: "#2c2c2e",
-        rowHover: "#2c2c2e",
-        link: "#0a84ff",
+        bg: "#111318",
+        paperBg: "#1a1d24",
+        text: "#e8eaed",
+        textSecondary: "#9aa0a6",
+        border: "#2d3139",
+        rowHover: "#242832",
+        link: "#fb7185",
       };
     }
     return {
-      bg: "#f2f2f7",
+      bg: "#f8f9fa",
       paperBg: "#ffffff",
-      text: "#000000",
-      textSecondary: "#8e8e93",
-      border: "#e5e5ea",
-      rowHover: "#f2f2f7",
-      link: "#007aff",
+      text: "#1f1f1f",
+      textSecondary: "#5f6368",
+      border: "#e0e3e7",
+      rowHover: "#f1f3f4",
+      link: "#e11d48",
     };
   }
 
@@ -66,19 +66,20 @@ function createPalette(mode: AppThemeMode, flavor: "mac" | "material") {
   return {
     mode,
     primary: flavor === "mac" ? {
-      main: mode === "dark" ? "#ffffff" : "#1c1c1e",
-      light: mode === "dark" ? "#f2f2f7" : "#2c2c2e",
-      dark: mode === "dark" ? "#d1d1d6" : "#000000",
-      contrastText: mode === "dark" ? "#111111" : "#ffffff",
+      main: mode === "dark" ? "#fb7185" : "#e11d48",
+      light: mode === "dark" ? "#fda4af" : "#f43f5e",
+      dark: mode === "dark" ? "#f43f5e" : "#be123c",
+      contrastText: mode === "dark" ? "#111318" : "#ffffff",
     } : {
       main: mode === "dark" ? "#d0bcff" : "#6750a4",
       light: mode === "dark" ? "#eaddff" : "#825ee4",
       dark: mode === "dark" ? "#381e72" : "#4f378b",
     },
     secondary: flavor === "mac" ? {
-      main: mode === "dark" ? "#ff375f" : "#ff2d55",
-      light: "#ff6680",
-      dark: "#c2002f",
+      main: mode === "dark" ? "#fb7185" : "#e11d48",
+      light: mode === "dark" ? "#fda4af" : "#f43f5e",
+      dark: mode === "dark" ? "#f43f5e" : "#be123c",
+      contrastText: mode === "dark" ? "#111318" : "#ffffff",
     } : {
       main: mode === "dark" ? "#ccc2dc" : "#625b71",
       light: "#e8def8",
@@ -238,28 +239,28 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
             "--shortbox-glass-blur-sm": flavor === "mac" ? "blur(4px)" : "none",
             "--shortbox-glass-blur-md": flavor === "mac" ? "blur(12px)" : "none",
             "--shortbox-glass-bg": flavor === "mac"
-              ? "rgba(255, 255, 255, 0.45)"
+              ? "rgba(255, 255, 255, 0.72)"
               : "var(--mui-palette-background-paper)",
             "--shortbox-glass-bg-drawer": flavor === "mac"
-              ? "rgba(242, 242, 247, 0.8)"
+              ? "rgba(255, 255, 255, 0.94)"
               : "var(--mui-palette-background-paper)",
             "--shortbox-body-bg": flavor === "mac"
-              ? "linear-gradient(135deg, #f2f2f7 0%, #e5e5ea 100%)"
+              ? "#f8f9fa"
               : "var(--mui-palette-background-default)",
-            "--shortbox-header-bg": 'linear-gradient(rgba(18, 20, 27, 0.86), rgba(18, 20, 27, 0.86)), url("/header-bg.jpg")',
-            "--shortbox-header-bg-color": "rgba(18, 20, 27, 0.86)",
+            "--shortbox-header-bg": "none",
+            "--shortbox-header-bg-color": "rgba(255, 255, 255, 0.96)",
             ...theme.applyStyles("dark", {
               "--shortbox-glass-bg": flavor === "mac"
-                ? "rgba(28, 28, 30, 0.5)"
+                ? "rgba(26, 29, 36, 0.78)"
                 : "var(--mui-palette-background-paper)",
               "--shortbox-glass-bg-drawer": flavor === "mac"
-                ? "rgba(28, 28, 30, 0.85)"
+                ? "rgba(26, 29, 36, 0.94)"
                 : "var(--mui-palette-background-paper)",
               "--shortbox-body-bg": flavor === "mac"
-                ? "linear-gradient(135deg, #000000 0%, #1c1c1e 100%)"
+                ? "#111318"
                 : "var(--mui-palette-background-default)",
-              "--shortbox-header-bg": 'linear-gradient(rgba(18, 20, 27, 0.86), rgba(18, 20, 27, 0.86)), url("/header-bg.jpg")',
-              "--shortbox-header-bg-color": "rgba(18, 20, 27, 0.86)",
+              "--shortbox-header-bg": "none",
+              "--shortbox-header-bg-color": "rgba(17, 19, 24, 0.94)",
             }),
           },
         // Premium slim scrollbars
@@ -331,13 +332,13 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
             backgroundColor: theme.palette.background.paper,
           },
           "&.issue-preview-card": {
-            borderRadius: 12,
+            borderRadius: 16,
             overflow: "hidden",
           },
           "&.shortbox-layout-card": flavor === "mac" ? {
             border: "none",
-            boxShadow: theme.palette.mode === "dark" ? "0 8px 32px rgba(0, 0, 0, 0.36)" : "0 8px 32px rgba(0, 0, 0, 0.06)",
-            borderRadius: 16,
+            boxShadow: "none",
+            borderRadius: 0,
           } : {
             border: "none",
             boxShadow: theme.shadows[3],
@@ -361,39 +362,24 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
       styleOverrides: {
         root: ({ theme }) => ({
           backgroundColor: flavor === "mac"
-            ? "transparent !important"
+            ? "var(--shortbox-header-bg-color) !important"
             : (theme.palette.mode === "dark" ? "#211f26 !important" : "#6750a4 !important"),
-          backgroundImage: flavor === "mac" ? "none !important" : "none",
+          backgroundImage: "none !important",
           boxShadow: flavor === "mac"
-            ? "none !important"
+            ? "0 1px 3px rgba(0, 0, 0, 0.05) !important"
             : "0 2px 6px rgba(0, 0, 0, 0.15) !important",
-          borderBottom: flavor === "mac" ? "none !important" : undefined,
           transition: "background-color 250ms ease, color 250ms ease, border-color 250ms ease, box-shadow 250ms ease",
-          "& .MuiSvgIcon-root": flavor === "mac" ? {
-            stroke: "currentColor",
-            strokeWidth: "0.6px !important",
-            filter: "drop-shadow(0px 1px 1px rgba(0, 0, 0, 0.4)) !important",
-            color: "rgba(255, 255, 255, 0.92) !important",
-            opacity: "1 !important",
-            transition: "transform 150ms ease !important",
-            "&:hover": {
-              transform: "scale(1.1) !important",
-            },
-          } : undefined,
-          "& .MuiButton-root:not(.locale-switch-btn)": flavor === "mac" ? {
-            fontWeight: "800 !important",
-            color: "rgba(255, 255, 255, 0.92) !important",
-            transition: "transform 150ms ease !important",
-            "&:hover": {
-              transform: "scale(1.05) !important",
-            },
-          } : undefined,
+          ...theme.applyStyles("dark", {
+            boxShadow: flavor === "mac"
+              ? "0 1px 3px rgba(0, 0, 0, 0.32) !important"
+              : "0 2px 6px rgba(0, 0, 0, 0.35) !important",
+          }),
         }),
         colorPrimary: ({ theme }) => ({
           backgroundColor: flavor === "mac"
             ? "transparent !important"
             : (theme.palette.mode === "dark" ? "#211f26 !important" : "#6750a4 !important"),
-          backgroundImage: flavor === "mac" ? "none !important" : "none",
+          backgroundImage: "none !important",
         }),
       },
     },
@@ -403,7 +389,7 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
       },
       styleOverrides: {
         root: () => ({
-          borderRadius: flavor === "mac" ? "8px !important" : "999px !important",
+          borderRadius: "9999px !important",
           textTransform: "none",
           fontWeight: flavor === "mac" ? 500 : 600,
         }),
@@ -412,12 +398,13 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
     MuiToggleButtonGroup: {
       styleOverrides: {
         root: ({ theme }) => ({
-          backgroundColor: flavor === "mac"
-            ? (theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.05)")
-            : "transparent",
-          padding: flavor === "mac" ? 2 : 0,
-          borderRadius: flavor === "mac" ? "8px !important" : "999px !important",
+          backgroundColor: flavor === "mac" ? "#f1f3f4" : "transparent",
+          padding: flavor === "mac" ? 3 : 0,
+          borderRadius: "9999px !important",
           border: flavor === "mac" ? "none" : `1px solid ${theme.palette.divider}`,
+          ...theme.applyStyles("dark", {
+            backgroundColor: flavor === "mac" ? "rgba(255, 255, 255, 0.06)" : "transparent",
+          }),
           gap: flavor === "mac" ? 2 : 0,
         }),
       },

@@ -127,15 +127,15 @@ export default function SortContainer(ownProps: Readonly<SortContainerProps>) {
               // Light mode defaults
               ...(isActive
                 ? {
-                    backgroundColor: "#111827",
-                    color: "#ffffff",
-                    borderColor: "#111827",
-                    boxShadow: "0 2px 6px rgba(0, 0, 0, 0.15)",
+                    backgroundColor: "rgba(225, 29, 72, 0.1)",
+                    color: theme.palette.primary.main,
+                    borderColor: theme.palette.primary.main,
+                    boxShadow: "none",
                   }
                 : {
                     backgroundColor: "rgba(0, 0, 0, 0.03)",
                     color: theme.palette.text.secondary,
-                    borderColor: "rgba(0, 0, 0, 0.12)",
+                    borderColor: theme.palette.divider,
                     "&:hover": {
                       backgroundColor: "rgba(0, 0, 0, 0.06)",
                       color: theme.palette.text.primary,
@@ -145,10 +145,10 @@ export default function SortContainer(ownProps: Readonly<SortContainerProps>) {
               // Dark mode overrides
               ...theme.applyStyles("dark", isActive
                 ? {
-                    backgroundColor: "#ffffff",
-                    color: "#141413",
-                    borderColor: "#ffffff",
-                    boxShadow: "0 2px 6px rgba(0, 0, 0, 0.15)",
+                    backgroundColor: "rgba(251, 113, 133, 0.16)",
+                    color: theme.palette.primary.main,
+                    borderColor: theme.palette.primary.main,
+                    boxShadow: "none",
                   }
                 : {
                     backgroundColor: "rgba(255, 255, 255, 0.06)",

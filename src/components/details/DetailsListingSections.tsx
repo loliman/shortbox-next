@@ -40,10 +40,7 @@ export function IssueHistoryList(props: Readonly<IssueHistoryListProps>) {
     ? "repeat(1, minmax(0, 1fr))"
     : {
         xs: "repeat(1, minmax(0, 1fr))",
-        sm: "repeat(2, minmax(0, 1fr))",
-        md: "repeat(3, minmax(0, 1fr))",
-        lg: "repeat(4, minmax(0, 1fr))",
-        xl: "repeat(5, minmax(0, 1fr))",
+        sm: "repeat(auto-fill, minmax(220px, 1fr))",
       };
   const galleryGridSx = {
     ...GALLERY_GRID_SX,
@@ -56,7 +53,7 @@ export function IssueHistoryList(props: Readonly<IssueHistoryListProps>) {
         query={props.query}
         previewProps={previewProps}
         compactLayout={compactLayout}
-        showSort={showSort}
+        showSort={showSort && issues.length > 1}
       />
       <Box
         key={listingView}
@@ -105,10 +102,7 @@ export function IssueHistoryPlaceholder(
     ? "repeat(1, minmax(0, 1fr))"
     : {
         xs: "repeat(1, minmax(0, 1fr))",
-        sm: "repeat(2, minmax(0, 1fr))",
-        md: "repeat(3, minmax(0, 1fr))",
-        lg: "repeat(4, minmax(0, 1fr))",
-        xl: "repeat(5, minmax(0, 1fr))",
+        sm: "repeat(auto-fill, minmax(220px, 1fr))",
       };
   const galleryGridSx = {
     ...GALLERY_GRID_SX,

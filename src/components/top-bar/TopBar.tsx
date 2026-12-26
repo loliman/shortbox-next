@@ -131,8 +131,8 @@ const Android12Switch = styled(Switch)(({ theme }) => ({
   "& .MuiSwitch-track": {
     borderRadius: 22 / 2,
     opacity: 1,
-    backgroundColor: alpha(theme.palette.common.white, 0.24),
-    border: `1px solid ${alpha(theme.palette.common.white, 0.32)}`,
+    backgroundColor: alpha(theme.palette.text.primary, 0.14),
+    border: `1px solid ${alpha(theme.palette.text.primary, 0.18)}`,
     ...theme.applyStyles("dark", {
       backgroundColor: alpha(theme.palette.text.secondary, 0.26),
       border: `1px solid ${alpha(theme.palette.text.secondary, 0.45)}`,
@@ -308,14 +308,10 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
           overflow: "visible",
           borderBottomWidth: 1,
           borderBottomStyle: "solid",
-          borderBottomColor: "rgba(255, 255, 255, 0.14)",
+          borderBottomColor: "divider",
           backgroundColor: "var(--shortbox-header-bg-color) !important",
-          backgroundImage: "var(--shortbox-header-bg) !important",
-          backgroundSize: "100% 100%, 480px auto !important",
-          backgroundRepeat: "repeat, repeat !important",
-          backgroundPosition: "center, center !important",
-          boxShadow: "none !important",
-          color: "rgba(255, 255, 255, 0.95) !important",
+          backgroundImage: "none !important",
+          color: "text.primary",
         }}
       >
         <Box
@@ -327,7 +323,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
             bottom: 0,
             zIndex: -2,
             pointerEvents: "none",
-            backdropFilter: "blur(4px) !important",
+            backdropFilter: "blur(12px) !important",
           }}
         />
         <Toolbar

@@ -68,13 +68,14 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   const [focused, setFocused] = useState(false);
   const [luckyLoading, setLuckyLoading] = useState(false);
 
-  const shortcutHint = useMemo(() => {
-    if (typeof navigator === "undefined") return "⌘K";
+  const [shortcutHint, setShortcutHint] = useState("⌘K");
+
+  useEffect(() => {
     const platform =
       (navigator as NavigatorWithUserAgentData).userAgentData?.platform ??
       navigator.userAgent ??
       "";
-    return /Mac|iPhone|iPad|iPod/i.test(platform) ? "⌘K" : "⌃K";
+    setShortcutHint(/Mac|iPhone|iPad|iPod/i.test(platform) ? "⌘K" : "⌃K");
   }, []);
 
   const us = Boolean(ownProps.us);
@@ -530,6 +531,52 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
     [compactLayout, focused, inContentGrid, validationError, isFilterActive]
   );
 
+  const handleSearchSubmit = useCallback(async () => {
+    if (expertModeActive && expertValue.trim().length > 0) {
+      handleExpertCommit(expertValue);
+      return;
+    }
+    const trimmed = pattern.trim();
+    if (trimmed.length > 0) {
+      const payload = rawQueryToPayload(trimmed, us);
+      if (payload && ownProps.onFilterChange) {
+        ownProps.onFilterChange(payload);
+        return;
+      }
+      if (resolvedOptions[0]?.url) {
+        push(resolvedOptions[0].url);
+        return;
+      }
+    }
+    if (filterTokens.length > 0 && ownProps.onFilterChange) {
+      ownProps.onFilterChange(filterQuery);
+      return;
+    }
+    setLuckyLoading(true);
+    try {
+      const response = await fetch(`/api/public-random-issue?us=${us ? "true" : "false"}`, {
+        cache: "no-store",
+      });
+      const data = (await response.json()) as { url?: string | null };
+      if (data?.url) {
+        push(data.url);
+      }
+    } finally {
+      setLuckyLoading(false);
+    }
+  }, [
+    expertModeActive,
+    expertValue,
+    filterQuery,
+    filterTokens.length,
+    handleExpertCommit,
+    ownProps,
+    pattern,
+    push,
+    resolvedOptions,
+    us,
+  ]);
+
   return (
     <Box sx={{ width: "100%" }}>
       {inContentGrid ? null : (
@@ -762,6 +809,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               }}
               onRemoveToken={handleRemoveToken}
               onResetAll={handleResetAll}
+              onSubmit={handleSearchSubmit}
             />
           )}
         </Box>
@@ -832,40 +880,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
             variant="contained"
             disableElevation
             disabled={luckyLoading || navigationPending}
-            onClick={async () => {
-              if (expertModeActive && expertValue.trim().length > 0) {
-                handleExpertCommit(expertValue);
-                return;
-              }
-              const trimmed = pattern.trim();
-              if (trimmed.length > 0) {
-                const payload = rawQueryToPayload(trimmed, us);
-                if (payload && ownProps.onFilterChange) {
-                  ownProps.onFilterChange(payload);
-                  return;
-                }
-                if (resolvedOptions[0]?.url) {
-                  push(resolvedOptions[0].url);
-                  return;
-                }
-              }
-              if (filterTokens.length > 0 && ownProps.onFilterChange) {
-                ownProps.onFilterChange(filterQuery);
-                return;
-              }
-              setLuckyLoading(true);
-              try {
-                const response = await fetch(`/api/public-random-issue?us=${us ? "true" : "false"}`, {
-                  cache: "no-store",
-                });
-                const data = (await response.json()) as { url?: string | null };
-                if (data?.url) {
-                  push(data.url);
-                }
-              } finally {
-                setLuckyLoading(false);
-              }
-            }}
+            onClick={handleSearchSubmit}
             sx={{
               borderRadius: "20px",
               px: 3,
@@ -878,7 +893,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
           </Button>
 
           <Button
-            variant="outlined"
+            variant="text"
             disabled={navigationPending}
             onClick={() => {
               if (typeof window !== "undefined") {
@@ -886,19 +901,30 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               }
               push(buildRouteHref(us ? "/us" : "/de", null, { browse: "1" }));
             }}
-            sx={{
-              borderRadius: "20px",
+            sx={(theme) => ({
+              borderRadius: "9999px",
               px: 2.75,
               py: 0.9,
               textTransform: "none",
-              fontWeight: 600,
-            }}
+              fontWeight: 500,
+              color: "text.primary",
+              backgroundColor: "#f1f3f4",
+              "&:hover": {
+                backgroundColor: "#e8eaed",
+              },
+              ...theme.applyStyles("dark", {
+                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                "&:hover": {
+                  backgroundColor: "rgba(255, 255, 255, 0.14)",
+                },
+              }),
+            })}
           >
             Stöbern
           </Button>
 
           <Button
-            variant="outlined"
+            variant="text"
             disabled={navigationPending}
             onClick={() => {
               push(
@@ -908,13 +934,24 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                 })
               );
             }}
-            sx={{
-              borderRadius: "20px",
+            sx={(theme) => ({
+              borderRadius: "9999px",
               px: 2.75,
               py: 0.9,
               textTransform: "none",
-              fontWeight: 600,
-            }}
+              fontWeight: 500,
+              color: "text.primary",
+              backgroundColor: "#f1f3f4",
+              "&:hover": {
+                backgroundColor: "#e8eaed",
+              },
+              ...theme.applyStyles("dark", {
+                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                "&:hover": {
+                  backgroundColor: "rgba(255, 255, 255, 0.14)",
+                },
+              }),
+            })}
           >
             Expertensuche
           </Button>

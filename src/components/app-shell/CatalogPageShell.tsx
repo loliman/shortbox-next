@@ -242,22 +242,7 @@ export default async function CatalogPageShell(props: Readonly<CatalogPageShellP
               <Box
                 data-shortbox-watermark
                 sx={{
-                  position: "absolute",
-                  right: "0px",
-                  bottom: "0px",
-                  width: 220,
-                  height: 220,
-                  backgroundImage: 'url("/background.png")',
-                  backgroundRepeat: "no-repeat",
-                  backgroundPosition: "right bottom",
-                  backgroundSize: "contain",
-                  opacity: 0.12,
-                  zIndex: 10,
-                  pointerEvents: "none",
-                  '[data-theme="dark"] &': {
-                    filter: "invert(1)",
-                    opacity: 0.12,
-                  },
+                  display: "none",
                 }}
               />
             </Box>

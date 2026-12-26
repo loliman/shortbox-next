@@ -160,11 +160,12 @@ export default function NavDrawer(props: Readonly<NavDrawerProps>) {
             "& .MuiOutlinedInput-root": {
               height: 32,
               backgroundColor: "rgba(0, 0, 0, 0.04)",
-              borderRadius: designFlavor === "mac" ? "10px" : "4px",
-              px: 1,
+              borderRadius: "9999px !important",
+              px: 1.5,
               transition: "background-color 0.2s ease, box-shadow 0.2s ease",
-              "& fieldset": {
-                border: "none",
+              "& fieldset, & .MuiOutlinedInput-notchedOutline, &.Mui-focused fieldset, &.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                border: "none !important",
+                borderRadius: "9999px !important",
               },
               "&:hover": {
                 backgroundColor: "rgba(0, 0, 0, 0.07)",

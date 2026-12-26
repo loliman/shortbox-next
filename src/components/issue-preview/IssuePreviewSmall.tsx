@@ -108,7 +108,7 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
         backgroundColor: "background.paper",
         overflow: "hidden",
         position: "relative",
-        borderRadius: "12px",
+        borderRadius: "16px",
         border: "1px solid",
         borderColor: "divider",
         transition: "transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 260ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 260ms ease, opacity 180ms ease",
@@ -191,86 +191,78 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
                   right: 10,
                   zIndex: 1,
                   height: 22,
-                  borderRadius: "6px",
-                  fontWeight: 700,
+                  borderRadius: "9999px",
+                  fontWeight: 600,
                   backdropFilter: "blur(8px)",
-                  backgroundColor: "rgba(255,255,255,0.88)",
+                  backgroundColor: "rgba(255,255,255,0.9)",
                   color: "text.primary",
                   "& .MuiChip-label": {
-                    px: 1,
+                    px: 1.25,
                   },
                   ...theme.applyStyles("dark", {
-                    backgroundColor: "rgba(17,17,17,0.82)",
+                    backgroundColor: "rgba(17,17,17,0.84)",
                     color: "#fff",
                   }),
                 })}
               />
             ) : null}
-            <Box
-              sx={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                bottom: 0,
-                p: 1.25,
-                background:
-                  "linear-gradient(180deg, rgba(20,20,19,0) 0%, rgba(20,20,19,0.92) 100%)",
-              }}
-            >
-              <Stack spacing={0.4} sx={{ minWidth: 0 }}>
-                <Typography
-                  variant="subtitle1"
-                  noWrap
-                  sx={{
-                    fontSize: "clamp(0.78rem, 0.7rem + 0.35vw, 1.05rem)",
-                    display: "block",
-                    minWidth: 0,
-                    maxWidth: "100%",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    fontWeight: 700,
-                    color: "#ffffff",
-                    textShadow: "0 1px 2px rgba(0,0,0,0.7)",
-                  }}
-                >
-                  {issueLabel}
-                </Typography>
-
-                {variant ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    noWrap
-                    sx={{
-                      fontSize: "clamp(0.6rem, 0.56rem + 0.18vw, 0.78rem)",
-                      color: "rgba(255,255,255,0.78)",
-                    }}
-                  >
-                    {variant}
-                  </Typography>
-                ) : null}
-              </Stack>
-            </Box>
           </Box>
 
           <Box
-            sx={(theme) => ({
-              display: "flex",
-              flexWrap: "nowrap",
-              gap: 0.75,
-              minHeight: 56,
-              alignItems: "center",
-              marginTop: "auto",
+            sx={{
               px: 1.5,
-              py: 1.25,
-              overflow: "hidden",
-              backgroundColor: "rgba(228, 228, 228, 0.58)",
-              ...theme.applyStyles("dark", {
-                backgroundColor: "rgba(27, 27, 26, 0.84)",
-              }),
-            })}
+              pt: 1.25,
+              pb: 1.25,
+              display: "flex",
+              flexDirection: "column",
+              gap: 0.75,
+              minWidth: 0,
+            }}
           >
-            <IssuePreviewChips issue={props.issue} flags={flags} us={us} chipSx={SINGLE_LINE_CHIP_SX} />
+            <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+              <Typography
+                variant="subtitle1"
+                sx={{
+                  fontSize: "0.95rem",
+                  lineHeight: 1.3,
+                  display: "-webkit-box",
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: "vertical",
+                  overflow: "hidden",
+                  fontWeight: 600,
+                  color: "text.primary",
+                }}
+              >
+                {issueLabel}
+              </Typography>
+
+              {variant ? (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  noWrap
+                  sx={{
+                    fontSize: "0.76rem",
+                  }}
+                >
+                  {variant}
+                </Typography>
+              ) : null}
+            </Stack>
+
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 0.5,
+                alignItems: "center",
+                "&:empty": {
+                  display: "none",
+                },
+              }}
+            >
+              <IssuePreviewChips issue={props.issue} flags={flags} us={us} chipSx={SINGLE_LINE_CHIP_SX} />
+            </Box>
           </Box>
         </CardContent>
       </CardActionArea>

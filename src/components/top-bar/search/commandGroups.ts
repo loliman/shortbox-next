@@ -155,35 +155,41 @@ export function getNodeType(type?: string | null) {
 export function getNodeTypeBadgeSx(type?: string | null) {
   switch (type) {
     case "publisher":
-      return {
-        bgcolor: (theme: Theme) =>
-          alpha(theme.palette.warning.main, theme.palette.mode === "dark" ? 0.24 : 0.16),
-        color: (theme: Theme) =>
-          theme.palette.mode === "dark" ? theme.palette.warning.light : theme.palette.warning.dark,
+      return (theme: Theme) => ({
+        bgcolor: alpha(theme.palette.warning.main, 0.14),
+        color: theme.palette.warning.dark,
         border: "1px solid",
-        borderColor: (theme: Theme) =>
-          alpha(theme.palette.warning.main, theme.palette.mode === "dark" ? 0.46 : 0.35),
-      };
+        borderColor: alpha(theme.palette.warning.main, 0.34),
+        ...theme.applyStyles("dark", {
+          bgcolor: alpha(theme.palette.warning.main, 0.2),
+          color: theme.palette.warning.light,
+          borderColor: alpha(theme.palette.warning.main, 0.42),
+        }),
+      });
     case "series":
-      return {
-        bgcolor: (theme: Theme) =>
-          alpha(theme.palette.info.main, theme.palette.mode === "dark" ? 0.22 : 0.14),
-        color: (theme: Theme) =>
-          theme.palette.mode === "dark" ? theme.palette.info.light : theme.palette.info.dark,
+      return (theme: Theme) => ({
+        bgcolor: "rgba(0, 0, 0, 0.05)",
+        color: "text.secondary",
         border: "1px solid",
-        borderColor: (theme: Theme) =>
-          alpha(theme.palette.info.main, theme.palette.mode === "dark" ? 0.42 : 0.3),
-      };
+        borderColor: "divider",
+        ...theme.applyStyles("dark", {
+          bgcolor: "rgba(255, 255, 255, 0.08)",
+          color: "#e8eaed",
+          borderColor: "rgba(255, 255, 255, 0.16)",
+        }),
+      });
     default:
-      return {
-        bgcolor: (theme: Theme) =>
-          alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.24 : 0.12),
-        color: (theme: Theme) =>
-          theme.palette.mode === "dark" ? theme.palette.primary.light : theme.palette.primary.dark,
+      return (theme: Theme) => ({
+        bgcolor: "rgba(225, 29, 72, 0.1)",
+        color: theme.palette.primary.main,
         border: "1px solid",
-        borderColor: (theme: Theme) =>
-          alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.4 : 0.28),
-      };
+        borderColor: "rgba(225, 29, 72, 0.28)",
+        ...theme.applyStyles("dark", {
+          bgcolor: "rgba(251, 113, 133, 0.16)",
+          color: "#fb7185",
+          borderColor: "rgba(251, 113, 133, 0.38)",
+        }),
+      });
   }
 }
 
