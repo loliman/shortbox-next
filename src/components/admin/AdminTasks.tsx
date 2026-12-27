@@ -11,6 +11,11 @@ import {
   CardContent,
   CardHeader,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   Divider,
   IconButton,
   Stack,
@@ -21,9 +26,16 @@ import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import { useSnackbarBridge } from "../generic/useSnackbarBridge";
 import { PlayArrowOutlined } from "@mui/icons-material";
 import { mutationRequest } from "../../lib/client/mutation-request";
+import {
+  formatRunSummary,
+  hasActiveTaskRuns,
+  resolveAdminTaskVisualState,
+  type AdminTaskVisualState as VisualState,
+} from "../../services/admin-task-service";
 import type { SessionData } from "../../types/session";
 import type { LayoutRouteData, RouteQuery } from "../../types/route-ui";
 
@@ -84,44 +96,7 @@ type RunLike = {
   finishedAt?: string | null;
 };
 
-type VisualState = "queued" | "running" | "success" | "failed" | "missing";
-
-const getWorkerStateFromDetails = (details?: string | null): string | null => {
-  if (!details) return null;
-  try {
-    const parsed = JSON.parse(details) as { state?: unknown };
-    return typeof parsed.state === "string" ? parsed.state : null;
-  } catch {
-    return null;
-  }
-};
-
-const hasFailedItemsInSummary = (summary: string): boolean => {
-  const match = /failed\s*=\s*(\d+)/i.exec(summary);
-  if (!match) return false;
-  const failedCount = Number(match[1]);
-  return Number.isFinite(failedCount) && failedCount > 0;
-};
-
-const resolveVisualState = (run: RunLike | null | undefined): VisualState => {
-  if (!run) return "missing";
-
-  const summary = (run.summary ?? "").toLowerCase();
-  const workerState = getWorkerStateFromDetails(run.details);
-  const isQueued = workerState === "queued" || summary.includes("queued");
-  const isRunning = workerState === "running" || summary.includes("running");
-  const isPending = !run.finishedAt || isQueued || isRunning;
-
-  if (isPending) {
-    if (isRunning) return "running";
-    if (isQueued) return "queued";
-  }
-
-  if (hasFailedItemsInSummary(summary)) return "failed";
-  if (run.status === "FAILED" || workerState === "failed-awaiting-retry") return "failed";
-  if (run.status === "SUCCESS") return "success";
-  return "missing";
-};
+const resolveVisualState = resolveAdminTaskVisualState;
 
 const resolveStatusCircleSx = (state: VisualState) => {
   const base = {
@@ -224,11 +199,19 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const [releasingLocks, setReleasingLocks] = React.useState(false);
+  const [confirmAction, setConfirmAction] = React.useState<
+    | { type: "live-run"; taskKey: string; taskName: string }
+    | { type: "release-locks" }
+    | null
+  >(null);
 
-  const tasks = data?.adminTasks || [];
+  const tasks = React.useMemo(() => data?.adminTasks || [], [data?.adminTasks]);
+  const isPollingActive = React.useMemo(() => hasActiveTaskRuns(tasks), [tasks]);
 
-  const refetch = React.useCallback(async () => {
-    setLoading(true);
+  const refetch = React.useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) {
+      setLoading(true);
+    }
     setError(null);
 
     try {
@@ -237,12 +220,24 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
       const payload = (await response.json()) as { items?: AdminTaskItem[] };
       setData({ adminTasks: Array.isArray(payload.items) ? payload.items : [] });
     } catch (nextError) {
-      setData({ adminTasks: [] });
-      setError(nextError);
+      if (!opts?.silent) {
+        setData({ adminTasks: [] });
+        setError(nextError);
+      }
     } finally {
-      setLoading(false);
+      if (!opts?.silent) {
+        setLoading(false);
+      }
     }
   }, []);
+
+  React.useEffect(() => {
+    if (!isPollingActive) return;
+    const timer = window.setInterval(() => {
+      void refetch({ silent: true });
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [isPollingActive, refetch]);
 
   const copyDetailsToClipboard = async (text: string) => {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
@@ -344,20 +339,38 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
       <CardHeader
         title="Adminpanel"
         action={
-          <Tooltip title="Alle Admin-Jobs entsperren und direkt aus der Queue entfernen">
-            <span>
-              <Button
-                size="small"
-                aria-label="Release Jobs"
-                color="primary"
-                disabled={releasingLocks}
-                sx={{ minWidth: 0, width: 32, height: 32, p: 0 }}
-                onClick={releaseAllLocksNow}
-              >
-                <LockOpenIcon fontSize="small" />
-              </Button>
-            </span>
-          </Tooltip>
+          <Stack direction="row" spacing={1} alignItems="center">
+            {isPollingActive ? (
+              <Chip size="small" color="info" variant="outlined" label="Live-Status aktiv" />
+            ) : null}
+            <Tooltip title="Status aktualisieren">
+              <span>
+                <IconButton
+                  size="small"
+                  aria-label="Aktualisieren"
+                  disabled={loading}
+                  onClick={() => void refetch()}
+                >
+                  <RefreshIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title="Alle Admin-Jobs entsperren und direkt aus der Queue entfernen">
+              <span>
+                <Button
+                  size="small"
+                  aria-label="Release Jobs"
+                  color="warning"
+                  variant="outlined"
+                  startIcon={<LockOpenIcon fontSize="small" />}
+                  disabled={releasingLocks}
+                  onClick={() => setConfirmAction({ type: "release-locks" })}
+                >
+                  Locks freigeben
+                </Button>
+              </span>
+            </Tooltip>
+          </Stack>
         }
       />
 
@@ -505,16 +518,18 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
                         <Button
                           component="span"
                           size="small"
+                          variant="outlined"
                           aria-label="Dry-Run starten"
                           color="primary"
+                          startIcon={<ScienceOutlinedIcon fontSize="small" />}
                           disabled={Boolean(runningTaskKey)}
-                          sx={{ minWidth: 0, width: 32, height: 32, p: 0 }}
+                          sx={{ mr: 0.75 }}
                           onClick={(e) => {
                             e.stopPropagation();
                             runSelectedTask(taskKey, true);
                           }}
                         >
-                          <ScienceOutlinedIcon fontSize="small" />
+                          Dry-Run
                         </Button>
                       </span>
                     </Tooltip>
@@ -526,16 +541,21 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
                         <Button
                           component="span"
                           size="small"
+                          variant="contained"
                           aria-label="Live-Run starten"
                           color="primary"
+                          startIcon={<PlayArrowOutlined fontSize="small" />}
                           disabled={Boolean(runningTaskKey)}
-                          sx={{ minWidth: 0, width: 32, height: 32, p: 0 }}
                           onClick={(e) => {
                             e.stopPropagation();
-                            runSelectedTask(taskKey, false);
+                            setConfirmAction({
+                              type: "live-run",
+                              taskKey,
+                              taskName: task?.name || taskKey,
+                            });
                           }}
                         >
-                          <PlayArrowOutlined fontSize="small" />
+                          Live-Run
                         </Button>
                       </span>
                     </Tooltip>
@@ -618,17 +638,17 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
                                   sx={{ flexShrink: 0, fontStyle: "italic" }}
                                 />
                               ) : null}
-                              <Typography
-                                variant="body2"
-                                sx={{
-                                  minWidth: 0,
-                                  whiteSpace: "nowrap",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                }}
-                              >
-                                {run?.summary}
-                              </Typography>
+                                <Typography
+                                  variant="body2"
+                                  sx={{
+                                    minWidth: 0,
+                                    whiteSpace: "nowrap",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                  }}
+                                >
+                                  {formatRunSummary(run?.summary)}
+                                </Typography>
                             </Stack>
                           </AccordionSummary>
                           <AccordionDetails sx={{ pt: 0 }}>
@@ -691,6 +711,40 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
           })}
         </Box>
       </CardContent>
+
+      <Dialog open={Boolean(confirmAction)} onClose={() => setConfirmAction(null)}>
+        <DialogTitle>
+          {confirmAction?.type === "release-locks"
+            ? "Admin-Job-Locks freigeben?"
+            : `Live-Run starten: ${confirmAction?.taskName}?`}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {confirmAction?.type === "release-locks"
+              ? "Alle aktuell gesperrten Admin-Jobs werden entsperrt und aus der Queue entfernt."
+              : "Dieser Lauf schreibt Änderungen direkt in die Datenbank (kein Dry-Run)."}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmAction(null)}>Abbrechen</Button>
+          <Button
+            variant="contained"
+            color={confirmAction?.type === "release-locks" ? "warning" : "primary"}
+            onClick={() => {
+              const action = confirmAction;
+              setConfirmAction(null);
+              if (!action) return;
+              if (action.type === "release-locks") {
+                void releaseAllLocksNow();
+              } else {
+                void runSelectedTask(action.taskKey, false);
+              }
+            }}
+          >
+            Bestätigen
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

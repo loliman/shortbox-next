@@ -43,7 +43,7 @@ export const ADMIN_TASK_DEFINITIONS: AdminTaskDefinition[] = [
   {
     name: "update-de-series-genres",
     label: "Update DE Series Genres",
-    description: "Leitet Genres fuer DE-Serien aus verknuepften US-Stories und deren US-Serien ab.",
+    description: "Leitet Genres für DE-Serien aus verknüpften US-Stories und deren US-Serien ab.",
   },
   {
     name: "check-panini-preview",
@@ -59,7 +59,7 @@ export const ADMIN_TASK_DEFINITIONS: AdminTaskDefinition[] = [
     name: "sync-us-wiki",
     label: "US Wiki Watchdog",
     description:
-      "Prueft US-Serien und -Ausgaben per MediaWiki pageid auf Umbenennungen, Verschiebungen, Revisionen und Duplikate.",
+      "Prüft US-Serien und -Ausgaben per MediaWiki pageid auf Umbenennungen, Verschiebungen, Revisionen und Duplikate.",
   },
 ];
 

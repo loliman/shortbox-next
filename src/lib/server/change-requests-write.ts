@@ -3,38 +3,50 @@ import "server-only";
 
 import { prisma } from "../prisma/client";
 import { editIssue } from "./issues-write";
+import {
+  mergeChangeRequestPatch,
+  readCurrentIssueSnapshotForChangeRequest,
+} from "../read/change-requests-read";
 import { Result, success, failure } from "@/src/util/result";
+import {
+  classifyChangeRequest,
+  parseWatchdogFinding,
+  type ChangeRequestCategory,
+} from "@/src/util/change-requests";
 
 type ChangeRequestInput = {
   issue?: Record<string, unknown>;
   item?: Record<string, unknown>;
+  note?: string;
 };
 
 export async function createIssueChangeRequest(
   input: ChangeRequestInput
-): Promise<Result<{ id: string; issueId: string; createdAt: string; type: string; changeRequest: Prisma.JsonValue; }>> {
+): Promise<Result<{ id: string; issueId: string; createdAt: string; type: string; changeRequest: Prisma.JsonValue }>> {
   try {
     const issueId = toIssueId(input.issue);
     if (!issueId) {
       throw new Error("Issue-ID fehlt");
     }
 
+    const trimmedNote = typeof input.note === "string" ? input.note.trim() : "";
     const payload = {
       issue: (input.issue || {}) as Prisma.InputJsonValue,
       item: (input.item || {}) as Prisma.InputJsonValue,
+      ...(trimmedNote ? { note: trimmedNote } : {}),
     } as Prisma.InputJsonValue;
 
     const rows = await prisma.$queryRaw<
       Array<{
         id: number;
-        fk_issue: number;
+        fk_issue: bigint;
         createdat: Date;
         type: string;
         changerequest: Prisma.JsonValue;
       }>
     >(Prisma.sql`
       INSERT INTO shortbox.changerequests (fk_issue, createdat, type, changerequest)
-      VALUES (${issueId}, ${new Date()}, ${"ISSUE"}, ${JSON.stringify(payload)}::jsonb)
+      VALUES (${BigInt(issueId)}, ${new Date()}, ${"ISSUE"}, ${JSON.stringify(payload)}::jsonb)
       RETURNING id, fk_issue, createdat, type, changerequest
     `);
 
@@ -74,7 +86,56 @@ export async function discardChangeRequestById(id: unknown): Promise<Result<bool
   }
 }
 
-export async function acceptChangeRequestById(id: unknown) {
+export async function discardChangeRequestsBulk(params: {
+  ids?: unknown[];
+  category?: ChangeRequestCategory;
+}): Promise<Result<{ deletedCount: number }>> {
+  try {
+    if (Array.isArray(params.ids) && params.ids.length > 0) {
+      const validIds = params.ids
+        .map((val) => Number(val))
+        .filter((num) => Number.isFinite(num) && Math.trunc(num) > 0)
+        .map((num) => Math.trunc(num));
+
+      if (validIds.length === 0) {
+        throw new Error("Keine gültigen Change-Request-IDs angegeben");
+      }
+
+      const result = await prisma.changeRequest.deleteMany({
+        where: { id: { in: validIds } },
+      });
+      return success({ deletedCount: result.count });
+    }
+
+    if (params.category) {
+      const rows = await prisma.changeRequest.findMany({
+        select: { id: true, type: true, changeRequest: true },
+      });
+      const matchingIds = rows
+        .filter(
+          (row) =>
+            classifyChangeRequest({ type: row.type, changeRequest: row.changeRequest }) ===
+            params.category
+        )
+        .map((row) => row.id);
+
+      if (matchingIds.length === 0) {
+        return success({ deletedCount: 0 });
+      }
+
+      const result = await prisma.changeRequest.deleteMany({
+        where: { id: { in: matchingIds } },
+      });
+      return success({ deletedCount: result.count });
+    }
+
+    throw new Error("Weder IDs noch Kategorie für Bulk-Verwerfen angegeben");
+  } catch (error) {
+    return failure(error as Error);
+  }
+}
+
+export async function acceptChangeRequestById(id: unknown): Promise<Result<unknown>> {
   try {
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || Math.trunc(numericId) <= 0) {
@@ -90,13 +151,80 @@ export async function acceptChangeRequestById(id: unknown) {
       throw new Error("Change Request nicht gefunden");
     }
 
+    const watchdog = parseWatchdogFinding(entry.changeRequest, entry.type);
+    if (watchdog) {
+      const now = new Date();
+      await prisma.$transaction(async (tx) => {
+        if (watchdog.kind === "wiki_renamed" || watchdog.kind === "content_changed") {
+          const data: Record<string, unknown> = {
+            wikiCheckedAt: now,
+          };
+          if (watchdog.kind === "wiki_renamed" && watchdog.fandomWikiTitle) {
+            data.wikiTitle = watchdog.fandomWikiTitle;
+          }
+          if (watchdog.fandomWikiRevId != null) {
+            data.wikiRevId = watchdog.fandomWikiRevId;
+          }
+
+          if (watchdog.entityType === "SERIES" && watchdog.entityId) {
+            await tx.series.update({
+              where: { id: BigInt(watchdog.entityId) },
+              data,
+            });
+          } else {
+            const targetIssueId = watchdog.entityId ? BigInt(watchdog.entityId) : entry.fkIssue;
+            await tx.issue.update({
+              where: { id: targetIssueId },
+              data,
+            });
+          }
+        } else if (watchdog.kind === "missing") {
+          const clearData = {
+            wikiPageId: null,
+            wikiTitle: null,
+            wikiRevId: null,
+            wikiCheckedAt: now,
+          };
+          if (watchdog.entityType === "SERIES" && watchdog.entityId) {
+            await tx.series.update({
+              where: { id: BigInt(watchdog.entityId) },
+              data: clearData,
+            });
+          } else {
+            const targetIssueId = watchdog.entityId ? BigInt(watchdog.entityId) : entry.fkIssue;
+            await tx.issue.update({
+              where: { id: targetIssueId },
+              data: clearData,
+            });
+          }
+        }
+
+        await tx.changeRequest.delete({
+          where: { id: entry.id },
+        });
+      });
+
+      return success({ id: String(entry.id), kind: watchdog.kind, accepted: true });
+    }
+
     const parsed = parseChangeRequestPayload(entry.changeRequest);
     if (!parsed.issue || !parsed.item) {
       throw new Error("Change Request enthält keine gültigen Issue-Daten");
     }
 
+    const currentSnapshot = await readCurrentIssueSnapshotForChangeRequest(
+      entry.fkIssue,
+      parsed.item.variantId,
+      parsed.item.format,
+      parsed.item.variant
+    );
+
+    const mergedItem = currentSnapshot
+      ? mergeChangeRequestPatch(currentSnapshot, parsed.item)
+      : parsed.item;
+
     const itemToEdit = {
-      ...parsed.item,
+      ...mergedItem,
       id: parsed.item.id ?? parsed.issue.id ?? String(entry.fkIssue),
     };
 
@@ -112,6 +240,49 @@ export async function acceptChangeRequestById(id: unknown) {
     });
 
     return updatedIssueResult;
+  } catch (error) {
+    return failure(error as Error);
+  }
+}
+
+export async function acceptChangeRequestsBulk(params: {
+  ids?: unknown[];
+  category?: ChangeRequestCategory;
+}): Promise<Result<{ acceptedCount: number; failedCount: number }>> {
+  try {
+    let targetIds: number[] = [];
+
+    if (Array.isArray(params.ids) && params.ids.length > 0) {
+      targetIds = params.ids
+        .map((val) => Number(val))
+        .filter((num) => Number.isFinite(num) && Math.trunc(num) > 0)
+        .map((num) => Math.trunc(num));
+    } else if (params.category) {
+      const rows = await prisma.changeRequest.findMany({
+        select: { id: true, type: true, changeRequest: true },
+      });
+      targetIds = rows
+        .filter(
+          (row) =>
+            classifyChangeRequest({ type: row.type, changeRequest: row.changeRequest }) ===
+            params.category
+        )
+        .map((row) => row.id);
+    }
+
+    let acceptedCount = 0;
+    let failedCount = 0;
+
+    for (const id of targetIds) {
+      const res = await acceptChangeRequestById(id);
+      if (res.success) {
+        acceptedCount += 1;
+      } else {
+        failedCount += 1;
+      }
+    }
+
+    return success({ acceptedCount, failedCount });
   } catch (error) {
     return failure(error as Error);
   }

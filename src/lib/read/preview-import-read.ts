@@ -14,8 +14,13 @@ export async function readPreviewImportQueue() {
 
 export async function readHasActivePreviewImportQueue() {
   const staged = await readStagedPreviewImport();
-  if (staged && staged.status !== "DISCARDED") {
-    return true;
+  if (staged && staged.status !== "DISCARDED" && staged.status !== "COMMITTED") {
+    const hasActionableMarvelDrafts = staged.drafts.some(
+      (d) => d.inScope && (d.status === "READY" || d.status === "NEW_SERIES")
+    );
+    if (hasActionableMarvelDrafts) {
+      return true;
+    }
   }
   return hasActivePreviewImportQueue();
 }

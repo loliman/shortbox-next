@@ -243,11 +243,7 @@ export function AuthActionGroup(props: Readonly<AuthActionGroupProps & { flavor?
               aria-label="Change Requests"
               onClick={() => props.onNavigate("/admin/change-requests")}
             >
-              {hasChangeRequests ? (
-                <AppBugIcon flavor={flavor} sx={{ color: "common.white" }} />
-              ) : (
-                <AppBugIcon flavor={flavor} />
-              )}
+              <AppBugIcon flavor={flavor} />
             </IconButton>
           </Badge>
         </Tooltip>

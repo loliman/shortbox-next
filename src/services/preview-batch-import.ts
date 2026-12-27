@@ -275,6 +275,23 @@ export async function toggleStagedPreviewDraftSelection(
   return staged;
 }
 
+export async function setStagedPreviewDraftsSelection(
+  draftIds: string[],
+  selected: boolean
+): Promise<StagedPreviewImport | null> {
+  const staged = await readStagedPreviewImport();
+  if (!staged) return null;
+
+  const idSet = new Set(draftIds);
+  for (const draft of staged.drafts) {
+    if (idSet.has(draft.id) && draft.status !== "COMMITTED") {
+      draft.selected = selected;
+    }
+  }
+  await saveStagedPreviewImport(staged);
+  return staged;
+}
+
 export async function updateStagedPreviewDraftValues(
   draftId: string,
   values: Partial<PreviewImportDraft["values"]>

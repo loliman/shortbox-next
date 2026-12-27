@@ -6,11 +6,13 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import { Form, Formik } from "formik";
 import QueryResult from "../generic/QueryResult";
 import { generateSeoUrl } from "../../lib/routes/hierarchy";
 import { mapIssueToEditorDefaultValues } from "../restricted/editor/issue-editor/defaultValues";
 import { buildIssueMutationVariables } from "../restricted/editor/issue-editor/payload";
+import { computeIssueFieldDiffs, computeIssuePatch } from "../../services/change-request-service";
 import IssueEditorFormContent from "../restricted/editor/issue-editor/IssueEditorFormContent";
 import type { SelectedRoot } from "../../types/domain";
 import type { IssueEditorFormValues } from "../restricted/editor/issue-editor/types";
@@ -46,6 +48,7 @@ function IssueReportView(props: Readonly<IssueReportProps>) {
   const loading = false;
   const error = null;
   const issueDetails = props.initialIssue ?? null;
+  const [note, setNote] = React.useState("");
 
   return (
     (() => {
@@ -66,6 +69,12 @@ function IssueReportView(props: Readonly<IssueReportProps>) {
         mapIssueToEditorDefaultValues(issueDetails, false),
         issueDetails
       );
+      const issueId = readTextValue(issueDetails.id);
+      const baselineItem = buildIssueMutationVariables(
+        defaultValues,
+        true,
+        issueId
+      ).item as Record<string, unknown>;
       const fallbackUrl = generateSeoUrl(selected, Boolean(selected.us));
 
       return (
@@ -79,15 +88,27 @@ function IssueReportView(props: Readonly<IssueReportProps>) {
               const payload = buildIssueMutationVariables(
                 sanitizedValues,
                 true,
-                readTextValue(issueDetails.id)
+                issueId
               );
+              const submittedItem = payload.item as Record<string, unknown>;
+              const patchItem = computeIssuePatch(baselineItem, submittedItem);
+              const diffs = computeIssueFieldDiffs(baselineItem, submittedItem, props.us);
+              const trimmedNote = note.trim();
+
+              if (diffs.length === 0 && trimmedNote.length === 0) {
+                enqueueSnackbar("Bitte ändere mindestens ein Feld oder gib einen Hinweis ein.", {
+                  variant: "warning",
+                });
+                return;
+              }
 
               await mutationRequest({
                 url: "/api/change-requests",
                 method: "POST",
                 body: {
-                  issue: { id: readTextValue(issueDetails.id) },
-                  item: payload.item,
+                  issue: { id: issueId },
+                  item: patchItem,
+                  ...(trimmedNote ? { note: trimmedNote } : {}),
                 },
               });
 
@@ -138,7 +159,22 @@ function IssueReportView(props: Readonly<IssueReportProps>) {
                 }}
                 onCancel={() => router.back()}
                 onSubmitMode={() => submitForm()}
-                notice={<Alert severity="info">{REPORT_NOTICE}</Alert>}
+                notice={
+                  <Stack spacing={1.5}>
+                    <Alert severity="info">{REPORT_NOTICE}</Alert>
+                    <TextField
+                      label="Hinweis / Quelle (optional)"
+                      placeholder="z. B. Korrektur laut Impressum, Panini-Vorschau oder GCD-Link..."
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      multiline
+                      minRows={2}
+                      maxRows={4}
+                      fullWidth
+                      size="small"
+                    />
+                  </Stack>
+                }
                 actions={
                   <IssueReportActions
                     isSubmitting={isSubmitting}

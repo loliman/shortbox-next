@@ -1,18 +1,19 @@
 import WorkspacePageShell from "@/src/components/app-shell/WorkspacePageShell";
 import ChangeRequests from "@/src/components/admin/ChangeRequests";
-import { countChangeRequests, readChangeRequests } from "@/src/lib/read/issue-read";
+import { readChangeRequestsPage } from "@/src/lib/read/change-requests-read";
 import { resolveWorkspacePage } from "@/src/lib/routes/app-page";
 import { requirePageAdminSession } from "@/src/lib/server/guards";
 
 export default async function ChangeRequestsPage() {
-  const [session, page, initialItems, changeRequestsCount] = await Promise.all([
+  const [session, page, initialPage] = await Promise.all([
     requirePageAdminSession(),
     resolveWorkspacePage({ us: false, session: "admin" }),
-    readChangeRequests({
+    readChangeRequestsPage({
+      page: 1,
+      pageSize: 25,
       order: "createdAt",
       direction: "asc",
     }),
-    countChangeRequests().catch(() => 0),
   ]);
 
   return (
@@ -22,7 +23,7 @@ export default async function ChangeRequestsPage() {
       us={page.us}
       query={page.query}
       session={session}
-      changeRequestsCount={changeRequestsCount}
+      changeRequestsCount={initialPage.totalCount}
     >
       <ChangeRequests
         selected={page.selected}
@@ -30,8 +31,8 @@ export default async function ChangeRequestsPage() {
         us={page.us}
         session={session}
         query={page.query}
-        initialItems={initialItems}
-        changeRequestsCount={changeRequestsCount}
+        initialPage={initialPage}
+        changeRequestsCount={initialPage.totalCount}
       />
     </WorkspacePageShell>
   );

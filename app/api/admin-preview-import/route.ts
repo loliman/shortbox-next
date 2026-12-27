@@ -9,6 +9,7 @@ import {
 import { runCheckPaniniPreviewPipeline } from "@/src/services/preview-auto-pipeline";
 import { commitStagedPreviewImport } from "@/src/services/preview-batch-commit";
 import {
+  setStagedPreviewDraftsSelection,
   toggleStagedPreviewDraftSelection,
   updateStagedPreviewDraftValues,
   stageUploadedPreviewPdf,
@@ -36,10 +37,11 @@ export async function POST(request: NextRequest) {
 
   if (contentType.includes("application/json")) {
     const body = (await request.json().catch(() => ({}))) as {
-      action?: "trigger-check" | "commit" | "discard" | "toggle-draft" | "update-draft";
+      action?: "trigger-check" | "commit" | "discard" | "toggle-draft" | "set-selection" | "update-draft";
       force?: boolean;
       approvedDraftIds?: string[];
       draftId?: string;
+      draftIds?: string[];
       selected?: boolean;
       values?: Partial<PreviewImportDraft["values"]>;
     };
@@ -76,6 +78,14 @@ export async function POST(request: NextRequest) {
 
     if (body.action === "toggle-draft" && body.draftId) {
       const staged = await toggleStagedPreviewDraftSelection(body.draftId, body.selected);
+      if (!staged) {
+        return NextResponse.json({ error: "Kein Import gefunden" }, { status: 404 });
+      }
+      return NextResponse.json({ staged }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (body.action === "set-selection" && Array.isArray(body.draftIds)) {
+      const staged = await setStagedPreviewDraftsSelection(body.draftIds, Boolean(body.selected));
       if (!staged) {
         return NextResponse.json({ error: "Kein Import gefunden" }, { status: 404 });
       }

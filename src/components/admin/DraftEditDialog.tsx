@@ -192,7 +192,7 @@ export function DraftEditDialog({
                 isDesktop={true}
                 id={draft?.issueCode}
                 session={session}
-                header={dialogTitle}
+                header=""
                 submitLabel="Entwurf speichern"
                 isSubmitting={isSubmitting}
                 setFieldValue={setFieldValue}

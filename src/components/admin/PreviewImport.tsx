@@ -9,8 +9,14 @@ import CardHeader from "@mui/material/CardHeader";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
@@ -21,21 +27,46 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Tabs from "@mui/material/Tabs";
+import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import SearchIcon from "@mui/icons-material/Search";
 import { useRouter } from "next/navigation";
 import { mutationRequest } from "../../lib/client/mutation-request";
 import { useSnackbarBridge } from "../generic/useSnackbarBridge";
 import { DraftEditDialog } from "./DraftEditDialog";
-import type { ActivePreviewImportQueue, StagedPreviewDraft, StagedPreviewImport } from "../../types/preview-import";
+import type {
+  ActivePreviewImportQueue,
+  StagedPreviewDraft,
+  StagedPreviewImport,
+} from "../../types/preview-import";
 import type { IssueEditorFormValues } from "../restricted/editor/issue-editor/types";
 import type { SessionData } from "../../types/session";
+
+type StatusFilter = "ALL" | "READY" | "NEW_SERIES" | "DUPLICATE" | "COMMITTED";
 
 interface PreviewImportProps {
   initialQueue?: ActivePreviewImportQueue | null;
   stagedImport?: StagedPreviewImport | null;
   session?: SessionData | null;
+}
+
+function formatGermanDate(value?: string | null): string {
+  if (!value) return "Unbekannt";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (match) {
+    if (value.trim() === "1900-01-01") return "Unbekannt";
+    return `${match[3]}.${match[2]}.${match[1]}`;
+  }
+  return value;
+}
+
+function formatGermanPrice(value?: string | number | null): string {
+  if (value === null || value === undefined || value === "") return "";
+  const num = Number(String(value).replace(",", "."));
+  if (!Number.isFinite(num) || num <= 0) return "";
+  return `${num.toFixed(2).replace(".", ",")} €`;
 }
 
 export default function PreviewImport(props: Readonly<PreviewImportProps>) {
@@ -46,10 +77,12 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
   const [loading, setLoading] = React.useState(false);
   const [committing, setCommitting] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<"inScope" | "outOfScope">("inScope");
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("ALL");
+  const [searchQuery, setSearchQuery] = React.useState("");
   const [editingDraft, setEditingDraft] = React.useState<StagedPreviewDraft | null>(null);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = React.useState(false);
   const [uploadFile, setUploadFile] = React.useState<File | null>(null);
 
-  // Sync props if changed
   React.useEffect(() => {
     if (props.stagedImport) {
       setStaged(props.stagedImport);
@@ -131,6 +164,7 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
   };
 
   const onDiscard = async () => {
+    setConfirmDiscardOpen(false);
     setLoading(true);
     try {
       await mutationRequest<{ success?: boolean }>({
@@ -151,30 +185,107 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
 
   const onToggleDraft = async (draftId: string) => {
     if (!staged) return;
+    const target = staged.drafts.find((d) => d.id === draftId);
+    const nextSelected = target ? !target.selected : true;
+
     const nextDrafts = staged.drafts.map((d) =>
-      d.id === draftId ? { ...d, selected: !d.selected } : d
+      d.id === draftId ? { ...d, selected: nextSelected } : d
     );
     setStaged({ ...staged, drafts: nextDrafts });
 
-    // Inform server in background
-    fetch("/api/admin-preview-import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "toggle-draft", draftId }),
-    }).catch(() => {});
+    try {
+      await mutationRequest({
+        url: "/api/admin-preview-import",
+        method: "POST",
+        body: { action: "toggle-draft", draftId, selected: nextSelected },
+      });
+    } catch {
+      // Revert optimistic toggle if server sync fails
+      setStaged(staged);
+      snackbar.enqueueSnackbar("Auswahl konnte nicht gespeichert werden.", { variant: "error" });
+    }
   };
 
-  const onSelectAllVisible = (select: boolean) => {
-    if (!staged) return;
-    const selectableIds = new Set(
-      filteredDrafts
-        .filter((d) => d.status !== "COMMITTED" && d.status !== "DUPLICATE")
-        .map((d) => d.id)
-    );
+  const inScopeDrafts = React.useMemo(
+    () => staged?.drafts.filter((d) => d.inScope) ?? [],
+    [staged?.drafts]
+  );
+  const outOfScopeDrafts = React.useMemo(
+    () => staged?.drafts.filter((d) => !d.inScope) ?? [],
+    [staged?.drafts]
+  );
+  const tabDrafts = activeTab === "inScope" ? inScopeDrafts : outOfScopeDrafts;
+
+  const tabCounts = React.useMemo(() => {
+    let committed = 0;
+    let ready = 0;
+    let newSeries = 0;
+    let duplicate = 0;
+
+    for (const d of tabDrafts) {
+      if (d.status === "COMMITTED") committed += 1;
+      else if (d.status === "READY") ready += 1;
+      else if (d.status === "NEW_SERIES") newSeries += 1;
+      else if (d.status === "DUPLICATE") duplicate += 1;
+    }
+
+    return {
+      all: tabDrafts.length,
+      committed,
+      ready,
+      newSeries,
+      duplicate,
+    };
+  }, [tabDrafts]);
+
+  const filteredDrafts = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tabDrafts.filter((d) => {
+      if (statusFilter !== "ALL" && d.status !== statusFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        d.issue.title,
+        d.series.title,
+        d.series.publisherName,
+        d.issue.number,
+        d.issue.variant,
+        d.issueCode,
+        d.issue.storiesSummary,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [searchQuery, statusFilter, tabDrafts]);
+
+  const selectableDrafts = React.useMemo(
+    () => filteredDrafts.filter((d) => d.status !== "COMMITTED" && d.status !== "DUPLICATE"),
+    [filteredDrafts]
+  );
+
+  const onSelectAllVisible = async (select: boolean) => {
+    if (!staged || selectableDrafts.length === 0) return;
+    const selectableIds = selectableDrafts.map((d) => d.id);
+    const selectableIdSet = new Set(selectableIds);
+
     const nextDrafts = staged.drafts.map((d) =>
-      selectableIds.has(d.id) ? { ...d, selected: select } : d
+      selectableIdSet.has(d.id) ? { ...d, selected: select } : d
     );
     setStaged({ ...staged, drafts: nextDrafts });
+
+    try {
+      await mutationRequest({
+        url: "/api/admin-preview-import",
+        method: "POST",
+        body: { action: "set-selection", draftIds: selectableIds, selected: select },
+      });
+    } catch {
+      setStaged(staged);
+      snackbar.enqueueSnackbar("Massenauswahl konnte nicht gespeichert werden.", {
+        variant: "error",
+      });
+    }
   };
 
   const onSaveDraft = async (draftId: string, updatedValues: Partial<IssueEditorFormValues>) => {
@@ -241,16 +352,7 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
     }
   };
 
-  // Filter drafts for current tab
-  const inScopeDrafts = staged?.drafts.filter((d) => d.inScope) ?? [];
-  const outOfScopeDrafts = staged?.drafts.filter((d) => !d.inScope) ?? [];
-  const filteredDrafts = activeTab === "inScope" ? inScopeDrafts : outOfScopeDrafts;
-
-  const selectableDrafts = filteredDrafts.filter(
-    (d) => d.status !== "COMMITTED" && d.status !== "DUPLICATE"
-  );
   const selectedCount = staged?.drafts.filter((d) => d.selected && d.status !== "COMMITTED").length ?? 0;
-  const committedCount = staged?.drafts.filter((d) => d.status === "COMMITTED").length ?? 0;
 
   // View 1: Staged Preview is loaded
   if (staged && staged.status !== "DISCARDED") {
@@ -266,7 +368,13 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
                 color="inherit"
                 size="small"
                 disabled={loading || committing}
-                onClick={onDiscard}
+                onClick={() => {
+                  if (staged.status === "COMMITTED") {
+                    void onDiscard();
+                  } else {
+                    setConfirmDiscardOpen(true);
+                  }
+                }}
               >
                 {staged.status === "COMMITTED" ? "Abschließen" : "Verwerfen"}
               </Button>
@@ -292,16 +400,19 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
               </Alert>
             )}
 
-            {/* Status chips & Filter tabs */}
+            {/* Tabs + Search */}
             <Stack
-              direction={{ xs: "column", sm: "row" }}
+              direction={{ xs: "column", md: "row" }}
               justifyContent="space-between"
-              alignItems={{ xs: "flex-start", sm: "center" }}
+              alignItems={{ xs: "stretch", md: "center" }}
               spacing={1.5}
             >
               <Tabs
                 value={activeTab}
-                onChange={(_, val) => setActiveTab(val)}
+                onChange={(_, val) => {
+                  setActiveTab(val);
+                  setStatusFilter("ALL");
+                }}
               >
                 <Tab
                   value="inScope"
@@ -315,42 +426,101 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
                 />
               </Tabs>
 
+              <TextField
+                size="small"
+                placeholder="Suche nach Titel, Serie, Bestellcode..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                sx={{ minWidth: { md: 280 } }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon fontSize="small" />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+            </Stack>
+
+            {/* Interactive Filter Chips & Bulk Selection */}
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              justifyContent="space-between"
+              alignItems={{ xs: "flex-start", sm: "center" }}
+              spacing={1}
+            >
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
-                {committedCount > 0 && (
+                <Chip
+                  label={`Alle (${tabCounts.all})`}
+                  size="small"
+                  clickable
+                  color={statusFilter === "ALL" ? "primary" : "default"}
+                  variant={statusFilter === "ALL" ? "filled" : "outlined"}
+                  onClick={() => setStatusFilter("ALL")}
+                />
+                {tabCounts.committed > 0 && (
                   <Chip
-                    label={`${committedCount} Importiert`}
+                    label={`${tabCounts.committed} Importiert`}
                     color="success"
                     size="small"
+                    clickable
+                    variant={statusFilter === "COMMITTED" ? "filled" : "outlined"}
+                    onClick={() =>
+                      setStatusFilter((prev) => (prev === "COMMITTED" ? "ALL" : "COMMITTED"))
+                    }
                   />
                 )}
                 <Chip
-                  label={`${staged.readyCount} Bereit`}
+                  label={`${tabCounts.ready} Bereit`}
                   color="success"
                   size="small"
-                  variant="outlined"
+                  clickable
+                  variant={statusFilter === "READY" ? "filled" : "outlined"}
+                  onClick={() => setStatusFilter((prev) => (prev === "READY" ? "ALL" : "READY"))}
                 />
                 <Chip
-                  label={`${staged.newSeriesCount} Neue Serien`}
+                  label={`${tabCounts.newSeries} Neue Serien`}
                   color="warning"
                   size="small"
-                  variant="outlined"
+                  clickable
+                  variant={statusFilter === "NEW_SERIES" ? "filled" : "outlined"}
+                  onClick={() =>
+                    setStatusFilter((prev) => (prev === "NEW_SERIES" ? "ALL" : "NEW_SERIES"))
+                  }
                 />
-                {staged.duplicateCount > 0 && (
+                {tabCounts.duplicate > 0 && (
                   <Chip
-                    label={`${staged.duplicateCount} Bereits vorhanden`}
+                    label={`${tabCounts.duplicate} Bereits vorhanden`}
                     size="small"
-                    variant="outlined"
+                    clickable
+                    color={statusFilter === "DUPLICATE" ? "primary" : "default"}
+                    variant={statusFilter === "DUPLICATE" ? "filled" : "outlined"}
+                    onClick={() =>
+                      setStatusFilter((prev) => (prev === "DUPLICATE" ? "ALL" : "DUPLICATE"))
+                    }
                   />
                 )}
-                <Box sx={{ ml: 1 }}>
-                  <Button size="small" onClick={() => onSelectAllVisible(true)}>
-                    Alle wählen
-                  </Button>
-                  <Button size="small" color="inherit" onClick={() => onSelectAllVisible(false)}>
-                    Keine
-                  </Button>
-                </Box>
               </Stack>
+
+              <Box>
+                <Button
+                  size="small"
+                  disabled={selectableDrafts.length === 0}
+                  onClick={() => void onSelectAllVisible(true)}
+                >
+                  Alle wählen
+                </Button>
+                <Button
+                  size="small"
+                  color="inherit"
+                  disabled={selectableDrafts.length === 0}
+                  onClick={() => void onSelectAllVisible(false)}
+                >
+                  Keine
+                </Button>
+              </Box>
             </Stack>
 
             {/* Review Table */}
@@ -370,124 +540,147 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
                           selectableDrafts.some((d) => d.selected) &&
                           !selectableDrafts.every((d) => d.selected)
                         }
-                        onChange={(e) => onSelectAllVisible(e.target.checked)}
+                        onChange={(e) => void onSelectAllVisible(e.target.checked)}
                       />
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
+                    <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>Status</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Ausgabe</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Serie & Verlag</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Format / Datum</TableCell>
+                    <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>Format / Datum</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Enthaltene US-Stories</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Bestellcode</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600 }}>Aktion</TableCell>
+                    <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>Bestellcode</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                      Aktion
+                    </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {filteredDrafts.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={8} align="center" sx={{ py: 3, color: "text.secondary" }}>
-                        Keine Einträge vorhanden.
+                        Keine Einträge für den aktuellen Filter vorhanden.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredDrafts.map((draft) => (
-                      <TableRow
-                        key={draft.id}
-                        hover
-                        selected={draft.selected}
-                        sx={{
-                          opacity: draft.status === "COMMITTED" ? 0.65 : draft.status === "DUPLICATE" ? 0.5 : 1,
-                          backgroundColor: draft.status === "COMMITTED" ? "action.hover" : undefined,
-                        }}
-                      >
-                        <TableCell padding="checkbox">
-                          <Checkbox
-                            size="small"
-                            checked={draft.selected}
-                            disabled={draft.status === "COMMITTED"}
-                            onChange={() => onToggleDraft(draft.id)}
-                          />
-                        </TableCell>
+                    filteredDrafts.map((draft) => {
+                      const priceText = formatGermanPrice(draft.issue.price);
+                      const storyLabel =
+                        draft.isVariant && draft.issue.storiesCount === 0
+                          ? "Vererbt (Variant)"
+                          : draft.issue.storiesSummary || `${draft.issue.storiesCount} Story(s)`;
 
-                        <TableCell>
-                          {draft.status === "COMMITTED" && (
-                            <Tooltip title={draft.statusMessage || "Bereits in Datenbank importiert"}>
-                              <Chip label="Importiert" color="success" size="small" />
-                            </Tooltip>
-                          )}
-                          {draft.status === "READY" && (
-                            <Chip label="Bereit" color="success" size="small" variant="outlined" />
-                          )}
-                          {draft.status === "NEW_SERIES" && (
-                            <Tooltip title="Serie wird beim Import neu angelegt">
-                              <Chip label="Neue Serie" color="warning" size="small" variant="outlined" />
-                            </Tooltip>
-                          )}
-                          {draft.status === "DUPLICATE" && (
-                            <Tooltip title={draft.statusMessage || "Bereits in Datenbank vorhanden"}>
-                              <Chip label="In DB" size="small" variant="outlined" />
-                            </Tooltip>
-                          )}
-                          {draft.isVariant && (
-                            <Chip label="Variant" size="small" sx={{ ml: 0.5 }} />
-                          )}
-                        </TableCell>
+                      return (
+                        <TableRow
+                          key={draft.id}
+                          hover
+                          selected={draft.selected}
+                          sx={{
+                            opacity:
+                              draft.status === "COMMITTED"
+                                ? 0.65
+                                : draft.status === "DUPLICATE"
+                                  ? 0.55
+                                  : 1,
+                            backgroundColor:
+                              draft.status === "COMMITTED" ? "action.hover" : undefined,
+                          }}
+                        >
+                          <TableCell padding="checkbox">
+                            <Checkbox
+                              size="small"
+                              checked={draft.selected}
+                              disabled={draft.status === "COMMITTED"}
+                              onChange={() => void onToggleDraft(draft.id)}
+                            />
+                          </TableCell>
 
-                        <TableCell>
-                          <Typography variant="body2" fontWeight={600}>
-                            {draft.issue.title || draft.series.title} #{draft.issue.number}
-                          </Typography>
-                          {draft.issue.variant && (
-                            <Typography variant="caption" color="text.secondary" display="block">
-                              {draft.issue.variant}
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            {draft.status === "COMMITTED" && (
+                              <Tooltip title={draft.statusMessage || "Bereits in Datenbank importiert"}>
+                                <Chip label="Importiert" color="success" size="small" />
+                              </Tooltip>
+                            )}
+                            {draft.status === "READY" && (
+                              <Chip label="Bereit" color="success" size="small" variant="outlined" />
+                            )}
+                            {draft.status === "NEW_SERIES" && (
+                              <Tooltip title="Serie wird beim Import neu angelegt">
+                                <Chip
+                                  label="Neue Serie"
+                                  color="warning"
+                                  size="small"
+                                  variant="outlined"
+                                />
+                              </Tooltip>
+                            )}
+                            {draft.status === "DUPLICATE" && (
+                              <Tooltip title={draft.statusMessage || "Bereits in Datenbank vorhanden"}>
+                                <Chip label="In DB" size="small" variant="outlined" />
+                              </Tooltip>
+                            )}
+                            {draft.isVariant && (
+                              <Chip label="Variant" size="small" sx={{ ml: 0.5 }} />
+                            )}
+                          </TableCell>
+
+                          <TableCell sx={{ maxWidth: 220 }}>
+                            <Typography variant="body2" fontWeight={600} noWrap title={`${draft.issue.title || draft.series.title} #${draft.issue.number}`}>
+                              {draft.issue.title || draft.series.title} #{draft.issue.number}
                             </Typography>
-                          )}
-                        </TableCell>
+                            {draft.issue.variant && (
+                              <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                                {draft.issue.variant}
+                              </Typography>
+                            )}
+                          </TableCell>
 
-                        <TableCell>
-                          <Typography variant="body2">{draft.series.title}</Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {draft.series.publisherName} (Vol. {draft.series.volume})
-                          </Typography>
-                        </TableCell>
+                          <TableCell sx={{ maxWidth: 200 }}>
+                            <Typography variant="body2" noWrap title={draft.series.title}>
+                              {draft.series.title}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                              {draft.series.publisherName} (Vol. {draft.series.volume})
+                            </Typography>
+                          </TableCell>
 
-                        <TableCell>
-                          <Typography variant="body2">
-                            {draft.issue.format || "Softcover"}
-                            {draft.issue.price ? ` • ${draft.issue.price} €` : ""}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            {draft.issue.releasedate || "Unbekannt"}
-                          </Typography>
-                        </TableCell>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            <Typography variant="body2">
+                              {draft.issue.format || "Softcover"}
+                              {priceText ? ` • ${priceText}` : ""}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              {formatGermanDate(draft.issue.releasedate)}
+                            </Typography>
+                          </TableCell>
 
-                        <TableCell sx={{ maxWidth: 280 }}>
-                          <Typography variant="body2" noWrap title={draft.issue.storiesSummary}>
-                            {draft.issue.storiesSummary || `${draft.issue.storiesCount} Story(s)`}
-                          </Typography>
-                        </TableCell>
+                          <TableCell sx={{ maxWidth: 220 }}>
+                            <Typography variant="body2" noWrap title={storyLabel}>
+                              {storyLabel}
+                            </Typography>
+                          </TableCell>
 
-                        <TableCell>
-                          <Typography variant="caption" fontFamily="monospace">
-                            {draft.issueCode || "-"}
-                          </Typography>
-                        </TableCell>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            <Typography variant="caption" fontFamily="monospace">
+                              {draft.issueCode || "-"}
+                            </Typography>
+                          </TableCell>
 
-                        <TableCell align="right">
-                          <Tooltip title="Eintrag bearbeiten">
-                            <span>
-                              <IconButton
-                                size="small"
-                                onClick={() => setEditingDraft(draft)}
-                                color="primary"
-                              >
-                                <EditOutlinedIcon fontSize="small" />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                        </TableCell>
-                      </TableRow>
-                    ))
+                          <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                            <Tooltip title="Eintrag bearbeiten">
+                              <span>
+                                <IconButton
+                                  size="small"
+                                  onClick={() => setEditingDraft(draft)}
+                                  color="primary"
+                                >
+                                  <EditOutlinedIcon fontSize="small" />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
                   )}
                 </TableBody>
               </Table>
@@ -495,7 +688,6 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
           </Stack>
         </CardContent>
 
-        {/* Draft Edit Dialog */}
         <DraftEditDialog
           open={Boolean(editingDraft)}
           draft={editingDraft}
@@ -503,6 +695,21 @@ export default function PreviewImport(props: Readonly<PreviewImportProps>) {
           onClose={() => setEditingDraft(null)}
           onSave={onSaveDraft}
         />
+
+        <Dialog open={confirmDiscardOpen} onClose={() => setConfirmDiscardOpen(false)}>
+          <DialogTitle>Import-Vorschau verwerfen?</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              Die aktuell vorbereitete Vorschau („{staged.title}“) wird verworfen und aus der Review-Queue entfernt.
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setConfirmDiscardOpen(false)}>Abbrechen</Button>
+            <Button color="error" variant="contained" onClick={() => void onDiscard()}>
+              Verwerfen
+            </Button>
+          </DialogActions>
+        </Dialog>
       </>
     );
   }
