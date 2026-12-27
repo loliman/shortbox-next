@@ -142,6 +142,7 @@ model Story {
   reprintedBy            Story[]           @relation("StoryReprint")
   appearances            StoryAppearance[]
   individuals            StoryIndividual[]
+  readingOrderEntries    ReadingOrderEntry[]
 
   @@index([fkIssue, number, id], map: "idx_story_fk_issue_number_id")
   @@index([fkParent], map: "idx_story_fk_parent")
@@ -211,6 +212,7 @@ model Issue {
   bundleParents      IssueBundleItem[]   @relation("BundleParents")
   containedInBundles IssueBundleItem[]   @relation("BundleContainedIssue")
   curationCandidates CurationCandidate[]
+  readingOrderEntries ReadingOrderEntry[]
 
   @@unique([fkSeries, number], map: "uq_issue_series_number")
   @@index([fkSeries], map: "idx_issue_fk_series")
@@ -374,12 +376,13 @@ model Appearance {
 }
 
 model Arc {
-  id        BigInt     @id @default(autoincrement()) @db.BigInt
-  title     String     @default("") @db.VarChar(255)
-  type      String     @default("") @db.VarChar(255)
-  createdAt DateTime   @map("createdat") @db.Timestamptz(6)
-  updatedAt DateTime   @map("updatedat") @db.Timestamptz(6)
-  issues    IssueArc[]
+  id            BigInt         @id @default(autoincrement()) @db.BigInt
+  title         String         @default("") @db.VarChar(255)
+  type          String         @default("") @db.VarChar(255)
+  createdAt     DateTime       @map("createdat") @db.Timestamptz(6)
+  updatedAt     DateTime       @map("updatedat") @db.Timestamptz(6)
+  issues        IssueArc[]
+  readingOrders ReadingOrder[]
 
   @@map("arc")
   @@schema("shortbox")
@@ -471,5 +474,45 @@ model ScrapeCache {
   cachedAt   DateTime @default(now()) @map("cached_at") @db.Timestamptz(6)
 
   @@map("scrape_cache")
+  @@schema("shortbox")
+}
+
+model ReadingOrder {
+  id          BigInt              @id @default(autoincrement()) @db.BigInt
+  title       String              @db.VarChar(255)
+  slug        String              @unique @db.VarChar(255)
+  description String              @default("") @db.Text
+  source      String              @default("") @db.VarChar(100)
+  sourceUrl   String?             @map("source_url") @db.VarChar(500)
+  fkArc       BigInt?             @map("fk_arc") @db.BigInt
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  arc     Arc?                @relation(fields: [fkArc], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  entries ReadingOrderEntry[]
+
+  @@index([fkArc], map: "idx_reading_order_fk_arc")
+  @@map("reading_order")
+  @@schema("shortbox")
+}
+
+model ReadingOrderEntry {
+  id             BigInt   @id @default(autoincrement()) @db.BigInt
+  fkReadingOrder BigInt   @map("fk_reading_order") @db.BigInt
+  fkIssue        BigInt   @map("fk_issue") @db.BigInt
+  fkStory        BigInt?  @map("fk_story") @db.BigInt
+  position       Int
+  note           String   @default("") @db.VarChar(255)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  readingOrder ReadingOrder @relation(fields: [fkReadingOrder], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  issue        Issue        @relation(fields: [fkIssue], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  story        Story?       @relation(fields: [fkStory], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([fkReadingOrder, position], map: "idx_reading_order_entry_order_pos")
+  @@index([fkIssue], map: "idx_reading_order_entry_fk_issue")
+  @@index([fkStory], map: "idx_reading_order_entry_fk_story")
+  @@map("reading_order_entry")
   @@schema("shortbox")
 }

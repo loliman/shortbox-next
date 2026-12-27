@@ -387,13 +387,96 @@ export async function readLastEditedIssues(
         take: Math.min((limit + 1) * 5, 250),
       });
 
-  const sortedRows = sortLastEditedRows(rows, normalizeSortField(order), normalizeSortDirection(direction));
+  const sortedRows =
+    sortField === "readingorder"
+      ? await sortRowsByReadingOrder(rows, filter, sortDirection)
+      : sortLastEditedRows(rows, normalizeSortField(order), normalizeSortDirection(direction));
   const pageRows = sortedRows.slice(0, limit + 1);
   const hasNextPage = pageRows.length > limit;
   const nodes = pageRows.slice(0, limit).map((row) => serializePreviewIssue(row));
   const connection = buildConnectionFromNodes(nodes);
   connection.pageInfo.hasNextPage = hasNextPage;
   return connection;
+}
+
+async function sortRowsByReadingOrder<
+  T extends Parameters<typeof sortLastEditedRows>[0][number] &
+    Parameters<typeof serializePreviewIssue>[0] & {
+      stories?: Array<{
+        partNumber?: number | null;
+        parent?: { issue?: { id: bigint } | null } | null;
+      }>;
+    },
+>(rows: T[], filter: Filter | undefined, direction: "asc" | "desc"): Promise<T[]> {
+  const firstArcTitle = Array.isArray(filter?.arcs)
+    ? normalizeText((filter.arcs[0] as { title?: unknown } | undefined)?.title)
+    : "";
+
+  if (!firstArcTitle || typeof prisma.readingOrder?.findFirst !== "function") {
+    return sortLastEditedRows(rows, "releasedate", direction) as T[];
+  }
+
+  const order = await prisma.readingOrder.findFirst({
+    where: {
+      OR: [
+        { title: { equals: firstArcTitle, mode: "insensitive" } },
+        { arc: { title: { equals: firstArcTitle, mode: "insensitive" } } },
+      ],
+    },
+    select: {
+      entries: {
+        orderBy: { position: "asc" },
+        select: { fkIssue: true, position: true },
+      },
+    },
+  });
+
+  if (!order || order.entries.length === 0) {
+    return sortLastEditedRows(rows, "releasedate", direction) as T[];
+  }
+
+  const posByUsIssueId = new Map<bigint, number>();
+  for (const entry of order.entries) {
+    if (!posByUsIssueId.has(entry.fkIssue)) {
+      posByUsIssueId.set(entry.fkIssue, entry.position);
+    }
+  }
+
+  const getRowSortKey = (row: T): { pos: number; part: number } => {
+    if (filter?.us) {
+      return {
+        pos: posByUsIssueId.get(row.id) ?? Number.MAX_SAFE_INTEGER,
+        part: 0,
+      };
+    }
+    let minPos = Number.MAX_SAFE_INTEGER;
+    let minPart = Number.MAX_SAFE_INTEGER;
+    for (const story of row.stories ?? []) {
+      const usIssueId = story.parent?.issue?.id;
+      if (!usIssueId) continue;
+      const pos = posByUsIssueId.get(usIssueId);
+      if (pos === undefined) continue;
+      const part = typeof story.partNumber === "number" && story.partNumber > 0 ? story.partNumber : 0;
+      if (pos < minPos || (pos === minPos && part < minPart)) {
+        minPos = pos;
+        minPart = part;
+      }
+    }
+    return { pos: minPos, part: minPos === Number.MAX_SAFE_INTEGER ? 0 : minPart };
+  };
+
+  const baseSorted = sortLastEditedRows(rows, "releasedate", direction) as T[];
+  return [...baseSorted].sort((a, b) => {
+    const keyA = getRowSortKey(a);
+    const keyB = getRowSortKey(b);
+    if (keyA.pos !== keyB.pos) {
+      return direction === "asc" ? keyA.pos - keyB.pos : keyB.pos - keyA.pos;
+    }
+    if (keyA.part !== keyB.part) {
+      return direction === "asc" ? keyA.part - keyB.part : keyB.part - keyA.part;
+    }
+    return 0;
+  });
 }
 
 export async function readIssueNavigationNodes(

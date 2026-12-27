@@ -7,7 +7,6 @@ import Box from "@mui/material/Box";
 import Collapse from "@mui/material/Collapse";
 import IconButton from "@mui/material/IconButton";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { StoryArcChips } from "../StoryArcChips";
 import { StoryPeopleSection } from "../sections/StoryPeopleSection";
 import { StoryAppearanceSection } from "../sections/StoryAppearanceSection";
 import { StoryIssueListItem } from "../StoryIssueListItem";
@@ -281,12 +280,10 @@ export function IssueDetailsUSStoryDetails(props: Readonly<IssueDetailsUSStoryDe
   const story = currentItem.parent ?? currentItem;
   const currentIssue = props.issue ?? currentItem.issue ?? story.issue ?? undefined;
   const us = Boolean(props.us);
-  const storyArcs = readStoryArcs(currentItem as StoryItemWithArcs);
   const reprints = Array.isArray(story?.reprints) ? story.reprints : [];
   const children = Array.isArray(currentItem.children) ? currentItem.children : [];
   const reprintOf = currentItem.reprintOf;
   const hasGermanPublished = children.length > 0;
-  const [containsExpanded, setContainsExpanded] = React.useState(true);
   const [germanPublishedExpanded, setGermanPublishedExpanded] = React.useState(true);
 
   return (
@@ -302,23 +299,6 @@ export function IssueDetailsUSStoryDetails(props: Readonly<IssueDetailsUSStoryDe
       }}
     >
       <Box>
-        {storyArcs.length > 0 ? (
-          <Box sx={{ mt: 0, pt: 0 }}>
-            <StoryCollapsibleHeader
-              label="Enthalten in"
-              expanded={containsExpanded}
-              collapseLabel="Enthalten in einklappen"
-              expandLabel="Enthalten in ausklappen"
-              onToggle={() => setContainsExpanded((prev) => !prev)}
-            />
-            <Collapse in={containsExpanded}>
-              <Box sx={{ mt: 1, minWidth: 0 }}>
-                <StoryArcChips arcs={storyArcs} us={us} inline />
-              </Box>
-            </Collapse>
-          </Box>
-        ) : null}
-
         <StoryReprintOfSection reprintOf={reprintOf} />
         <StoryReprintsSection reprints={reprints} />
         <StoryGermanPublishedSection

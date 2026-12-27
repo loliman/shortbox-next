@@ -363,18 +363,17 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
 
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key?.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key?.toLowerCase() === "k") {
         const targetEl = inputRef.current ?? normalInputRef.current;
         if (targetEl && targetEl.offsetParent !== null) {
           e.preventDefault();
-          targetEl.focus();
-          targetEl.select();
+          activateExpertMode();
         }
       }
     };
     globalThis.window?.addEventListener("keydown", handleShortcut);
     return () => globalThis.window?.removeEventListener("keydown", handleShortcut);
-  }, []);
+  }, [activateExpertMode]);
 
   useEffect(() => {
     if (ownProps.autoFocus) {
@@ -468,34 +467,31 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       top: 0,
       left: 0,
       right: 0,
-      borderRadius: 2.5,
-      border: focused || validationError ? "2px solid" : "1.5px solid",
+      borderRadius: focused ? "20px" : "9999px",
+      border: focused || validationError ? "1.5px solid" : "1px solid",
       borderColor: validationError
         ? theme.palette.error.main
         : focused
-          ? theme.palette.secondary.main
+          ? theme.palette.primary.main
           : isFilterActive
             ? alpha(theme.palette.primary.main, 0.7)
-            : theme.palette.mode === "dark"
-              ? "rgba(255, 255, 255, 0.35)"
-              : "rgba(0, 0, 0, 0.30)",
-      bgcolor: theme.vars?.palette.background.paper ?? theme.palette.background.paper,
-      color: "var(--shortbox-search-color)",
-      px: 1.25,
-      pt: focused ? "7px" : "6px",
-      pb: "6px",
+            : "rgba(0, 0, 0, 0.16)",
+      bgcolor: "#ffffff",
+      color: "var(--mui-palette-text-primary)",
+      px: 2,
+      pt: inContentGrid ? "10px" : focused ? "7px" : "6px",
+      pb: inContentGrid && !focused ? "10px" : "6px",
       display: "flex",
       flexDirection: "column" as const,
       gap: 0.75,
       boxShadow: validationError
-        ? `0 0 0 3px ${alpha(theme.palette.error.main, 0.22)}, 0 8px 28px ${alpha(theme.palette.common.black, 0.32)}`
+        ? `0 0 0 3px ${alpha(theme.palette.error.main, 0.18)}, 0 12px 32px ${alpha(theme.palette.common.black, 0.16)}`
         : focused
-          ? `0 0 0 3px ${alpha(theme.palette.secondary.main, 0.22)}, 0 8px 28px ${alpha(theme.palette.common.black, 0.32)}`
-          : "none",
-      transition: "box-shadow 200ms, border-color 180ms ease, transform 220ms ease",
+          ? `0 12px 32px ${alpha(theme.palette.common.black, 0.16)}`
+          : "0 2px 10px rgba(0, 0, 0, 0.06)",
+      transition: "box-shadow 200ms, border-color 180ms ease",
       cursor: "text",
-      transform: focused ? (compactLayout || inContentGrid ? "scale(1)" : "scale(1.1)") : "scale(1)",
-      transformOrigin: "top center",
+      transform: "none",
       "& input::placeholder": {
         color: "var(--shortbox-search-placeholder)",
         opacity: 1,
@@ -510,13 +506,20 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               : "rgba(0,0,0,0.32)",
       },
       ...theme.applyStyles("dark", {
+        bgcolor: "#1a1d24",
+        color: "#e8eaed",
         borderColor: validationError
           ? theme.palette.error.main
           : focused
-            ? theme.palette.secondary.main
+            ? theme.palette.primary.main
             : isFilterActive
-              ? alpha("#e5e7eb", 0.55)
-              : alpha(theme.palette.common.white, 0.34),
+              ? alpha(theme.palette.primary.main, 0.75)
+              : "rgba(255, 255, 255, 0.2)",
+        boxShadow: validationError
+          ? `0 0 0 3px ${alpha(theme.palette.error.main, 0.22)}, 0 16px 40px ${alpha(theme.palette.common.black, 0.55)}`
+          : focused
+            ? `0 16px 40px ${alpha(theme.palette.common.black, 0.55)}`
+            : "0 2px 10px rgba(0, 0, 0, 0.3)",
         "&:hover": {
           borderColor: validationError
             ? theme.palette.error.main

@@ -5,6 +5,7 @@ import type {
   CheckPaniniPreviewTaskPayload,
   CleanupTaskPayload,
   RebuildSearchIndexTaskPayload,
+  SyncReadingOrdersTaskPayload,
   UpdateDeSeriesGenresTaskPayload,
   UpdateStoryFiltersTaskPayload,
 } from "../types/admin-tasks";
@@ -16,6 +17,7 @@ export type {
   CheckPaniniPreviewTaskPayload,
   CleanupTaskPayload,
   RebuildSearchIndexTaskPayload,
+  SyncReadingOrdersTaskPayload,
   UpdateDeSeriesGenresTaskPayload,
   UpdateStoryFiltersTaskPayload,
 };
@@ -46,6 +48,11 @@ export const ADMIN_TASK_DEFINITIONS: AdminTaskDefinition[] = [
     label: "Check Panini Preview",
     description: "Prüft auf neue Panini Vorschauen, lädt diese im Hintergrund und bereitet den Marvel-Import vor.",
   },
+  {
+    name: "sync-reading-orders",
+    label: "Sync Reading Orders",
+    description: "Erzeugt Reading Orders aus den bestehenden Marvel-Wiki-Arcs und -Events in der Datenbank.",
+  },
 ];
 
 export const ADMIN_TASK_DEFINITION_BY_NAME: Record<AdminTaskName, AdminTaskDefinition> = {
@@ -54,6 +61,7 @@ export const ADMIN_TASK_DEFINITION_BY_NAME: Record<AdminTaskName, AdminTaskDefin
   "rebuild-search-index": ADMIN_TASK_DEFINITIONS[2],
   "update-de-series-genres": ADMIN_TASK_DEFINITIONS[3],
   "check-panini-preview": ADMIN_TASK_DEFINITIONS[4],
+  "sync-reading-orders": ADMIN_TASK_DEFINITIONS[5],
 };
 
 export const isAdminTaskName = (value: string): value is AdminTaskName =>

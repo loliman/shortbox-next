@@ -282,16 +282,13 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       if (isEditableTarget(event.target)) return;
 
-      event.preventDefault();
       if (compactLayout && !hideSearchBar) {
+        event.preventDefault();
         setMobileSearchOpen(true);
         globalThis.requestAnimationFrame(() => {
           focusQuickSearchInput();
         });
-        return;
       }
-
-      focusQuickSearchInput();
     };
 
     globalThis.addEventListener("keydown", handleShortcut);

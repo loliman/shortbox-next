@@ -18,6 +18,7 @@ const ALLOWED_LAST_EDITED_SORT_FIELDS = new Set([
   "title",
   "id",
   "releasedate",
+  "readingorder",
 ]);
 
 const ROMAN_NUMBER_PATTERN = /^(M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3}))$/i;

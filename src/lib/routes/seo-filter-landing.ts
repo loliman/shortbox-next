@@ -179,19 +179,29 @@ async function resolveArcLanding(input: ResolveInput, safeSlug: string) {
   const parsed = parseArcSlug(safeSlug);
   if (!parsed) return null;
 
-  const match = await findAutocompleteMatch<{ title?: string }>({
+  const fastMatch = await findAutocompleteMatch<{ title?: string }>({
     source: "arcs",
     variables: { pattern: parsed },
     matches: (entry) => generateArcSlug(readEntryTitle(entry)) === safeSlug,
   });
-  if (!match?.title) return null;
+
+  let matchedTitle = fastMatch?.title ?? null;
+  if (!matchedTitle) {
+    const allArcs = await prisma.arc.findMany({
+      select: { title: true },
+    });
+    const found = allArcs.find((arc) => generateArcSlug(arc.title) === safeSlug);
+    matchedTitle = found?.title ?? null;
+  }
+
+  if (!matchedTitle) return null;
 
   return makeResolved({
     us: input.us,
     kind: input.kind,
-    canonicalSlug: generateArcSlug(match.title),
-    entityLabel: match.title,
-    filterPayload: { arcs: [{ title: match.title }] },
+    canonicalSlug: generateArcSlug(matchedTitle),
+    entityLabel: matchedTitle,
+    filterPayload: { arcs: [{ title: matchedTitle }] },
   });
 }
 

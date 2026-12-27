@@ -828,13 +828,39 @@ function toIssueDetailsShape(
   };
 }
 
-function toIssueDetailsStoryShape(story: IssueDetailsStoryRecord) {
-  const mappedStory = toIssueStoryShape(story, true);
+function toIssueDetailsStoryShape(
+  story: IssueDetailsStoryRecord,
+  issueOverride?: Parameters<typeof toIssueStoryShape>[2] & {
+    arcs?: IssueDetailsArcJoinRecord[];
+  },
+  childrenOverride?: Parameters<typeof toIssueStoryShape>[3],
+) {
+  const mappedStory = toIssueStoryShape(story, true, issueOverride, childrenOverride);
+  const issueArcsSource = Array.isArray(issueOverride?.arcs) ? issueOverride.arcs : null;
 
-  if (!mappedStory.parent?.issue) return mappedStory;
+  const mappedIssue = mappedStory.issue
+    ? {
+        ...mappedStory.issue,
+        arcs: Array.isArray(issueArcsSource)
+          ? issueArcsSource.map((entry: IssueDetailsArcJoinRecord) => ({
+              id: serializeIssueId(entry.arc.id),
+              title: entry.arc.title || null,
+              type: entry.arc.type || null,
+            }))
+          : [],
+      }
+    : mappedStory.issue;
+
+  if (!mappedStory.parent?.issue) {
+    return {
+      ...mappedStory,
+      issue: mappedIssue,
+    };
+  }
 
   return {
     ...mappedStory,
+    issue: mappedIssue,
     parent: {
       ...mappedStory.parent,
       issue: {
@@ -1159,8 +1185,8 @@ export async function readIssueDetailStories(input: {
     }
   }
 
-  return issue.stories.map((story) => 
-    toIssueStoryShape(story, true, issueOverride, storyToChildren.get(Number(story.id)))
+  return issue.stories.map((story) =>
+    toIssueDetailsStoryShape(story, issueOverride, storyToChildren.get(Number(story.id)))
   );
 }
 

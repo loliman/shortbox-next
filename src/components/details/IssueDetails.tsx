@@ -17,12 +17,11 @@ import TitleLine from "../generic/TitleLine";
 import { IssueReferenceInline } from "../generic/IssueNumberInline";
 import type { Issue, SelectedRoot, Variant } from "../../types/domain";
 import { sanitizeHtml } from "../../util/sanitizeHtml";
-import { StoryArcChips } from "./issue-details/StoryArcChips";
 import { IssueVariants } from "./issue-details/variants/IssueVariants";
 import type { VariantIssue } from "./issue-details/variants/types";
 import { DetailsTable } from "./issue-details/DetailsTable";
 import type { PreviewIssue } from "../issue-preview/utils/issuePreviewUtils";
-import { buildIssueVariantKey, collectIssueArcs, getTodayLocalDate } from "./issue-details/utils/issueDetailsUtils";
+import { buildIssueVariantKey, getTodayLocalDate } from "./issue-details/utils/issueDetailsUtils";
 import { generateComicGuideUrl, generateMarvelDbUrl } from "./issue-details/utils/externalLinks";
 import { IssueCoverGalleryClient } from "./issue-details/IssueCoverGalleryClient";
 import type { SessionData } from "../../types/session";
@@ -49,7 +48,6 @@ interface IssueDetailsProps {
 }
 
 type IssueDetailsContentProps = {
-  arcs: ReturnType<typeof collectIssueArcs>;
   BottomComponent?: IssueDetailsSlotComponent;
   coverAttribution: React.ReactNode;
   coverGalleryIssues: PreviewIssue[];
@@ -70,7 +68,6 @@ export default function IssueDetails(props: Readonly<IssueDetailsProps>) {
   const issueForVariants = loadedIssue ? toIssueWithMockVariants(loadedIssue) : null;
   if (!loadedIssue || !issueForVariants) notFound();
 
-  const arcs = collectIssueArcs(issueForVariants, us);
   const today = getTodayLocalDate();
   const releaseDate = issueForVariants.releasedate ? new Date(issueForVariants.releasedate) : null;
   const breadcrumbJsonLd = buildIssueBreadcrumbStructuredData(issueForVariants, us ? "us" : "de");
@@ -211,7 +208,6 @@ export default function IssueDetails(props: Readonly<IssueDetailsProps>) {
         }}
       >
         <IssueDetailsMobileContent
-          arcs={arcs}
           BottomComponent={BottomComponent}
           coverAttribution={coverAttribution}
           coverGalleryIssues={coverGalleryIssues}
@@ -259,7 +255,6 @@ export default function IssueDetails(props: Readonly<IssueDetailsProps>) {
             }}
           >
             <IssueDetailsSecondaryColumn
-              arcs={arcs}
               coverAttribution={coverAttribution}
               coverGalleryIssues={coverGalleryIssues}
               detailsComponent={DetailsComponent}
@@ -351,27 +346,6 @@ function renderAddInfo(issue: Issue): React.ReactNode {
     >
       <Typography dangerouslySetInnerHTML={{ __html: sanitizeHtml(issue.addinfo) }} />
     </Paper>
-  );
-}
-
-function renderArcs(arcs: ReturnType<typeof collectIssueArcs>, us: boolean): React.ReactNode {
-  if (arcs.length === 0) return null;
-
-  return (
-    <Box
-      sx={{
-        minWidth: 0,
-        display: "flex",
-        alignItems: "center",
-        gap: 1,
-        flexWrap: "nowrap",
-        overflow: "hidden",
-      }}
-    >
-      <Box sx={{ minWidth: 0, overflow: "hidden" }}>
-        <StoryArcChips arcs={arcs} us={us} inline />
-      </Box>
-    </Box>
   );
 }
 
@@ -508,7 +482,6 @@ function IssueDetailsMobileContent(props: Readonly<IssueDetailsContentProps>) {
         props.selected,
         props.us
       )}
-      {renderArcs(props.arcs, props.us)}
       {renderBottomSection(props.BottomComponent, props.issue, props.query, props.session, props.us)}
       {props.coverAttribution ? <Box>{props.coverAttribution}</Box> : null}
     </Box>
@@ -516,7 +489,7 @@ function IssueDetailsMobileContent(props: Readonly<IssueDetailsContentProps>) {
 }
 
 function IssueDetailsPrimaryColumn(
-  props: Readonly<Omit<IssueDetailsContentProps, "arcs" | "coverAttribution" | "coverGalleryIssues">>
+  props: Readonly<Omit<IssueDetailsContentProps, "coverAttribution" | "coverGalleryIssues">>
 ) {
   return (
     <>
@@ -540,7 +513,6 @@ function IssueDetailsSecondaryColumn(
         props.selected,
         props.us
       )}
-      {renderArcs(props.arcs, props.us)}
       {props.coverAttribution ? <Box>{props.coverAttribution}</Box> : null}
     </>
   );

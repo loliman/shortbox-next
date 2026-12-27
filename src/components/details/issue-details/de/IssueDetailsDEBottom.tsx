@@ -8,6 +8,11 @@ import {
 import { IssueDetailsDEStoryDetails } from "./IssueDetailsDEStoryDetails";
 import type { ItemLike } from "../contains/expanded";
 import { readIssueDetailStories } from "@/src/lib/read/issue-details-read";
+import {
+  getIssueReadingOrderContexts,
+  getIssueSeriesNavigation,
+} from "@/src/services/reading-order-service";
+import { ReadingOrderNavigation } from "../ReadingOrderNavigation";
 
 import {
   type BundleItem,
@@ -48,17 +53,36 @@ export async function IssueDetailsDEBottom(props: Readonly<IssueDetailsDEBottomP
 
   const hasBundleItems = bundleItems.length > 0;
 
-  const rawStories =
+  const [rawStories, seriesNavigation, readingOrderContexts] = await Promise.all([
     issue.id && issue.storyOwnerId
-      ? await readIssueDetailStories({
+      ? readIssueDetailStories({
           selectedIssueId: issue.id,
           storyOwnerId: issue.storyOwnerId,
         })
-      : [];
+      : Promise.resolve([]),
+    issue.id
+      ? getIssueSeriesNavigation({
+          issueId: issue.id,
+          us: false,
+        })
+      : Promise.resolve(null),
+    issue.id
+      ? getIssueReadingOrderContexts({
+          issueId: issue.id,
+          us: false,
+          includeMockFallback: false,
+        })
+      : Promise.resolve([]),
+  ]);
   const stories = rawStories.filter((item) => Boolean(item && typeof item === "object")) as ItemLike[];
 
   return (
     <Box sx={{ mt: 0 }}>
+      <ReadingOrderNavigation
+        seriesNavigation={seriesNavigation}
+        contexts={readingOrderContexts}
+        us={false}
+      />
       {hasBundleItems ? (
         <Box sx={{ mb: 4 }}>
           <Contains

@@ -19,12 +19,18 @@ export type CheckPaniniPreviewTaskPayload = {
   dryRun?: boolean;
 };
 
+export type SyncReadingOrdersTaskPayload = {
+  dryRun?: boolean;
+  eventSlug?: string;
+};
+
 export type AdminTaskPayloads = {
   "cleanup-db": CleanupTaskPayload;
   "update-story-badges": UpdateStoryFiltersTaskPayload;
   "rebuild-search-index": RebuildSearchIndexTaskPayload;
   "update-de-series-genres": UpdateDeSeriesGenresTaskPayload;
   "check-panini-preview": CheckPaniniPreviewTaskPayload;
+  "sync-reading-orders": SyncReadingOrdersTaskPayload;
 };
 
 export type AdminTaskName = keyof AdminTaskPayloads;

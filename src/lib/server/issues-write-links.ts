@@ -253,5 +253,86 @@ export async function linkIssueArcs(
         updatedAt: new Date(),
       },
     });
+
+    await linkIssueToMatchingReadingOrder(issueId, arc.id, title, executor);
   }
+}
+
+function toReadingOrderSlug(title: string, arcId: bigint): string {
+  const base = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${base || "arc"}-${String(arcId)}`;
+}
+
+async function linkIssueToMatchingReadingOrder(
+  issueId: bigint,
+  arcId: bigint,
+  arcTitle: string,
+  executor: PrismaExecutor,
+) {
+  const issue = await executor.issue.findUnique({
+    where: { id: issueId },
+    select: {
+      id: true,
+      publisher: { select: { original: true } },
+      series: { select: { publisher: { select: { original: true } } } },
+    },
+  });
+  const isUsIssue = Boolean(
+    issue?.series?.publisher?.original ?? issue?.publisher?.original,
+  );
+  if (!isUsIssue) return;
+
+  let readingOrder = await executor.readingOrder.findFirst({
+    where: {
+      OR: [
+        { fkArc: arcId },
+        { title: { equals: arcTitle, mode: "insensitive" } },
+      ],
+    },
+    select: { id: true, fkArc: true },
+  });
+
+  if (!readingOrder) {
+    const baseSlug = toReadingOrderSlug(arcTitle, arcId);
+    readingOrder = await executor.readingOrder.create({
+      data: {
+        title: arcTitle,
+        slug: baseSlug,
+        source: "marvel.fandom.com",
+        fkArc: arcId,
+      },
+      select: { id: true, fkArc: true },
+    });
+  } else if (!readingOrder.fkArc) {
+    await executor.readingOrder.update({
+      where: { id: readingOrder.id },
+      data: { fkArc: arcId },
+    });
+  }
+
+  const existingEntry = await executor.readingOrderEntry.findFirst({
+    where: {
+      fkReadingOrder: readingOrder.id,
+      fkIssue: issueId,
+    },
+    select: { id: true },
+  });
+  if (existingEntry) return;
+
+  const lastEntry = await executor.readingOrderEntry.findFirst({
+    where: { fkReadingOrder: readingOrder.id },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+
+  await executor.readingOrderEntry.create({
+    data: {
+      fkReadingOrder: readingOrder.id,
+      fkIssue: issueId,
+      position: (lastEntry?.position ?? 0) + 1,
+    },
+  });
 }

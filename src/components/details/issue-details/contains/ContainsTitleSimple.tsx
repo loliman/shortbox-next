@@ -7,6 +7,7 @@ import Box from "@mui/material/Box";
 import { generateLabel } from "../../../../lib/routes/hierarchy";
 import { IssueReferenceInline } from "../../../generic/IssueNumberInline";
 import type { SelectedRoot } from "../../../../types/domain";
+import { StoryArcChips } from "../StoryArcChips";
 
 type ContainsTitleSimpleItem = {
   addinfo?: string | null;
@@ -21,7 +22,14 @@ type ContainsTitleSimpleItem = {
   title?: string | null;
   onlyoneprint?: boolean;
   onlytb?: boolean;
-  parent?: unknown;
+  parent?: {
+    issue?: {
+      arcs?: Array<{ title?: string | null; type?: string | null } | null> | null;
+    } | null;
+  } | null;
+  issue?: {
+    arcs?: Array<{ title?: string | null; type?: string | null } | null> | null;
+  } | null;
   children?: unknown[] | null;
   reprintOf?: unknown;
   reprints?: unknown[] | null;
@@ -52,6 +60,15 @@ export function ContainsTitleSimple(props: Readonly<ContainsTitleSimpleProps>) {
     us: Boolean(props.us),
   });
   const subtitleText = props.us ? publicationFallback : (item.addinfo ?? "");
+  const storyArcsRaw = Array.isArray(item.parent?.issue?.arcs)
+    ? item.parent.issue.arcs
+    : Array.isArray(item.issue?.arcs)
+      ? item.issue.arcs
+      : [];
+  const storyArcs = storyArcsRaw.filter(
+    (arc): arc is { title?: string | null; type?: string | null } =>
+      Boolean(arc && typeof arc === "object")
+  );
   const actionChips = buildSimpleActionChips({
     item,
     reprintsCount: reprints.length,
@@ -72,21 +89,26 @@ export function ContainsTitleSimple(props: Readonly<ContainsTitleSimpleProps>) {
     >
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Box sx={{ display: "grid", rowGap: 0.3 }}>
-          <Typography
-            variant="overline"
-            sx={{
-              fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-              fontWeight: 500,
-              fontSize: "0.7rem",
-              lineHeight: 1.5,
-              textTransform: "uppercase",
-              letterSpacing: "0.16em",
-              color: "text.primary",
-              opacity: 1,
-            }}
-          >
-            {storyTitle === "" ? "Story" : storyTitle}
-          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Typography
+              variant="overline"
+              sx={{
+                fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
+                fontWeight: 500,
+                fontSize: "0.7rem",
+                lineHeight: 1.5,
+                textTransform: "uppercase",
+                letterSpacing: "0.16em",
+                color: "text.primary",
+                opacity: 1,
+              }}
+            >
+              {storyTitle === "" ? "Story" : storyTitle}
+            </Typography>
+            {storyArcs.length > 0 ? (
+              <StoryArcChips arcs={storyArcs} us={props.us} inline compact />
+            ) : null}
+          </Box>
           <Typography
             variant="subtitle1"
             component="div"

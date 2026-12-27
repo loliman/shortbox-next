@@ -14,6 +14,7 @@ import { romanize } from "../../../../util/util";
 import { IssueReferenceInline } from "../../../generic/IssueNumberInline";
 import { buildRouteHref } from "../../../generic/routeHref";
 import { usePendingNavigation } from "../../../generic/usePendingNavigation";
+import { StoryArcChips } from "../StoryArcChips";
 
 type ContainsIssueLike = {
   number?: string | number;
@@ -23,6 +24,7 @@ type ContainsIssueLike = {
   collected?: boolean | null;
   stories?: Array<unknown> | null;
   storiesCount?: number | null;
+  arcs?: Array<{ title?: string | null; type?: string | null } | null> | null;
   series?: {
     title?: string;
     volume?: number;
@@ -148,6 +150,8 @@ function ContainsTitleDetailedMainText(props: Readonly<{
   parentTitle: string | undefined;
   variant: string;
   romanStoryNumber?: string;
+  storyArcs?: Array<{ title?: string | null; type?: string | null }>;
+  us?: boolean;
 }>) {
   const seriesLabel = getContainsSeriesLabel(props.issue, props.hasIssueReference);
 
@@ -158,7 +162,7 @@ function ContainsTitleDetailedMainText(props: Readonly<{
         rowGap: 0.3,
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, flexWrap: "wrap" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
         <Typography
           variant="overline"
           sx={{
@@ -180,6 +184,9 @@ function ContainsTitleDetailedMainText(props: Readonly<{
             label={`Story ${props.storyNumberLabel}`}
             sx={{ fontWeight: 600, height: 20 }}
           />
+        ) : null}
+        {props.storyArcs && props.storyArcs.length > 0 ? (
+          <StoryArcChips arcs={props.storyArcs} us={props.us} inline compact />
         ) : null}
       </Box>
       <Typography
@@ -416,6 +423,15 @@ export function ContainsTitleDetailed(props: Readonly<ContainsTitleDetailedProps
           parentTitle={parentTitle}
           variant={variant}
           romanStoryNumber={romanStoryNumber}
+          storyArcs={
+            Array.isArray(item.parent?.issue?.arcs)
+              ? item.parent.issue.arcs.filter(
+                  (arc): arc is { title?: string | null; type?: string | null } =>
+                    Boolean(arc && typeof arc === "object")
+                )
+              : []
+          }
+          us={props.us}
         />
 
         <ContainsTitleDetailedReprintBlock

@@ -21,13 +21,14 @@ import {
 import { buildRouteHref } from "./generic/routeHref";
 import { usePendingNavigation } from "./generic/usePendingNavigation";
 
-const SORT_OPTIONS = ["updatedat", "createdat", "releasedate"] as const;
+const SORT_OPTIONS = ["updatedat", "createdat", "releasedate", "readingorder"] as const;
 type SortOption = (typeof SORT_OPTIONS)[number];
 
 const SORT_OPTION_LABELS: Record<SortOption, string> = {
   updatedat: "Änderung",
   createdat: "Erfassung",
   releasedate: "Erscheinung",
+  readingorder: "Reading Order",
 };
 
 type SortContainerProps = {
@@ -53,6 +54,10 @@ export default function SortContainer(ownProps: Readonly<SortContainerProps>) {
   const currentOrder = toValidSortOption(getListingOrder(query));
   const currentDirection = toDirection(getListingDirection(query));
   const currentView = getListingView(query);
+  const hasArcFilter = typeof query?.filter === "string" && query.filter.includes('"arcs"');
+  const visibleSortOptions = SORT_OPTIONS.filter(
+    (option) => option !== "readingorder" || currentOrder === "readingorder" || hasArcFilter
+  );
 
   const target = selected || { us };
 
@@ -86,10 +91,10 @@ export default function SortContainer(ownProps: Readonly<SortContainerProps>) {
         pr: { xs: 2.5, sm: 0 },
       }}
     >
-      {SORT_OPTIONS.map((option) => {
+      {visibleSortOptions.map((option) => {
         const isActive = option === currentOrder;
         const label = SORT_OPTION_LABELS[option];
-        const defaultDir: "ASC" | "DESC" = "DESC";
+        const defaultDir: "ASC" | "DESC" = option === "readingorder" ? "ASC" : "DESC";
 
         return (
           <Box
