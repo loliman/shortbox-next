@@ -1,4 +1,4 @@
-import type { PrismaClient, Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import "server-only";
 
 import { prisma } from "../prisma/client";
@@ -93,6 +93,9 @@ export type CrawledIssueLike = {
   releasedate?: string;
   price?: number;
   currency?: string;
+  wikiPageId?: number;
+  wikiTitle?: string;
+  wikiRevId?: number;
   cover?: CrawledCoverLike;
   stories?: CrawledStoryLike[];
   individuals?: CrawledNamedType[];
@@ -145,6 +148,9 @@ export type CrawledSeriesSnapshot = {
   volume: number;
   startyear?: number;
   endyear?: number;
+  wikiPageId?: number;
+  wikiTitle?: string;
+  wikiRevId?: number;
 };
 
 export type ParentIssueResolution =
@@ -320,10 +326,13 @@ async function resolveParentIssuePreflight(
   const pending = (async (): Promise<ParentIssueResolution> => {
     const localIssueRefs = await findLocalParentIssueRefs(parent, executor);
     if (localIssueRefs.length > 0) {
-      return {
-        kind: "refs",
-        refs: localIssueRefs,
-      };
+      const verified = await verifyLocalParentIssueRefsWithWiki(parent, localIssueRefs, executor);
+      if (verified.status === "matched") {
+        return {
+          kind: "refs",
+          refs: verified.refs,
+        };
+      }
     }
 
     const crawledSeries = await crawler.crawlSeries(parent.title, parent.volume);
@@ -368,6 +377,9 @@ async function resolveParentIssuePreflight(
         volume: crawledSeries.volume,
         startyear: crawledSeries.startyear,
         endyear: crawledSeries.endyear,
+        wikiPageId: crawledSeries.wikiPageId,
+        wikiTitle: crawledSeries.wikiTitle,
+        wikiRevId: crawledSeries.wikiRevId,
       },
       crawledIssue,
     };
@@ -487,7 +499,10 @@ async function findOrCrawlParentIssueRefs(
   preflightCache?: ParentIssuePreflightCache,
 ): Promise<ParentIssueRef[]> {
   const localIssueRefs = await findLocalParentIssueRefs(parent, executor);
-  if (localIssueRefs.length > 0) return localIssueRefs;
+  if (localIssueRefs.length > 0) {
+    const verified = await verifyLocalParentIssueRefsWithWiki(parent, localIssueRefs, executor);
+    if (verified.status === "matched") return verified.refs;
+  }
 
   const resolution = preflightCache
     ? await resolveParentIssuePreflight(parent, preflightCache)
@@ -512,6 +527,16 @@ async function findOrCrawlParentIssueRefs(
     return Array.from(containedIssueRefs.values());
   }
 
+  const { crawledIssue } = resolution;
+
+  if (typeof crawledIssue.wikiPageId === "number" && crawledIssue.wikiPageId > 0) {
+    const existingByWikiId = await executor.issue.findFirst({
+      where: { wikiPageId: BigInt(crawledIssue.wikiPageId) },
+      select: { id: true },
+    });
+    if (existingByWikiId) return [{ issueId: existingByWikiId.id }];
+  }
+
   const publisher = await findOrCreateUsPublisher(resolution.crawledSeries.publisherName, executor);
   const series = await findOrCreateUsSeries(parent, resolution.crawledSeries, publisher.id, executor);
 
@@ -520,11 +545,23 @@ async function findOrCrawlParentIssueRefs(
       number: parent.number,
       fkSeries: series.id,
     },
-    select: { id: true },
+    select: { id: true, wikiPageId: true },
   });
-  if (issue) return [{ issueId: issue.id }];
-
-  const { crawledIssue } = resolution;
+  if (issue) {
+    if (
+      issue.wikiPageId != null &&
+      typeof crawledIssue.wikiPageId === "number" &&
+      crawledIssue.wikiPageId > 0 &&
+      issue.wikiPageId !== BigInt(crawledIssue.wikiPageId)
+    ) {
+      throw new Error(
+        `US-Issue Kollision fuer "${parent.title} Vol ${parent.volume} #${parent.number}": ` +
+          `lokale wikiPageId=${String(issue.wikiPageId)} weicht von Fandom wikiPageId=${crawledIssue.wikiPageId} ab. ` +
+          `Bitte zuerst den US-Wiki-Watchdog ausfuehren.`,
+      );
+    }
+    return [{ issueId: issue.id }];
+  }
 
   const normalizedCollectedIssues = normalizeCollectedIssues(crawledIssue);
 
@@ -558,6 +595,19 @@ async function findOrCrawlParentIssueRefs(
       legacyNumber: normalizeText(crawledIssue.legacyNumber),
       fkSeries: series.id,
       fkPublisher: publisher.id,
+      wikiPageId:
+        typeof crawledIssue.wikiPageId === "number" && crawledIssue.wikiPageId > 0
+          ? BigInt(crawledIssue.wikiPageId)
+          : null,
+      wikiTitle: normalizeOptionalText(crawledIssue.wikiTitle),
+      wikiRevId:
+        typeof crawledIssue.wikiRevId === "number" && crawledIssue.wikiRevId > 0
+          ? BigInt(crawledIssue.wikiRevId)
+          : null,
+      wikiCheckedAt:
+        typeof crawledIssue.wikiPageId === "number" && crawledIssue.wikiPageId > 0
+          ? new Date()
+          : null,
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -735,7 +785,7 @@ async function findOrCrawlParentIssueRefs(
 async function findLocalParentIssueRefs(
   parent: { title: string; volume: number; number: string },
   executor: PrismaExecutor,
-) {
+): Promise<Array<{ issueId: bigint; wikiPageId: bigint | null }>> {
   const localIssues = await executor.issue.findMany({
     where: {
       number: parent.number,
@@ -748,10 +798,78 @@ async function findLocalParentIssueRefs(
       },
     },
     orderBy: [{ id: "asc" }],
-    select: { id: true },
+    select: { id: true, wikiPageId: true },
   });
 
-  return localIssues.map((entry) => ({ issueId: entry.id }));
+  return localIssues.map((entry) => ({ issueId: entry.id, wikiPageId: entry.wikiPageId }));
+}
+
+async function verifyLocalParentIssueRefsWithWiki(
+  parent: { title: string; volume: number; number: string },
+  localIssues: Array<{ issueId: bigint; wikiPageId: bigint | null }>,
+  executor: PrismaExecutor,
+): Promise<{ status: "matched"; refs: ParentIssueRef[] } | { status: "collision" }> {
+  const toRefs = (items: Array<{ issueId: bigint }>): ParentIssueRef[] =>
+    items.map((entry) => ({ issueId: entry.issueId }));
+
+  const wikiInfo = await crawler.resolveIssuePageInfo(parent.title, parent.volume, parent.number);
+  if (!wikiInfo || typeof wikiInfo.pageId !== "number" || wikiInfo.pageId <= 0) {
+    return { status: "matched", refs: toRefs(localIssues) };
+  }
+
+  const resolvedPageId = BigInt(wikiInfo.pageId);
+  const now = new Date();
+
+  const exactMatch = localIssues.find((entry) => entry.wikiPageId === resolvedPageId);
+  if (exactMatch) {
+    await executor.issue.update({
+      where: { id: exactMatch.issueId },
+      data: {
+        wikiTitle: wikiInfo.title ?? undefined,
+        wikiRevId: typeof wikiInfo.revId === "number" ? BigInt(wikiInfo.revId) : undefined,
+        wikiCheckedAt: now,
+      },
+    });
+    return { status: "matched", refs: toRefs(localIssues) };
+  }
+
+  const legacyUnlinked = localIssues.find((entry) => entry.wikiPageId == null);
+  if (legacyUnlinked) {
+    await executor.issue.update({
+      where: { id: legacyUnlinked.issueId },
+      data: {
+        wikiPageId: resolvedPageId,
+        wikiTitle: wikiInfo.title ?? null,
+        wikiRevId: typeof wikiInfo.revId === "number" ? BigInt(wikiInfo.revId) : null,
+        wikiCheckedAt: now,
+      },
+    });
+    return { status: "matched", refs: toRefs(localIssues) };
+  }
+
+  const existingByWikiId = await executor.issue.findFirst({
+    where: { wikiPageId: resolvedPageId },
+    select: { id: true },
+  });
+  if (existingByWikiId) {
+    return { status: "matched", refs: [{ issueId: existingByWikiId.id }] };
+  }
+
+  const collisionPayload = JSON.stringify({
+    source: "us-wiki-write-guard",
+    kind: "wiki_page_id_collision",
+    requestedParent: parent,
+    localWikiPageId: localIssues[0].wikiPageId ? String(localIssues[0].wikiPageId) : null,
+    fandomWikiPageId: String(resolvedPageId),
+    fandomWikiTitle: wikiInfo.title ?? null,
+  });
+
+  await executor.$executeRaw(Prisma.sql`
+    INSERT INTO shortbox.changerequests (fk_issue, createdat, type, changerequest)
+    VALUES (${localIssues[0].issueId}, ${now}, ${"ISSUE"}, ${collisionPayload}::jsonb)
+  `);
+
+  return { status: "collision" };
 }
 
 async function findOrCreateUsPublisher(
@@ -787,10 +905,23 @@ async function findOrCreateUsSeries(
     volume: number;
     startyear?: number;
     endyear?: number;
+    wikiPageId?: number;
+    wikiTitle?: string;
+    wikiRevId?: number;
   },
   publisherId: bigint,
   executor: PrismaExecutor,
 ) {
+  if (typeof crawledSeries.wikiPageId === "number" && crawledSeries.wikiPageId > 0) {
+    const existingByWikiId = await executor.series.findFirst({
+      where: {
+        wikiPageId: BigInt(crawledSeries.wikiPageId),
+        fkPublisher: publisherId,
+      },
+    });
+    if (existingByWikiId) return existingByWikiId;
+  }
+
   const existingSeries = await executor.series.findFirst({
     where: {
       title: parent.title,
@@ -798,7 +929,27 @@ async function findOrCreateUsSeries(
       fkPublisher: publisherId,
     },
   });
-  if (existingSeries) return existingSeries;
+  if (existingSeries) {
+    if (
+      existingSeries.wikiPageId == null &&
+      typeof crawledSeries.wikiPageId === "number" &&
+      crawledSeries.wikiPageId > 0
+    ) {
+      return executor.series.update({
+        where: { id: existingSeries.id },
+        data: {
+          wikiPageId: BigInt(crawledSeries.wikiPageId),
+          wikiTitle: normalizeOptionalText(crawledSeries.wikiTitle),
+          wikiRevId:
+            typeof crawledSeries.wikiRevId === "number" && crawledSeries.wikiRevId > 0
+              ? BigInt(crawledSeries.wikiRevId)
+              : null,
+          wikiCheckedAt: new Date(),
+        },
+      });
+    }
+    return existingSeries;
+  }
 
   return executor.series.create({
     data: {
@@ -808,6 +959,19 @@ async function findOrCreateUsSeries(
       endYear: BigInt(crawledSeries.endyear || 0),
       addInfo: "",
       fkPublisher: publisherId,
+      wikiPageId:
+        typeof crawledSeries.wikiPageId === "number" && crawledSeries.wikiPageId > 0
+          ? BigInt(crawledSeries.wikiPageId)
+          : null,
+      wikiTitle: normalizeOptionalText(crawledSeries.wikiTitle),
+      wikiRevId:
+        typeof crawledSeries.wikiRevId === "number" && crawledSeries.wikiRevId > 0
+          ? BigInt(crawledSeries.wikiRevId)
+          : null,
+      wikiCheckedAt:
+        typeof crawledSeries.wikiPageId === "number" && crawledSeries.wikiPageId > 0
+          ? new Date()
+          : null,
       createdAt: new Date(),
       updatedAt: new Date(),
     },

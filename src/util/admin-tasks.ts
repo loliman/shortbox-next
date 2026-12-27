@@ -6,6 +6,7 @@ import type {
   CleanupTaskPayload,
   RebuildSearchIndexTaskPayload,
   SyncReadingOrdersTaskPayload,
+  SyncUsWikiTaskPayload,
   UpdateDeSeriesGenresTaskPayload,
   UpdateStoryFiltersTaskPayload,
 } from "../types/admin-tasks";
@@ -18,6 +19,7 @@ export type {
   CleanupTaskPayload,
   RebuildSearchIndexTaskPayload,
   SyncReadingOrdersTaskPayload,
+  SyncUsWikiTaskPayload,
   UpdateDeSeriesGenresTaskPayload,
   UpdateStoryFiltersTaskPayload,
 };
@@ -53,6 +55,12 @@ export const ADMIN_TASK_DEFINITIONS: AdminTaskDefinition[] = [
     label: "Sync Reading Orders",
     description: "Erzeugt Reading Orders aus den bestehenden Marvel-Wiki-Arcs und -Events in der Datenbank.",
   },
+  {
+    name: "sync-us-wiki",
+    label: "US Wiki Watchdog",
+    description:
+      "Prueft US-Serien und -Ausgaben per MediaWiki pageid auf Umbenennungen, Verschiebungen, Revisionen und Duplikate.",
+  },
 ];
 
 export const ADMIN_TASK_DEFINITION_BY_NAME: Record<AdminTaskName, AdminTaskDefinition> = {
@@ -62,6 +70,7 @@ export const ADMIN_TASK_DEFINITION_BY_NAME: Record<AdminTaskName, AdminTaskDefin
   "update-de-series-genres": ADMIN_TASK_DEFINITIONS[3],
   "check-panini-preview": ADMIN_TASK_DEFINITIONS[4],
   "sync-reading-orders": ADMIN_TASK_DEFINITIONS[5],
+  "sync-us-wiki": ADMIN_TASK_DEFINITIONS[6],
 };
 
 export const isAdminTaskName = (value: string): value is AdminTaskName =>

@@ -10,6 +10,7 @@ import type {
   CrawledStory,
   CrawlIssueOptions,
   PageTitleResolution,
+  WikiPageInfo,
 } from "./marvel-crawler-types";
 import {
   addUniqueIndividual,
@@ -81,14 +82,20 @@ const RETRYABLE_HTTP_ERROR_CODES = new Set([
   "UND_ERR_SOCKET",
 ]);
 
+interface MediaWikiPageEntry {
+  pageid?: number;
+  title?: string;
+  lastrevid?: number;
+  missing?: boolean;
+  imageinfo?: Array<{ url?: string }>;
+}
+
 interface MediaWikiApiResponse {
   query?: {
+    normalized?: Array<{ from?: string; to?: string }>;
+    redirects?: Array<{ from?: string; to?: string }>;
     search?: Array<{ title?: string }>;
-    pages?: Array<{
-      title?: string;
-      missing?: boolean;
-      imageinfo?: Array<{ url?: string }>;
-    }>;
+    pages?: MediaWikiPageEntry[];
     categorymembers?: Array<{ title?: string }>;
   };
   parse?: {
@@ -185,11 +192,14 @@ async function resolvePageTitle(
   if (
     providedResolution?.resolvedPageTitle &&
     normalizeWikiTitleForComparison(providedResolution.requestedPageTitle) ===
-      normalizeWikiTitleForComparison(requestedPageTitle)
+      normalizeWikiTitleForComparison(requestedPageTitle) &&
+    typeof providedResolution.wikiPageId === "number"
   ) {
     return {
       requestedPageTitle,
       resolvedPageTitle: ws(providedResolution.resolvedPageTitle),
+      wikiPageId: providedResolution.wikiPageId,
+      wikiRevId: providedResolution.wikiRevId,
     };
   }
 
@@ -200,24 +210,49 @@ async function resolvePageTitle(
     try {
       const probe = await apiGet({
         action: "query",
+        prop: "info",
         redirects: "1",
         titles: requestedPageTitle,
       });
       const pages = probe?.query?.pages || [];
       const page = Array.isArray(pages) ? pages[0] : null;
-      if (page && !("missing" in page)) {
+      if (page && !page.missing) {
         return {
           requestedPageTitle,
           resolvedPageTitle: ws(page.title || requestedPageTitle),
+          wikiPageId: typeof page.pageid === "number" ? page.pageid : undefined,
+          wikiRevId: typeof page.lastrevid === "number" ? page.lastrevid : undefined,
         };
       }
     } catch {
       // fall through to exact not found
     }
 
+    const searchedTitle = await searchResolvedPageTitle(requestedPageTitle);
+    try {
+      const probe = await apiGet({
+        action: "query",
+        prop: "info",
+        redirects: "1",
+        titles: searchedTitle,
+      });
+      const pages = probe?.query?.pages || [];
+      const page = Array.isArray(pages) ? pages[0] : null;
+      if (page && !page.missing) {
+        return {
+          requestedPageTitle,
+          resolvedPageTitle: ws(page.title || searchedTitle),
+          wikiPageId: typeof page.pageid === "number" ? page.pageid : undefined,
+          wikiRevId: typeof page.lastrevid === "number" ? page.lastrevid : undefined,
+        };
+      }
+    } catch {
+      // ignore metadata lookup failure after search match
+    }
+
     return {
       requestedPageTitle,
-      resolvedPageTitle: await searchResolvedPageTitle(requestedPageTitle),
+      resolvedPageTitle: searchedTitle,
     };
   })();
 
@@ -440,7 +475,8 @@ export async function crawlSeries(title: string, volume: number): Promise<Crawle
 
   const pending = (async (): Promise<CrawledSeries> => {
     const seriesPageTitle = buildSeriesPageTitle(title, volume);
-    const $ = await parsePageHtmlByTitle(seriesPageTitle);
+    const seriesPageResolution = await resolvePageTitle(seriesPageTitle);
+    const $ = await parsePageHtmlByTitle(seriesPageTitle, seriesPageResolution);
 
     const publisher =
       h3BlockValueText($, "Publisher") ??
@@ -467,6 +503,9 @@ export async function crawlSeries(title: string, volume: number): Promise<Crawle
       endyear,
       publisherName: publisher,
       genre,
+      wikiPageId: seriesPageResolution.wikiPageId,
+      wikiTitle: seriesPageResolution.resolvedPageTitle,
+      wikiRevId: seriesPageResolution.wikiRevId,
     };
   })();
 
@@ -586,7 +625,115 @@ export async function crawlIssue(
     arcs,
     collectedIssues,
     containedIssues: collectedIssues,
+    wikiPageId: issuePageResolution.wikiPageId,
+    wikiTitle: issuePageResolution.resolvedPageTitle,
+    wikiRevId: issuePageResolution.wikiRevId,
   };
+}
+
+const WIKI_BATCH_LIMIT = 50;
+
+/**
+ * Queries MediaWiki `prop=info` for up to 50 titles per HTTP request,
+ * following redirects and resolving normalized titles back to the caller's keys.
+ */
+export async function fetchWikiPageInfosByTitles(
+  titles: string[],
+): Promise<Map<string, WikiPageInfo>> {
+  const result = new Map<string, WikiPageInfo>();
+  const uniqueTitles = Array.from(new Set(titles.map((t) => ws(t)).filter(Boolean)));
+
+  for (let i = 0; i < uniqueTitles.length; i += WIKI_BATCH_LIMIT) {
+    const chunk = uniqueTitles.slice(i, i + WIKI_BATCH_LIMIT);
+    const data = await apiGet({
+      action: "query",
+      prop: "info",
+      redirects: "1",
+      titles: chunk.join("|"),
+    });
+
+    const normalizedMap = new Map<string, string>();
+    for (const norm of data?.query?.normalized ?? []) {
+      if (norm.from && norm.to) normalizedMap.set(norm.from, norm.to);
+    }
+
+    const redirectMap = new Map<string, string>();
+    for (const redir of data?.query?.redirects ?? []) {
+      if (redir.from && redir.to) redirectMap.set(redir.from, redir.to);
+    }
+
+    const pagesByTitle = new Map<string, MediaWikiPageEntry>();
+    for (const page of data?.query?.pages ?? []) {
+      if (page.title) pagesByTitle.set(page.title, page);
+    }
+
+    for (const requested of chunk) {
+      let current = normalizedMap.get(requested) ?? requested;
+      const visited = new Set<string>();
+      let redirected = false;
+      while (redirectMap.has(current) && !visited.has(current)) {
+        visited.add(current);
+        current = redirectMap.get(current)!;
+        redirected = true;
+      }
+
+      const page = pagesByTitle.get(current);
+      if (!page || page.missing) {
+        result.set(requested, {
+          requestedTitle: requested,
+          title: current,
+          missing: true,
+          redirected,
+        });
+      } else {
+        result.set(requested, {
+          requestedTitle: requested,
+          pageId: typeof page.pageid === "number" ? page.pageid : undefined,
+          title: page.title ? ws(page.title) : current,
+          revId: typeof page.lastrevid === "number" ? page.lastrevid : undefined,
+          missing: false,
+          redirected,
+        });
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Queries MediaWiki `prop=info` for up to 50 known page IDs per HTTP request.
+ */
+export async function fetchWikiPageInfosByIds(
+  pageIds: number[],
+): Promise<Map<number, WikiPageInfo>> {
+  const result = new Map<number, WikiPageInfo>();
+  const uniqueIds = Array.from(
+    new Set(pageIds.filter((id) => Number.isInteger(id) && id > 0)),
+  );
+
+  for (let i = 0; i < uniqueIds.length; i += WIKI_BATCH_LIMIT) {
+    const chunk = uniqueIds.slice(i, i + WIKI_BATCH_LIMIT);
+    const data = await apiGet({
+      action: "query",
+      prop: "info",
+      pageids: chunk.join("|"),
+    });
+
+    for (const page of data?.query?.pages ?? []) {
+      if (typeof page.pageid !== "number") continue;
+      const isMissing = Boolean(page.missing);
+      result.set(page.pageid, {
+        pageId: page.pageid,
+        title: page.title ? ws(page.title) : undefined,
+        revId: typeof page.lastrevid === "number" ? page.lastrevid : undefined,
+        missing: isMissing,
+        redirected: false,
+      });
+    }
+  }
+
+  return result;
 }
 
 export class MarvelCrawlerService {
@@ -596,6 +743,33 @@ export class MarvelCrawlerService {
 
   async crawlIssue(title: string, volume: number, number: string, options?: CrawlIssueOptions): Promise<CrawledIssue> {
     return crawlIssue(title, volume, number, options);
+  }
+
+  async resolveIssuePageInfo(title: string, volume: number, number: string): Promise<WikiPageInfo | null> {
+    const issuePageTitle = buildIssuePageTitle(title, volume, number);
+    try {
+      const resolution = await resolvePageTitle(issuePageTitle);
+      return {
+        requestedTitle: resolution.requestedPageTitle,
+        pageId: resolution.wikiPageId,
+        title: resolution.resolvedPageTitle,
+        revId: resolution.wikiRevId,
+        missing: false,
+        redirected:
+          normalizeWikiTitleForComparison(resolution.requestedPageTitle) !==
+          normalizeWikiTitleForComparison(resolution.resolvedPageTitle),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async fetchPageInfosByTitles(titles: string[]): Promise<Map<string, WikiPageInfo>> {
+    return fetchWikiPageInfosByTitles(titles);
+  }
+
+  async fetchPageInfosByIds(pageIds: number[]): Promise<Map<number, WikiPageInfo>> {
+    return fetchWikiPageInfosByIds(pageIds);
   }
 }
 

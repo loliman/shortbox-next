@@ -5,6 +5,9 @@ export interface CrawledSeries {
   endyear: number;
   publisherName: string;
   genre?: string;
+  wikiPageId?: number;
+  wikiTitle?: string;
+  wikiRevId?: number;
 }
 
 export interface CrawledStory {
@@ -53,6 +56,9 @@ export interface CrawledIssue {
   arcs?: CrawledArc[];
   collectedIssues?: CrawledIssueReference[];
   containedIssues?: CrawledIssueReference[];
+  wikiPageId?: number;
+  wikiTitle?: string;
+  wikiRevId?: number;
 }
 
 export interface CrawledIssueReference {
@@ -90,6 +96,17 @@ export interface CrawledCover {
 export type PageTitleResolution = {
   requestedPageTitle: string;
   resolvedPageTitle: string;
+  wikiPageId?: number;
+  wikiRevId?: number;
+};
+
+export type WikiPageInfo = {
+  requestedTitle?: string;
+  pageId?: number;
+  title?: string;
+  revId?: number;
+  missing: boolean;
+  redirected: boolean;
 };
 
 export type CrawlIssueOptions = {

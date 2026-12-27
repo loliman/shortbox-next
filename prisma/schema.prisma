@@ -92,12 +92,17 @@ model Series {
   addInfo     String        @default("") @map("addinfo") @db.VarChar(1000)
   createdAt   DateTime      @map("createdat") @db.Timestamptz(6)
   updatedAt   DateTime      @map("updatedat") @db.Timestamptz(6)
-  fkPublisher BigInt?       @map("fk_publisher") @db.BigInt
-  publisher   Publisher?    @relation(fields: [fkPublisher], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  issues      Issue[]
-  genres      SeriesGenre[]
+  fkPublisher   BigInt?       @map("fk_publisher") @db.BigInt
+  wikiPageId    BigInt?       @map("wiki_page_id") @db.BigInt
+  wikiTitle     String?       @map("wiki_title") @db.VarChar(500)
+  wikiRevId     BigInt?       @map("wiki_rev_id") @db.BigInt
+  wikiCheckedAt DateTime?     @map("wiki_checked_at") @db.Timestamptz(6)
+  publisher     Publisher?    @relation(fields: [fkPublisher], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  issues        Issue[]
+  genres        SeriesGenre[]
 
   @@index([fkPublisher], map: "idx_series_fk_publisher")
+  @@index([wikiPageId], map: "idx_series_wiki_page_id")
   @@map("series")
   @@schema("shortbox")
 }
@@ -178,8 +183,12 @@ model Issue {
   legacyNumberNumeric Decimal? @map("legacy_number_numeric") @db.Decimal
   createdAt           DateTime @map("createdat") @db.Timestamptz(6)
   updatedAt           DateTime @map("updatedat") @db.Timestamptz(6)
-  fkSeries            BigInt?  @map("fk_series") @db.BigInt
-  fkPublisher         BigInt?  @map("fk_publisher") @db.BigInt
+  fkSeries            BigInt?   @map("fk_series") @db.BigInt
+  fkPublisher         BigInt?   @map("fk_publisher") @db.BigInt
+  wikiPageId          BigInt?   @map("wiki_page_id") @db.BigInt
+  wikiTitle           String?   @map("wiki_title") @db.VarChar(500)
+  wikiRevId           BigInt?   @map("wiki_rev_id") @db.BigInt
+  wikiCheckedAt       DateTime? @map("wiki_checked_at") @db.Timestamptz(6)
 
   // Materialisierte Story-Flags (werden aus Story-Daten berechnet)
   hasFirstPrint     Boolean @default(false) @map("has_first_print")
@@ -217,6 +226,7 @@ model Issue {
   @@unique([fkSeries, number], map: "uq_issue_series_number")
   @@index([fkSeries], map: "idx_issue_fk_series")
   @@index([fkPublisher], map: "idx_issue_fk_publisher")
+  @@index([wikiPageId], map: "idx_issue_wiki_page_id")
   @@map("issue")
   @@schema("shortbox")
 }

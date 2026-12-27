@@ -24,6 +24,11 @@ export type SyncReadingOrdersTaskPayload = {
   eventSlug?: string;
 };
 
+export type SyncUsWikiTaskPayload = {
+  dryRun?: boolean;
+  batchSize?: number;
+};
+
 export type AdminTaskPayloads = {
   "cleanup-db": CleanupTaskPayload;
   "update-story-badges": UpdateStoryFiltersTaskPayload;
@@ -31,6 +36,7 @@ export type AdminTaskPayloads = {
   "update-de-series-genres": UpdateDeSeriesGenresTaskPayload;
   "check-panini-preview": CheckPaniniPreviewTaskPayload;
   "sync-reading-orders": SyncReadingOrdersTaskPayload;
+  "sync-us-wiki": SyncUsWikiTaskPayload;
 };
 
 export type AdminTaskName = keyof AdminTaskPayloads;

@@ -5,6 +5,7 @@ import updateDeSeriesGenresTask from "./tasks/update-de-series-genres";
 import updateStoryBadgesTask from "./tasks/update-story-filters-all";
 import checkPaniniPreviewTask from "./tasks/check-panini-preview";
 import syncReadingOrdersTask from "./tasks/sync-reading-orders";
+import syncUsWikiTask from "./tasks/sync-us-wiki";
 
 export function loadTaskList(): TaskList {
   return {
@@ -14,5 +15,6 @@ export function loadTaskList(): TaskList {
     "update-de-series-genres": updateDeSeriesGenresTask,
     "check-panini-preview": checkPaniniPreviewTask,
     "sync-reading-orders": syncReadingOrdersTask,
+    "sync-us-wiki": syncUsWikiTask,
   };
 }
