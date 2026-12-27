@@ -33,7 +33,17 @@ function IssueEditorActions({
           Zurücksetzen
         </Button>
 
-        <Button disabled={isSubmitting} onClick={onCancel} variant="outlined" color="inherit">
+        <Button
+          disabled={isSubmitting}
+          onClick={onCancel}
+          variant="text"
+          color="inherit"
+          sx={{
+            bgcolor: "action.hover",
+            px: 2.5,
+            "&:hover": { bgcolor: "action.selected" },
+          }}
+        >
           Abbrechen
         </Button>
       </Box>

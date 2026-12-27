@@ -108,7 +108,7 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
         backgroundColor: "background.paper",
         overflow: "hidden",
         position: "relative",
-        borderRadius: "16px",
+        borderRadius: { xs: "12px", sm: "16px" },
         border: "1px solid",
         borderColor: "divider",
         transition: "transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 260ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 260ms ease, opacity 180ms ease",
@@ -210,21 +210,21 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
 
           <Box
             sx={{
-              px: 1.5,
-              pt: 1.25,
-              pb: 1.25,
+              px: { xs: 1, sm: 1.5 },
+              pt: { xs: 0.9, sm: 1.25 },
+              pb: { xs: 0.9, sm: 1.25 },
               display: "flex",
               flexDirection: "column",
-              gap: 0.75,
+              gap: 0.5,
               minWidth: 0,
             }}
           >
-            <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+            <Stack spacing={0.2} sx={{ minWidth: 0 }}>
               <Typography
                 variant="subtitle1"
                 sx={{
-                  fontSize: "0.95rem",
-                  lineHeight: 1.3,
+                  fontSize: { xs: "0.82rem", sm: "0.95rem" },
+                  lineHeight: 1.28,
                   display: "-webkit-box",
                   WebkitLineClamp: 2,
                   WebkitBoxOrient: "vertical",

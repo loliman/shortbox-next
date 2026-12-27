@@ -109,20 +109,10 @@ function AutocompleteBase({
   );
   const mergedTextFieldSx = React.useMemo<SxProps<Theme>>(
     () => {
-      let sxList: SxProps<Theme>[] = [];
       if (Array.isArray(textFieldSx)) {
-        sxList = textFieldSx;
-      } else if (textFieldSx) {
-        sxList = [textFieldSx];
+        return textFieldSx as SxProps<Theme>;
       }
-      return [
-        {
-          "& .MuiOutlinedInput-root": {
-            bgcolor: "background.paper",
-          },
-        },
-        ...sxList,
-      ] as SxProps<Theme>;
+      return (textFieldSx ?? []) as SxProps<Theme>;
     },
     [textFieldSx]
   );

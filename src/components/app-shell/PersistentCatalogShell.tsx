@@ -93,6 +93,7 @@ export default async function PersistentCatalogShell(
               sx={{
                 flexGrow: 1,
                 p: { xs: 2, sm: 3 },
+                pb: { xs: "84px", sm: 3 },
                 position: "relative",
                 display: "flex",
                 flexDirection: "column",
@@ -129,7 +130,7 @@ export default async function PersistentCatalogShell(
                 borderTop: 1,
                 borderColor: "divider",
                 backgroundColor: "transparent",
-                display: "flex",
+                display: { xs: "none", sm: "flex" },
                 justifyContent: { xs: "center", sm: "flex-end" },
               }}
             >

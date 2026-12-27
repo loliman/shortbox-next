@@ -118,7 +118,7 @@ function IssueEditorSeriesFields({
         <PaniniImportPanel values={values} edit={edit} setFieldValue={setFieldValue} />
       </Grid>
 
-      <Grid size={{ xs: 12, md: 8 }}>
+      <Grid size={12}>
         <FastField disabled={titleLocked} name="title" label="Titel" component={TextField} fullWidth />
       </Grid>
 
@@ -132,7 +132,7 @@ function IssueEditorSeriesFields({
         ) : null}
       </Grid>
 
-      <Grid size={{ xs: 12, md: 8 }}>
+      <Grid size={12}>
         <AutocompleteBase
           id="series.publisher.name"
           disabled={publisherLocked}
@@ -170,7 +170,7 @@ function IssueEditorSeriesFields({
         />
       </Grid>
 
-      <Grid size={{ xs: 12, md: 8 }}>
+      <Grid size={12}>
         <AutocompleteBase
           id="series.title"
           disabled={publisherLocked || seriesLocked || isSeriesDisabled}

@@ -15,6 +15,7 @@ export const LoginSchema = Yup.object().shape({
 
 export const PublisherSchema = Yup.object().shape({
   name: Yup.string().required("Pflichtfeld").max(255, "Maximal 255 Zeichen"),
+  us: Yup.boolean().nullable().optional(),
   startyear: Yup.number()
     .typeError("Bitte geben Sie eine Zahl ein")
     .min(1900, "Das Jahr muss größer als 1900 sein")

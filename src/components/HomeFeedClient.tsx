@@ -41,7 +41,7 @@ type HomePreviewProps = {
 
 const GALLERY_GRID_SX = {
   display: "grid",
-  columnGap: 3,
+  columnGap: { xs: 1.5, sm: 3 },
   rowGap: 1.5,
 } as const;
 
@@ -165,9 +165,9 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
   }, [push]);
   const listingView = getListingView(query);
   const galleryGridColumns = compactLayout
-    ? "repeat(1, minmax(0, 1fr))"
+    ? "repeat(2, minmax(0, 1fr))"
     : {
-        xs: "repeat(1, minmax(0, 1fr))",
+        xs: "repeat(2, minmax(0, 1fr))",
         sm: "repeat(auto-fill, minmax(220px, 1fr))",
       };
   const galleryGridSx = {

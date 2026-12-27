@@ -5,10 +5,27 @@ import { invalidateNavigationCache } from "@/src/lib/server/revalidate";
 import { PublisherSchema } from "@/src/util/yupSchema";
 import * as Yup from "yup";
 
-const PublisherBodySchema = Yup.object({
-  item: PublisherSchema.optional(),
-  old: PublisherSchema.optional(),
-});
+async function validatePublisherRequestBody(
+  rawBody: unknown,
+  options?: Readonly<{ requireOld?: boolean }>
+) {
+  const body = (rawBody && typeof rawBody === "object" ? rawBody : {}) as {
+    item?: unknown;
+    old?: unknown;
+  };
+
+  const item = await PublisherSchema.validate(body.item || {}, { stripUnknown: true });
+  let old: unknown;
+  if (options?.requireOld) {
+    old = await PublisherSchema.validate(body.old || {}, { stripUnknown: true });
+  } else if (body.old) {
+    old = await PublisherSchema.validate(body.old, { stripUnknown: true });
+  } else {
+    old = undefined;
+  }
+
+  return { item, old };
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,9 +33,9 @@ export async function POST(request: NextRequest) {
     if (auth.response) return auth.response;
 
     const rawBody = await request.json();
-    const body = await PublisherBodySchema.validate(rawBody, { stripUnknown: true });
-    
-    const result = await createPublisher(body.item || {});
+    const body = await validatePublisherRequestBody(rawBody);
+
+    const result = await createPublisher((body.item as never) || {});
     if (!result.success) {
       return NextResponse.json({ error: result.error }, { status: result.statusCode || 400 });
     }
@@ -37,9 +54,9 @@ export async function PATCH(request: NextRequest) {
     if (auth.response) return auth.response;
 
     const rawBody = await request.json();
-    const body = await PublisherBodySchema.validate(rawBody, { stripUnknown: true });
-    
-    const result = await editPublisher(body.old || {}, body.item || {});
+    const body = await validatePublisherRequestBody(rawBody, { requireOld: true });
+
+    const result = await editPublisher((body.old as never) || {}, (body.item as never) || {});
     if (!result.success) {
       return NextResponse.json({ error: result.error }, { status: result.statusCode || 400 });
     }
@@ -58,9 +75,9 @@ export async function DELETE(request: NextRequest) {
     if (auth.response) return auth.response;
 
     const rawBody = await request.json();
-    const body = await PublisherBodySchema.validate(rawBody, { stripUnknown: true });
-    
-    const result = await deletePublisherByLookup(body.item || {});
+    const body = await validatePublisherRequestBody(rawBody);
+
+    const result = await deletePublisherByLookup((body.item as never) || {});
     if (!result.success) {
       return NextResponse.json({ error: result.error }, { status: result.statusCode || 400 });
     }

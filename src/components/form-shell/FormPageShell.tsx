@@ -51,48 +51,45 @@ export default function FormPageShell({
 
   return (
     <Stack
-      spacing={2.25}
+      spacing={2.5}
       sx={{
         minHeight: "100%",
         flex: 1,
+        width: "100%",
+        maxWidth: 1080,
+        mx: "auto",
       }}
       aria-busy={busy}
     >
-      <Paper
-        elevation={0}
-        sx={(theme) => ({
-          ...editorSectionSx(theme),
-          backgroundColor: "rgba(255, 255, 255, 0.65)",
-          backdropFilter: "blur(20px)",
-          backgroundImage: "none",
+      <Box
+        sx={{
+          px: { xs: 0.5, sm: 0.5 },
+          pt: 0.5,
           pointerEvents: busy ? "none" : "auto",
-          ...theme.applyStyles("dark", {
-            backgroundColor: "rgba(13, 17, 23, 0.65)",
-          }),
-        })}
+        }}
       >
         <Box sx={{ position: "relative" }}>
           <CardHeader
             title={title}
             subheader={subtitle}
             action={headerAction}
-            sx={headerSx}
+            sx={{ px: 0, py: 0.5, ...headerSx }}
             titleTypographyProps={{
               variant: "h5",
               sx: {
                 fontFamily: "var(--font-outfit), sans-serif",
-                fontSize: { xs: "1.35rem", sm: "1.6rem", md: "1.8rem" },
+                fontSize: { xs: "1.45rem", sm: "1.75rem", md: "1.95rem" },
                 fontWeight: 800,
-                lineHeight: 1.25,
-                letterSpacing: "-0.015em",
+                lineHeight: 1.2,
+                letterSpacing: "-0.02em",
               },
             }}
             subheaderTypographyProps={{
               variant: "subtitle2",
               sx: {
-                fontSize: { xs: "0.82rem", sm: "0.9rem" },
+                fontSize: { xs: "0.85rem", sm: "0.95rem" },
                 fontWeight: 500,
-                opacity: 0.8,
+                opacity: 0.72,
                 mt: 0.5,
               },
             }}
@@ -113,22 +110,18 @@ export default function FormPageShell({
             </Box>
           ) : null}
         </Box>
-        {headerContent ? <Box sx={{ px: { xs: 2, sm: 3 }, pb: 2 }}>{headerContent}</Box> : null}
-        {tabs ? <Box sx={{ px: { xs: 1.25, sm: 1.75 }, pb: 1 }}>{tabs}</Box> : null}
-      </Paper>
+        {headerContent ? <Box sx={{ pt: 1.5 }}>{headerContent}</Box> : null}
+        {tabs ? <Box sx={{ pt: 1 }}>{tabs}</Box> : null}
+      </Box>
 
       {notice ? (
         <Paper
           elevation={0}
           sx={(theme) => ({
             ...editorSectionSx(theme),
-            backgroundColor: "rgba(255, 255, 255, 0.65)",
-            backdropFilter: "blur(20px)",
+            backgroundColor: "background.paper",
             backgroundImage: "none",
             pointerEvents: busy ? "none" : "auto",
-            ...theme.applyStyles("dark", {
-              backgroundColor: "rgba(13, 17, 23, 0.65)",
-            }),
           })}
         >
           {notice}
@@ -137,10 +130,10 @@ export default function FormPageShell({
 
       <Box sx={{ position: "relative", flexGrow: 1 }}>
         <Stack
-          spacing={2.25}
+          spacing={2.5}
           sx={{
             flexGrow: 1,
-            pb: actions ? { xs: 18, sm: 19 } : 0,
+            pb: actions ? { xs: 4, sm: 4 } : 0,
             ...contentSx,
           }}
         >
@@ -165,7 +158,7 @@ export default function FormPageShell({
         <Box
           sx={{
             position: "sticky",
-            bottom: { xs: 72, sm: 88 },
+            bottom: { xs: 68, sm: 16 },
             zIndex: 1200,
             pointerEvents: busy ? "none" : "auto",
             opacity: busy ? 0.88 : 1,

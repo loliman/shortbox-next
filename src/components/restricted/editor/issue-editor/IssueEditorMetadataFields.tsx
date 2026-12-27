@@ -202,7 +202,7 @@ function IssueEditorMetadataFields({
             name="variant"
             label="Variante"
             component={TextField}
-            helperText={showBatchCreate ? "Nur fuer einzelne Ausgabe." : undefined}
+            helperText={showBatchCreate ? "Nur für einzelne Ausgabe." : undefined}
             fullWidth
           />
         </Grid>

@@ -502,24 +502,35 @@ export function getAppTheme(flavor: "mac" | "material" = "mac") {
     MuiInputBase: {
       styleOverrides: {
         root: () => ({
-          borderRadius: `${flavor === "mac" ? 10 : 12}px !important`,
+          borderRadius: `${flavor === "mac" ? 12 : 12}px !important`,
         }),
       },
     },
     MuiOutlinedInput: {
       styleOverrides: {
         root: ({ theme }) => ({
-          borderRadius: `${flavor === "mac" ? 10 : 12}px !important`,
-          backgroundColor: flavor === "mac"
-            ? (theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.03)")
-            : "transparent",
-          transition: "all 150ms ease",
+          borderRadius: "12px !important",
+          backgroundColor: flavor === "mac" ? "rgba(0, 0, 0, 0.035)" : "transparent",
+          transition: "background-color 150ms ease, box-shadow 150ms ease",
           "& .MuiOutlinedInput-notchedOutline": flavor === "mac" ? {
-            border: "none",
+            borderColor: "rgba(0, 0, 0, 0.08)",
+          } : undefined,
+          "&:hover .MuiOutlinedInput-notchedOutline": flavor === "mac" ? {
+            borderColor: "rgba(0, 0, 0, 0.2)",
           } : undefined,
           "&.Mui-focused .MuiOutlinedInput-notchedOutline": flavor === "mac" ? {
-            border: `1.5px solid ${theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.3)" : "rgba(0, 0, 0, 0.2)"}`,
+            borderWidth: "1.5px",
+            borderColor: theme.palette.primary.main,
           } : undefined,
+          ...theme.applyStyles("dark", {
+            backgroundColor: flavor === "mac" ? "rgba(255, 255, 255, 0.05)" : "transparent",
+            "& .MuiOutlinedInput-notchedOutline": flavor === "mac" ? {
+              borderColor: "rgba(255, 255, 255, 0.1)",
+            } : undefined,
+            "&:hover .MuiOutlinedInput-notchedOutline": flavor === "mac" ? {
+              borderColor: "rgba(255, 255, 255, 0.22)",
+            } : undefined,
+          }),
         }),
       },
     },

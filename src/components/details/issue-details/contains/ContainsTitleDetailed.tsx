@@ -185,10 +185,12 @@ function ContainsTitleDetailedMainText(props: Readonly<{
             sx={{ fontWeight: 600, height: 20 }}
           />
         ) : null}
-        {props.storyArcs && props.storyArcs.length > 0 ? (
-          <StoryArcChips arcs={props.storyArcs} us={props.us} inline compact />
-        ) : null}
       </Box>
+      {props.storyArcs && props.storyArcs.length > 0 ? (
+        <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", my: 0.25 }}>
+          <StoryArcChips arcs={props.storyArcs} us={props.us} inline compact />
+        </Box>
+      ) : null}
       <Typography
         variant="subtitle1"
         component="div"

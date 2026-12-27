@@ -237,9 +237,10 @@ export default function SortContainer(ownProps: Readonly<SortContainerProps>) {
     <Box
       sx={{
         display: "flex",
+        flexWrap: { xs: "wrap", sm: "nowrap" },
         alignItems: "center",
         justifyContent: "space-between",
-        gap: { xs: 0.5, sm: 1.5 },
+        gap: { xs: 1, sm: 1.5 },
         width: "100%",
       }}
     >
@@ -247,7 +248,7 @@ export default function SortContainer(ownProps: Readonly<SortContainerProps>) {
         sx={{
           display: "flex",
           alignItems: "center",
-          flex: 1,
+          flex: { xs: "1 1 auto", sm: 1 },
           minWidth: 0,
         }}
       >

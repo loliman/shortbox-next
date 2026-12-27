@@ -22,17 +22,18 @@ export default function StickyActionBar({ children, sx }: Readonly<StickyActionB
         [
           (theme: Theme) => ({
             position: "static",
-            px: { xs: 1.5, sm: 2 },
+            px: { xs: 1.5, sm: 2.5 },
             py: 1.5,
-            borderRadius: "calc(2 * var(--mui-shape-borderRadius))",
-            backgroundColor: theme.vars?.palette.background.paper ?? theme.palette.background.paper,
-            boxShadow:
-              theme.palette.mode === "dark"
-                ? "0 10px 30px rgba(0,0,0,0.42)"
-                : theme.shadows[1],
+            borderRadius: "20px",
+            backgroundColor: "rgba(255, 255, 255, 0.92)",
+            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.08)",
             border: "1px solid",
             borderColor: theme.vars?.palette.divider ?? theme.palette.divider,
             backdropFilter: "blur(12px)",
+            ...theme.applyStyles("dark", {
+              backgroundColor: "rgba(26, 29, 36, 0.92)",
+              boxShadow: "0 10px 30px rgba(0, 0, 0, 0.42)",
+            }),
           }),
           ...sxList,
         ] as SxProps<Theme>

@@ -73,6 +73,11 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   const [shortcutHint, setShortcutHint] = useState("⌘K");
 
   useEffect(() => {
+    const isTouch = globalThis.matchMedia?.("(pointer: coarse)")?.matches;
+    if (isTouch) {
+      setShortcutHint("");
+      return;
+    }
     const platform =
       (navigator as NavigatorWithUserAgentData).userAgentData?.platform ??
       navigator.userAgent ??

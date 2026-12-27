@@ -7,7 +7,11 @@ import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
 import Badge from "@mui/material/Badge";
 import CircularProgress from "@mui/material/CircularProgress";
+import Divider from "@mui/material/Divider";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import AutoStoriesOutlinedIcon from "@mui/icons-material/AutoStoriesOutlined";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import {
   AppSearchIcon,
   AppBugIcon,
@@ -309,6 +313,9 @@ type MobileBottomBarProps = {
 export function MobileBottomBar(props: Readonly<MobileBottomBarProps>) {
   const themeContext = useThemeModeContext();
   const flavor = themeContext?.designFlavor ?? "mac";
+  const [moreAnchorEl, setMoreAnchorEl] = React.useState<HTMLElement | null>(null);
+  const moreMenuOpen = Boolean(moreAnchorEl);
+  const loggedIn = Boolean(props.session?.loggedIn);
 
   return (
     <Box
@@ -403,6 +410,93 @@ export function MobileBottomBar(props: Readonly<MobileBottomBarProps>) {
           US
         </Typography>
       </Box>
+      <IconButton
+        color="inherit"
+        aria-label="Mehr"
+        aria-haspopup="menu"
+        aria-expanded={moreMenuOpen ? "true" : undefined}
+        onClick={(e) => setMoreAnchorEl(e.currentTarget)}
+      >
+        <MoreHorizIcon />
+      </IconButton>
+      <Menu
+        anchorEl={moreAnchorEl}
+        open={moreMenuOpen}
+        onClose={() => setMoreAnchorEl(null)}
+        anchorOrigin={{ vertical: "top", horizontal: "right" }}
+        transformOrigin={{ vertical: "bottom", horizontal: "right" }}
+        slotProps={{
+          paper: {
+            sx: {
+              borderRadius: "16px",
+              minWidth: 190,
+              mb: 1,
+            },
+          },
+        }}
+      >
+        <MenuItem
+          onClick={() => {
+            setMoreAnchorEl(null);
+            props.onNavigate("/about");
+          }}
+        >
+          Über
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMoreAnchorEl(null);
+            props.onNavigate("/contact");
+          }}
+        >
+          Kontakt / Fehler melden
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMoreAnchorEl(null);
+            props.onNavigate("/impress");
+          }}
+        >
+          Impressum
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMoreAnchorEl(null);
+            props.onNavigate("/privacy");
+          }}
+        >
+          Datenschutz
+        </MenuItem>
+        <MenuItem
+          component="a"
+          href="https://github.com/loliman"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setMoreAnchorEl(null)}
+        >
+          GitHub
+        </MenuItem>
+        <Divider />
+        {loggedIn ? (
+          <MenuItem
+            onClick={() => {
+              setMoreAnchorEl(null);
+              props.onLogout();
+            }}
+          >
+            Logout
+          </MenuItem>
+        ) : (
+          <MenuItem
+            onClick={() => {
+              setMoreAnchorEl(null);
+              props.onNavigate("/login");
+            }}
+          >
+            Login
+          </MenuItem>
+        )}
+      </Menu>
     </Box>
   );
 }

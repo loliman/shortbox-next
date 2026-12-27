@@ -143,17 +143,13 @@ export default function FilterFormClient(props: Readonly<FilterFormClientProps>)
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Paper
                 elevation={0}
-                sx={(theme) => ({
-                  p: 3,
-                  borderRadius: 2,
+                sx={{
+                  p: { xs: 2, sm: 3 },
+                  borderRadius: "20px",
                   border: "1px solid",
                   borderColor: "divider",
-                  backgroundColor: "rgba(255, 255, 255, 0.45)",
-                  ...theme.applyStyles("dark", {
-                    backgroundColor: "rgba(18, 18, 18, 0.55)",
-                  }),
-                  backdropFilter: "blur(20px)",
-                })}
+                  backgroundColor: "background.paper",
+                }}
               >
                 <Stack spacing={3}>
                   <Typography variant="h6" fontWeight={700}>
@@ -185,16 +181,14 @@ export default function FilterFormClient(props: Readonly<FilterFormClientProps>)
                   expanded={expandedAccordion === sec.id}
                   onChange={handleAccordionChange(sec.id)}
                   elevation={0}
-                  sx={(theme) => ({
-                    borderRadius: "8px !important",
+                  sx={{
+                    borderRadius: "20px !important",
                     border: "1px solid",
                     borderColor: "divider",
-                    backgroundColor: "rgba(255, 255, 255, 0.45)",
-                    ...theme.applyStyles("dark", {
-                      backgroundColor: "rgba(18, 18, 18, 0.55)",
-                    }),
+                    backgroundColor: "background.paper",
+                    overflow: "hidden",
                     "&:before": { display: "none" },
-                  })}
+                  }}
                 >
                   <AccordionSummary
                     expandIcon={<ExpandMoreIcon />}
@@ -221,7 +215,7 @@ export default function FilterFormClient(props: Readonly<FilterFormClientProps>)
             </Stack>
           </Box>
 
-          <Box sx={{ mt: 3 }}>
+          <Box sx={{ position: "sticky", bottom: { xs: 68, sm: 16 }, zIndex: 1200, mt: 3 }}>
             <StickyActionBar>
               <FormActions
                 isSubmitting={isSubmitting || isPending}

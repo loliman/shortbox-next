@@ -366,7 +366,9 @@ export default function NormalSearchAutocomplete(
                 placeholder:
                   filterTokens.length > 0
                     ? "weiteren Filter eingeben…"
-                    : `Suchen · ${shortcutHint}`,
+                    : shortcutHint
+                      ? `Suchen · ${shortcutHint}`
+                      : "Suchen",
                 onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
                   inputProps.onKeyDown?.(event);
                   if (event.key === "Enter" && !event.defaultPrevented && onSubmit) {

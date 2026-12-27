@@ -32,7 +32,7 @@ function ErrorFabView(props: Readonly<ErrorFabProps>) {
     <Box
       sx={{
         position: "fixed",
-        bottom: `calc(24px + ${mobileBottomOffset})`,
+        bottom: { xs: `calc(16px + ${mobileBottomOffset})`, sm: 64 },
         right: { xs: 16, sm: 24 },
         zIndex: (theme) => theme.zIndex.speedDial,
       }}

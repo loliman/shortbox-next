@@ -77,7 +77,6 @@ export default function List(props: Readonly<ListProps>) {
     () => buildNavStateKey({ us, filterQuery, routeFilterKind, routeFilterSlug }),
     [us, filterQuery, routeFilterKind, routeFilterSlug]
   );
-  const phonePortrait = props.phonePortrait;
   const listRef = React.useRef<HTMLUListElement | null>(null);
   const navScrollContainerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -409,9 +408,9 @@ export default function List(props: Readonly<ListProps>) {
   }, [canonicalSelectedPublisherName, expandedPublishers, selectedPathReady, updateNavOpenState]);
 
   const pushSelection = React.useCallback(
-    (_event: unknown, item: SelectedRoot, closeOnPhone = false) => {
+    (_event: unknown, item: SelectedRoot) => {
       storeScrollTop();
-      if (closeOnPhone && phonePortrait) toggleDrawer?.();
+      if (temporaryDrawer && drawerOpen) toggleDrawer?.();
 
       setPendingNavigationKey(buildPendingNavigationKey(item));
       push(
@@ -421,7 +420,7 @@ export default function List(props: Readonly<ListProps>) {
         })
       );
     },
-    [storeScrollTop, phonePortrait, toggleDrawer, push, filterQuery, us, props.query]
+    [storeScrollTop, temporaryDrawer, drawerOpen, toggleDrawer, push, filterQuery, us, props.query]
   );
 
   const handleTogglePublisher = React.useCallback(

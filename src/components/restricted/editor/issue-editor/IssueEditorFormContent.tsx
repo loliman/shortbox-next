@@ -69,8 +69,13 @@ function IssueEditorFormContent(props: Readonly<IssueEditorFormContentProps>) {
           borderColor: `var(--accent, ${theme.palette.primary.main})`,
         },
         "& .MuiOutlinedInput-root.Mui-focused": {
-          boxShadow: "0 0 0 2px rgba(80,120,255,0.25)",
+          boxShadow: "0 0 0 3px rgba(225, 29, 72, 0.14)",
         },
+        ...theme.applyStyles("dark", {
+          "& .MuiOutlinedInput-root.Mui-focused": {
+            boxShadow: "0 0 0 3px rgba(251, 113, 133, 0.18)",
+          },
+        }),
       })}
       actions={
         <Stack spacing={1.5}>

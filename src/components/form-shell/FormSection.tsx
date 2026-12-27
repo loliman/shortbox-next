@@ -30,14 +30,10 @@ export default function FormSection({
         [
           (theme: Theme) => ({
             ...editorSectionSx(theme),
-            backgroundColor: "rgba(255, 255, 255, 0.65)",
-            backdropFilter: "blur(20px)",
+            backgroundColor: "background.paper",
             backgroundImage: "none",
-            p: { xs: 2, sm: 2.5 },
+            p: { xs: 2, sm: 3 },
             boxShadow: "none",
-            ...theme.applyStyles("dark", {
-              backgroundColor: "rgba(13, 17, 23, 0.65)",
-            }),
           }),
           ...sectionSx,
         ] as SxProps<Theme>

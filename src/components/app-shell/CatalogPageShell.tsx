@@ -218,6 +218,7 @@ export default async function CatalogPageShell(props: Readonly<CatalogPageShellP
               sx={{
                 flexGrow: 1,
                 p: { xs: 0, sm: 3 },
+                pb: { xs: "84px", sm: 3 },
                 minHeight: 0,
                 position: "relative",
                 display: "flex",
@@ -256,7 +257,7 @@ export default async function CatalogPageShell(props: Readonly<CatalogPageShellP
                 borderTop: 1,
                 borderColor: "divider",
                 backgroundColor: "transparent",
-                display: "flex",
+                display: { xs: "none", sm: "flex" },
                 justifyContent: { xs: "center", sm: "flex-end" },
               }}
             >

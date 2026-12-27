@@ -24,8 +24,8 @@ import FormSection from "../../form-shell/FormSection";
 import type { SelectedRoot } from "../../../types/domain";
 
 const MIN_QUERY_LENGTH = 2;
-const editorFieldSx = { width: "100%", maxWidth: { xs: "100%", md: 420 } } as const;
-const editorTextAreaSx = { width: "100%", maxWidth: { xs: "100%", md: 640 } } as const;
+const editorFieldSx = { width: "100%" } as const;
+const editorTextAreaSx = { width: "100%" } as const;
 
 interface SeriesFormValues {
   title: string;
@@ -192,8 +192,13 @@ function SeriesEditorView(props: Readonly<SeriesEditorProps>) {
                     <Button
                       disabled={isSubmitting}
                       onClick={() => router.back()}
-                      variant="outlined"
+                      variant="text"
                       color="inherit"
+                      sx={{
+                        bgcolor: "action.hover",
+                        px: 2.5,
+                        "&:hover": { bgcolor: "action.selected" },
+                      }}
                     >
                       Abbrechen
                     </Button>
@@ -213,13 +218,21 @@ function SeriesEditorView(props: Readonly<SeriesEditorProps>) {
               }
             >
               <FormSection title="Basisdaten">
-                <Stack spacing={2}>
-                  <FastField
-                    name="title"
-                    label="Titel"
-                    component={TextField}
-                    sx={editorFieldSx}
-                  />
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+                    gap: 2,
+                  }}
+                >
+                  <Box sx={{ gridColumn: "1 / -1" }}>
+                    <FastField
+                      name="title"
+                      label="Titel"
+                      component={TextField}
+                      sx={editorFieldSx}
+                    />
+                  </Box>
 
                   <SeriesPublisherAutocomplete
                     publisherName={values.publisher.name}
@@ -252,12 +265,14 @@ function SeriesEditorView(props: Readonly<SeriesEditorProps>) {
                     sx={editorFieldSx}
                   />
 
-                  <SeriesGenreAutocomplete
-                    genre={values.genre}
-                    setFieldValue={setFieldValue}
-                    textFieldSx={editorFieldSx}
-                  />
-                </Stack>
+                  <Box sx={{ gridColumn: "1 / -1" }}>
+                    <SeriesGenreAutocomplete
+                      genre={values.genre}
+                      setFieldValue={setFieldValue}
+                      textFieldSx={editorFieldSx}
+                    />
+                  </Box>
+                </Box>
               </FormSection>
 
               <FormSection title="Beschreibung">

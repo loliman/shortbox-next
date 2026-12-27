@@ -181,11 +181,11 @@ export default function IssuePreview(props: Readonly<IssuePreviewProps>) {
             size="small"
             sx={(theme) => ({
               position: "absolute",
-              top: 10,
+              bottom: 10,
               right: 10,
               zIndex: 1,
               height: 22,
-              borderRadius: "6px",
+              borderRadius: "9999px",
               fontWeight: 700,
               backdropFilter: "blur(8px)",
               backgroundColor: "rgba(255,255,255,0.88)",

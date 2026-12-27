@@ -105,10 +105,12 @@ export function ContainsTitleSimple(props: Readonly<ContainsTitleSimpleProps>) {
             >
               {storyTitle === "" ? "Story" : storyTitle}
             </Typography>
-            {storyArcs.length > 0 ? (
-              <StoryArcChips arcs={storyArcs} us={props.us} inline compact />
-            ) : null}
           </Box>
+          {storyArcs.length > 0 ? (
+            <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", my: 0.25 }}>
+              <StoryArcChips arcs={storyArcs} us={props.us} inline compact />
+            </Box>
+          ) : null}
           <Typography
             variant="subtitle1"
             component="div"

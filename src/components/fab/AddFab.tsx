@@ -3,6 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
+import Backdrop from "@mui/material/Backdrop";
 import SpeedDial from "@mui/material/SpeedDial";
 import SpeedDialIcon from "@mui/material/SpeedDialIcon";
 import SpeedDialAction from "@mui/material/SpeedDialAction";
@@ -42,87 +43,115 @@ function AddFabView(props: Readonly<AddFabProps>) {
   const handleClick = () => setOpen((prev) => !prev);
 
   return (
-    <ClickAwayListener onClickAway={handleClose}>
-      <SpeedDial
-        ariaLabel="Erstellen"
-        icon={<SpeedDialIcon />}
-        onClick={handleClick}
+    <>
+      <Backdrop
         open={open}
+        onClick={handleClose}
         sx={{
-          position: "fixed",
-          bottom: `calc(16px + ${mobileBottomOffset})`,
-          right: { xs: 16, sm: 24 },
+          zIndex: (t) => t.zIndex.drawer + 11,
+          backgroundColor: "rgba(0, 0, 0, 0.32)",
+          backdropFilter: "blur(2px)",
         }}
-      >
-        <SpeedDialAction
-          key="publisher"
-          icon={<AccountBalanceIcon />}
-          slotProps={{ tooltip: { title: "Verlag" } }}
-          onClick={() => {
-            props.onNavigate?.("/create/publisher");
-            handleClose();
+      />
+      <ClickAwayListener onClickAway={handleClose}>
+        <SpeedDial
+          ariaLabel="Erstellen"
+          icon={<SpeedDialIcon />}
+          onClick={handleClick}
+          open={open}
+          sx={{
+            position: "fixed",
+            bottom: { xs: `calc(16px + ${mobileBottomOffset})`, sm: 64 },
+            right: { xs: 16, sm: 24 },
+            zIndex: (t) => t.zIndex.drawer + 12,
+            "& .MuiSpeedDialAction-staticTooltipLabel": {
+              borderRadius: "9999px",
+              px: 1.5,
+              py: 0.5,
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+              backgroundColor: "background.paper",
+              color: "text.primary",
+              boxShadow: 2,
+            },
           }}
-        />
-        <SpeedDialAction
-          key="series"
-          icon={<ListIcon />}
-          slotProps={{ tooltip: { title: "Serie" } }}
-          onClick={() => {
-            props.onNavigate?.("/create/series");
-            handleClose();
-          }}
-        />
-        <SpeedDialAction
-          key="issue"
-          icon={<BookIcon />}
-          slotProps={{ tooltip: { title: "Ausgabe" } }}
-          onClick={() => {
-            props.onNavigate?.(generateCreateIssueUrl(props.level, selected, us));
-            handleClose();
-          }}
-        />
-        {props.level === HierarchyLevel.ISSUE && selected.issue ? (
+        >
           <SpeedDialAction
-            key="variant"
-            icon={<FileCopyIcon />}
-            slotProps={{ tooltip: { title: "Variant" } }}
+            key="publisher"
+            icon={<AccountBalanceIcon />}
+            tooltipOpen
+            slotProps={{ tooltip: { title: "Verlag" } }}
             onClick={() => {
-              const selectedCopy: SelectedRoot = {
-                ...selected,
-                issue: selected.issue
-                  ? {
-                      ...selected.issue,
-                      format: undefined,
-                      variant: undefined,
-                    }
-                  : undefined,
-              };
-
-              props.onNavigate?.(generateCopyIssueUrl(selectedCopy, us));
+              props.onNavigate?.("/create/publisher");
               handleClose();
             }}
           />
-        ) : null}
-
-        {props.session?.canAdmin ? (
           <SpeedDialAction
-            key="preview-import"
-            icon={<UploadFileIcon color={props.previewImportActive ? "secondary" : "inherit"} />}
-            slotProps={{
-              tooltip: {
-                title: props.previewImportActive
-                  ? "Vorschau-Import fortsetzen"
-                  : "Vorschau-Import",
-              },
-            }}
+            key="series"
+            icon={<ListIcon />}
+            tooltipOpen
+            slotProps={{ tooltip: { title: "Serie" } }}
             onClick={() => {
-              props.onNavigate?.("/admin/preview-import");
+              props.onNavigate?.("/create/series");
               handleClose();
             }}
           />
-        ) : null}
-      </SpeedDial>
-    </ClickAwayListener>
+          <SpeedDialAction
+            key="issue"
+            icon={<BookIcon />}
+            tooltipOpen
+            slotProps={{ tooltip: { title: "Ausgabe" } }}
+            onClick={() => {
+              props.onNavigate?.(generateCreateIssueUrl(props.level, selected, us));
+              handleClose();
+            }}
+          />
+          {props.level === HierarchyLevel.ISSUE && selected.issue ? (
+            <SpeedDialAction
+              key="variant"
+              icon={<FileCopyIcon />}
+              tooltipOpen
+              slotProps={{ tooltip: { title: "Variant" } }}
+              onClick={() => {
+                const selectedCopy: SelectedRoot = {
+                  ...selected,
+                  issue: selected.issue
+                    ? {
+                        ...selected.issue,
+                        format: undefined,
+                        variant: undefined,
+                      }
+                    : undefined,
+                };
+
+                props.onNavigate?.(generateCopyIssueUrl(selectedCopy, us));
+                handleClose();
+              }}
+            />
+          ) : null}
+
+          {props.session?.canAdmin ? (
+            <SpeedDialAction
+              key="preview-import"
+              icon={<UploadFileIcon color={props.previewImportActive ? "secondary" : "inherit"} />}
+              tooltipOpen
+              slotProps={{
+                tooltip: {
+                  title: props.previewImportActive
+                    ? "Vorschau-Import fortsetzen"
+                    : "Vorschau-Import",
+                },
+              }}
+              onClick={() => {
+                props.onNavigate?.("/admin/preview-import");
+                handleClose();
+              }}
+            />
+          ) : null}
+        </SpeedDial>
+      </ClickAwayListener>
+    </>
   );
 }
 

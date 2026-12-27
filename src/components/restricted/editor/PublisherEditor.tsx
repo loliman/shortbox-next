@@ -19,8 +19,8 @@ import FormPageShell from "../../form-shell/FormPageShell";
 import FormSection from "../../form-shell/FormSection";
 import type { SelectedRoot } from "../../../types/domain";
 
-const editorFieldSx = { width: "100%", maxWidth: { xs: "100%", md: 420 } } as const;
-const editorTextAreaSx = { width: "100%", maxWidth: { xs: "100%", md: 640 } } as const;
+const editorFieldSx = { width: "100%" } as const;
+const editorTextAreaSx = { width: "100%" } as const;
 
 interface PublisherFormValues {
   name: string;
@@ -168,8 +168,13 @@ function PublisherEditorView(props: Readonly<PublisherEditorProps>) {
                   <Button
                     disabled={isSubmitting}
                     onClick={() => router.back()}
-                    variant="outlined"
+                    variant="text"
                     color="inherit"
+                    sx={{
+                      bgcolor: "action.hover",
+                      px: 2.5,
+                      "&:hover": { bgcolor: "action.selected" },
+                    }}
                   >
                     Abbrechen
                   </Button>
@@ -189,8 +194,16 @@ function PublisherEditorView(props: Readonly<PublisherEditorProps>) {
             }
           >
             <FormSection title="Basisdaten">
-              <Stack spacing={2}>
-                <FastField name="name" label="Name" component={TextField} sx={editorFieldSx} />
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+                  gap: 2,
+                }}
+              >
+                <Box sx={{ gridColumn: "1 / -1" }}>
+                  <FastField name="name" label="Name" component={TextField} sx={editorFieldSx} />
+                </Box>
 
                 <FastField
                   name="startyear"
@@ -207,7 +220,7 @@ function PublisherEditorView(props: Readonly<PublisherEditorProps>) {
                   component={TextField}
                   sx={editorFieldSx}
                 />
-              </Stack>
+              </Box>
             </FormSection>
 
             <FormSection title="Beschreibung">

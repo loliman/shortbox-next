@@ -17,6 +17,7 @@ export function useMobileBottomOffset(): string {
 
   React.useEffect(() => {
     let resizeObserver: ResizeObserver | undefined;
+    let mutationObserver: MutationObserver | undefined;
     let observedBottomBar: HTMLElement | undefined;
 
     const updateBottomBarHeight = () => {
@@ -46,6 +47,12 @@ export function useMobileBottomOffset(): string {
 
     observeBottomBar();
     updateBottomBarHeight();
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+      mutationObserver = new MutationObserver(() => {
+        handleViewportChange();
+      });
+      mutationObserver.observe(document.body, { childList: true, subtree: true });
+    }
     globalThis.addEventListener("resize", handleViewportChange);
     globalThis.addEventListener("orientationchange", handleViewportChange);
 
@@ -58,6 +65,7 @@ export function useMobileBottomOffset(): string {
       globalThis.removeEventListener("resize", handleViewportChange);
       globalThis.removeEventListener("orientationchange", handleViewportChange);
       resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
       if (globalThis.window !== undefined && rafId !== undefined) {
         globalThis.cancelAnimationFrame(rafId);
       }

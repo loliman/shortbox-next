@@ -235,6 +235,16 @@ export default function NavDrawer(props: Readonly<NavDrawerProps>) {
             </IconButton>
           </Box>
         </Tooltip>
+        {temporary && toggleDrawer ? (
+          <IconButton
+            aria-label="Navigation schließen"
+            onClick={toggleDrawer}
+            size="small"
+            sx={{ color: "text.secondary" }}
+          >
+            <ClearIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        ) : null}
       </Box>
       <Box
         ref={navScrollContainerRef}
