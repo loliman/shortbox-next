@@ -930,4 +930,69 @@ describe("filter-read – extracted module & facade regression", () => {
   });
 });
 
+describe("buildDirectIssueFilterWhere – Advanced Search 2.0 fixes", () => {
+  it("should_combine_multiple_equality_numbers_with_OR", () => {
+    const where = buildDirectIssueFilterWhere(
+      makeFilter({
+        numbers: [
+          { number: "1", compare: "=" },
+          { number: "2", compare: "=" },
+        ],
+      })
+    ) as RawWithAnd;
+
+    const orClauses = topLevelAnd(where).filter((c) => "OR" in c);
+    expect(orClauses).toHaveLength(1);
+    expect(orClauses[0]).toEqual({
+      OR: [
+        { OR: [{ number: "1" }, { legacyNumber: "1" }] },
+        { OR: [{ number: "2" }, { legacyNumber: "2" }] },
+      ],
+    });
+  });
+
+  it("should_use_case_insensitive_equals_for_non_wildcard_publisher", () => {
+    const where = buildDirectIssueFilterWhere(
+      makeFilter({ publishers: [{ name: "panini" }] })
+    ) as RawWithAnd;
+
+    expect(topLevelAnd(where)).toContainEqual({
+      series: {
+        publisher: {
+          name: { equals: "panini", mode: "insensitive" },
+        },
+      },
+    });
+  });
+
+  it("should_omit_volume_filter_when_series_volume_is_absent_and_use_insensitive_title", () => {
+    const where = buildDirectIssueFilterWhere(
+      makeFilter({ series: [{ title: "Spider-Man" }] })
+    ) as RawWithAnd;
+
+    expect(topLevelAnd(where)).toContainEqual({
+      series: {
+        title: { equals: "Spider-Man", mode: "insensitive" },
+      },
+    });
+  });
+
+  it("should_use_case_insensitive_OR_matching_for_formats", () => {
+    const where = buildDirectIssueFilterWhere(
+      makeFilter({ formats: ["heft", "Softcover"] })
+    ) as RawWithAnd;
+
+    expect(topLevelAnd(where)).toContainEqual({
+      variants: {
+        some: {
+          OR: [
+            { format: { equals: "heft", mode: "insensitive" } },
+            { format: { equals: "Softcover", mode: "insensitive" } },
+          ],
+        },
+      },
+    });
+  });
+});
+
 

@@ -66,6 +66,8 @@ export function useLayoutChromeState(args: Readonly<LayoutChromeStateArgs> | nul
     if (!args) {
       document.documentElement.style.removeProperty("--shortbox-nav-offset");
       document.documentElement.style.removeProperty("--shortbox-nav-gutter");
+      delete document.documentElement.dataset.shortboxDrawerOpen;
+      window.dispatchEvent(new CustomEvent("shortbox:drawer-state", { detail: { open: false } }));
       return;
     }
 
@@ -73,6 +75,8 @@ export function useLayoutChromeState(args: Readonly<LayoutChromeStateArgs> | nul
     const nextOffset = !temporaryDrawer && drawerOpen ? `${getNavDrawerWidth(false)}px` : "0px";
     document.documentElement.style.setProperty("--shortbox-nav-gutter", nextGutter);
     document.documentElement.style.setProperty("--shortbox-nav-offset", nextOffset);
+    document.documentElement.dataset.shortboxDrawerOpen = String(drawerOpen);
+    window.dispatchEvent(new CustomEvent("shortbox:drawer-state", { detail: { open: drawerOpen } }));
   }, [args, drawerOpen, navWide, temporaryDrawer]);
 
   return {

@@ -33,9 +33,14 @@ export async function resolveCustomFilterToIssueIds(filter: RuntimeFilter): Prom
 
     const seriesOR = (filter.crossSeries && filter.crossSeries.length > 0)
       ? filter.crossSeries.map(s => {
+          const hasVolume =
+            s?.volume !== undefined &&
+            s?.volume !== null &&
+            String(s.volume).trim() !== "" &&
+            Number.isFinite(Number(s.volume));
           const cond: Prisma.SeriesWhereInput = {
             title: s?.title || undefined,
-            volume: (s?.volume !== undefined && s?.volume !== null) ? BigInt(s.volume) : undefined,
+            volume: hasVolume ? BigInt(Number(s!.volume)) : undefined,
             startYear: s?.startyear ? BigInt(s.startyear) : undefined,
             endYear: (s?.endyear !== undefined && s?.endyear !== null) ? BigInt(s.endyear) : undefined,
           };

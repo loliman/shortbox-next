@@ -15,7 +15,7 @@ export default function FilterPage(props: Readonly<FilterPageProps>) {
   const hasSession = Boolean(props.hasSession);
 
   return (
-    <FormPageShell title="Filter">
+    <FormPageShell title="Erweiterte Suche">
       <FilterFormClient
         us={props.us}
         query={props.query}

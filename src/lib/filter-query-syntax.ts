@@ -240,6 +240,31 @@ const FLAG_MAP: Record<string, FlagTarget[]> = {
   "xexklusiv": [{ field: "crossExclusive", value: true }],
   "xexclusive": [{ field: "crossExclusive", value: true }],
   "cross-exclusive": [{ field: "crossExclusive", value: true }],
+  // "-" negation prefix aliases for negatable flags
+  "-erstdruck": [{ field: "notFirstPrint", value: true }],
+  "-firstprint": [{ field: "notFirstPrint", value: true }],
+  "-nachdruck": [{ field: "notReprint", value: true }],
+  "-reprint": [{ field: "notReprint", value: true }],
+  "-exklusiv": [{ field: "notExclusive", value: true }],
+  "-exclusive": [{ field: "notExclusive", value: true }],
+  "-gesammelt": [{ field: "onlyNotCollected", value: true }],
+  "-collected": [{ field: "onlyNotCollected", value: true }],
+  "-benötigt": [{ field: "onlyNotNeededByRules", value: true }],
+  "-benoetigt": [{ field: "onlyNotNeededByRules", value: true }],
+  "-needed": [{ field: "onlyNotNeededByRules", value: true }],
+  "-benötigt-regeln": [{ field: "onlyNotNeededByRules", value: true }],
+  "-benoetigt-regeln": [{ field: "onlyNotNeededByRules", value: true }],
+  "-needed-rules": [{ field: "onlyNotNeededByRules", value: true }],
+  "-nur-taschenbuch": [{ field: "notOnlyTb", value: true }],
+  "-tb-only": [{ field: "notOnlyTb", value: true }],
+  "-einzeln-erschienen": [{ field: "notOnlyPrint", value: true }],
+  "-only-print": [{ field: "notOnlyPrint", value: true }],
+  "-sonst-nur-tb": [{ field: "notOtherOnlyTb", value: true }],
+  "-other-only-tb": [{ field: "notOtherOnlyTb", value: true }],
+  "-nur-einmal-deutsch": [{ field: "notOnlyOnePrint", value: true }],
+  "-only-one-print": [{ field: "notOnlyOnePrint", value: true }],
+  "-nicht-deutsch": [{ field: "notNoPrint", value: true }],
+  "-no-print": [{ field: "notNoPrint", value: true }],
 };
 
 // ---------------------------------------------------------------------------
@@ -472,12 +497,15 @@ function applyToken(token: ParsedQueryToken, values: FilterValues) {
 
     case "crossSeries":
       if (v) {
-        const [title, volumeRaw] = v.split("@");
-        const volume = Number(volumeRaw ?? 1);
-        values.crossSeries = dedupeByTitle([
-          ...values.crossSeries,
-          { title: title.trim(), volume: Number.isFinite(volume) ? volume : 1 },
-        ]);
+        const atIdx = v.lastIndexOf("@");
+        const title = (atIdx >= 0 ? v.slice(0, atIdx) : v).trim();
+        const volumeRaw = atIdx >= 0 ? v.slice(atIdx + 1).trim() : "";
+        const parsedVol = volumeRaw !== "" ? Number(volumeRaw) : NaN;
+        const item: FieldItem = { title };
+        if (Number.isFinite(parsedVol)) {
+          item.volume = parsedVol;
+        }
+        values.crossSeries = dedupeByTitle([...values.crossSeries, item]);
       }
       break;
 
@@ -499,17 +527,20 @@ function applyToken(token: ParsedQueryToken, values: FilterValues) {
 
     case "serie":
       if (v) {
-        const [title, volumeRaw] = v.split("@");
-        const volume = Number(volumeRaw ?? 1);
-        values.series = dedupeByTitle([
-          ...values.series,
-          { title: title.trim(), volume: Number.isFinite(volume) ? volume : 1 },
-        ]);
+        const atIdx = v.lastIndexOf("@");
+        const title = (atIdx >= 0 ? v.slice(0, atIdx) : v).trim();
+        const volumeRaw = atIdx >= 0 ? v.slice(atIdx + 1).trim() : "";
+        const parsedVol = volumeRaw !== "" ? Number(volumeRaw) : NaN;
+        const item: FieldItem = { title };
+        if (Number.isFinite(parsedVol)) {
+          item.volume = parsedVol;
+        }
+        values.series = dedupeByTitle([...values.series, item]);
       }
       break;
 
     case "format":
-      if (v) values.formats = dedupeFormats([...values.formats, { name: toTitleCase(v) }]);
+      if (v) values.formats = dedupeFormats([...values.formats, { name: normalizeFormatName(v) }]);
       break;
 
     case "genre":
@@ -520,17 +551,7 @@ function applyToken(token: ParsedQueryToken, values: FilterValues) {
       const date = v;
       const compare = token.compare ?? "=";
       if (!date) break;
-      if (compare === "=") {
-        values.releasedateExact = date;
-        values.releasedateFrom = "";
-        values.releasedateTo = "";
-      } else if (compare === ">=" || compare === ">") {
-        values.releasedateFrom = date;
-        values.releasedateExact = "";
-      } else if (compare === "<=" || compare === "<") {
-        values.releasedateTo = date;
-        values.releasedateExact = "";
-      }
+      applyDateToken(date, compare, values);
       break;
     }
 
@@ -659,7 +680,12 @@ function flatFilterValuesToTokenStrings(values: FilterValues): string[] {
 
   values.individuals?.forEach((i) => {
     if (i.name) {
-      const roles = Array.isArray(i.role) ? i.role : typeof i.role === "string" ? [i.role] : [];
+      const rawRole = i.role ?? i.type;
+      const roles = Array.isArray(rawRole)
+        ? rawRole
+        : typeof rawRole === "string" && rawRole
+        ? [rawRole]
+        : [];
       if (roles.length > 0) {
         roles.forEach((role) => {
           const lower = role.toLowerCase();
@@ -984,6 +1010,33 @@ function flagLabel(flag: string): string {
     "benötigt-regeln": "Benötigt (5-Säulen-Regel)",
     "benoetigt-regeln": "Benötigt (5-Säulen-Regel)",
     "needed-rules": "Benötigt (5-Säulen-Regel)",
+    "nicht-benötigt-regeln": "Nicht benötigt",
+    "nicht-benoetigt-regeln": "Nicht benötigt",
+    "not-needed-rules": "Nicht benötigt",
+    "-erstdruck": "Kein Erstdruck",
+    "-firstprint": "Kein Erstdruck",
+    "-nachdruck": "Kein Nachdruck",
+    "-reprint": "Kein Nachdruck",
+    "-exklusiv": "Kein Exklusiv",
+    "-exclusive": "Kein Exklusiv",
+    "-gesammelt": "Nicht gesammelt",
+    "-collected": "Nicht gesammelt",
+    "-benötigt": "Nicht benötigt",
+    "-benoetigt": "Nicht benötigt",
+    "-needed": "Nicht benötigt",
+    "-benötigt-regeln": "Nicht benötigt",
+    "-benoetigt-regeln": "Nicht benötigt",
+    "-needed-rules": "Nicht benötigt",
+    "-nur-taschenbuch": "Kein nur-TB",
+    "-tb-only": "Kein nur-TB",
+    "-einzeln-erschienen": "Mehrere Veröffentlichungen",
+    "-only-print": "Mehrere Veröffentlichungen",
+    "-sonst-nur-tb": "Nicht sonst nur TB",
+    "-other-only-tb": "Nicht sonst nur TB",
+    "-nur-einmal-deutsch": "Nicht nur 1x dt.",
+    "-only-one-print": "Nicht nur 1x dt.",
+    "-nicht-deutsch": "Auch dt. erschienen",
+    "-no-print": "Auch dt. erschienen",
     "unvollständige-serien": "Unvollständige Serien",
     "unvollstaendige-serien": "Unvollständige Serien",
     "incomplete-series": "Unvollständige Serien",
@@ -1033,6 +1086,147 @@ function quoteIfSpace(val: string): string {
     return `"${val}"`;
   }
   return val;
+}
+
+const CANONICAL_FORMATS: Record<string, string> = {
+  heft: "Heft",
+  "mini heft": "Mini Heft",
+  "mini-heft": "Mini Heft",
+  magazin: "Magazin",
+  prestige: "Prestige",
+  softcover: "Softcover",
+  hardcover: "Hardcover",
+  taschenbuch: "Taschenbuch",
+  album: "Album",
+  "album hardcover": "Album Hardcover",
+  "album-hardcover": "Album Hardcover",
+};
+
+function normalizeFormatName(value: string): string {
+  const trimmed = value.trim();
+  const canonical = CANONICAL_FORMATS[trimmed.toLowerCase()];
+  if (canonical) return canonical;
+  return trimmed
+    .split(/\s+/)
+    .map((part) => toTitleCase(part))
+    .join(" ");
+}
+
+function formatUtcYmd(year: number, monthIndex0: number, day: number): string {
+  return new Date(Date.UTC(year, monthIndex0, day)).toISOString().slice(0, 10);
+}
+
+function applyDateToken(rawDate: string, compare: CompareOp, values: FilterValues) {
+  const lower = rawDate.toLowerCase();
+  const now = new Date();
+  const curYear = now.getUTCFullYear();
+  const curMonth = now.getUTCMonth();
+  const curDay = now.getUTCDate();
+
+  if (lower === "heute" || lower === "today") {
+    values.releasedateExact = formatUtcYmd(curYear, curMonth, curDay);
+    values.releasedateFrom = "";
+    values.releasedateTo = "";
+    return;
+  }
+  if (lower === "diese-woche" || lower === "this-week") {
+    const dayOfWeek = (now.getUTCDay() + 6) % 7;
+    values.releasedateFrom = formatUtcYmd(curYear, curMonth, curDay - dayOfWeek);
+    values.releasedateTo = formatUtcYmd(curYear, curMonth, curDay - dayOfWeek + 6);
+    values.releasedateExact = "";
+    return;
+  }
+  if (lower === "dieser-monat" || lower === "this-month") {
+    values.releasedateFrom = formatUtcYmd(curYear, curMonth, 1);
+    values.releasedateTo = formatUtcYmd(curYear, curMonth + 1, 0);
+    values.releasedateExact = "";
+    return;
+  }
+  if (lower === "dieses-jahr" || lower === "this-year") {
+    values.releasedateFrom = `${curYear}-01-01`;
+    values.releasedateTo = `${curYear}-12-31`;
+    values.releasedateExact = "";
+    return;
+  }
+  if (lower === "letztes-jahr" || lower === "last-year") {
+    values.releasedateFrom = `${curYear - 1}-01-01`;
+    values.releasedateTo = `${curYear - 1}-12-31`;
+    values.releasedateExact = "";
+    return;
+  }
+  if (lower === "erscheint-noch" || lower === "upcoming") {
+    values.releasedateFrom = formatUtcYmd(curYear, curMonth, curDay + 1);
+    values.releasedateExact = "";
+    return;
+  }
+  if (lower === "bis-heute" || lower === "until-today") {
+    values.releasedateTo = formatUtcYmd(curYear, curMonth, curDay);
+    values.releasedateExact = "";
+    return;
+  }
+
+  const yearMatch = rawDate.match(/^(\d{4})$/);
+  if (yearMatch) {
+    const y = Number(yearMatch[1]);
+    if (compare === "=") {
+      values.releasedateFrom = `${yearMatch[1]}-01-01`;
+      values.releasedateTo = `${yearMatch[1]}-12-31`;
+      values.releasedateExact = "";
+    } else if (compare === ">=") {
+      values.releasedateFrom = `${yearMatch[1]}-01-01`;
+      values.releasedateExact = "";
+    } else if (compare === ">") {
+      values.releasedateFrom = `${y + 1}-01-01`;
+      values.releasedateExact = "";
+    } else if (compare === "<=") {
+      values.releasedateTo = `${yearMatch[1]}-12-31`;
+      values.releasedateExact = "";
+    } else if (compare === "<") {
+      values.releasedateTo = `${y - 1}-12-31`;
+      values.releasedateExact = "";
+    }
+    return;
+  }
+
+  const monthMatch = rawDate.match(/^(\d{4})-(\d{2})$/);
+  if (monthMatch) {
+    const y = Number(monthMatch[1]);
+    const m = Number(monthMatch[2]);
+    if (m >= 1 && m <= 12) {
+      const firstDay = formatUtcYmd(y, m - 1, 1);
+      const lastDay = formatUtcYmd(y, m, 0);
+      if (compare === "=") {
+        values.releasedateFrom = firstDay;
+        values.releasedateTo = lastDay;
+        values.releasedateExact = "";
+      } else if (compare === ">=") {
+        values.releasedateFrom = firstDay;
+        values.releasedateExact = "";
+      } else if (compare === ">") {
+        values.releasedateFrom = formatUtcYmd(y, m, 1);
+        values.releasedateExact = "";
+      } else if (compare === "<=") {
+        values.releasedateTo = lastDay;
+        values.releasedateExact = "";
+      } else if (compare === "<") {
+        values.releasedateTo = formatUtcYmd(y, m - 1, 0);
+        values.releasedateExact = "";
+      }
+      return;
+    }
+  }
+
+  if (compare === "=") {
+    values.releasedateExact = rawDate;
+    values.releasedateFrom = "";
+    values.releasedateTo = "";
+  } else if (compare === ">=" || compare === ">") {
+    values.releasedateFrom = rawDate;
+    values.releasedateExact = "";
+  } else if (compare === "<=" || compare === "<") {
+    values.releasedateTo = rawDate;
+    values.releasedateExact = "";
+  }
 }
 
 function toTitleCase(value: string): string {
@@ -1388,5 +1582,75 @@ export function validateQuery(query: string): { valid: boolean; error: string | 
   }
 
   return { valid: true, error: null };
+}
+
+function formatRenderTokensToQueryString(tokens: RenderChipToken[]): string {
+  let out = "";
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    const prev = tokens[i - 1];
+    if (i > 0) {
+      const noSpaceAfterPrev = prev?.type === "parenthesis" && prev.raw === "(";
+      const noSpaceBeforeCurr = tok.type === "parenthesis" && tok.raw === ")";
+      if (!noSpaceAfterPrev && !noSpaceBeforeCurr) {
+        out += " ";
+      }
+    }
+    out += tok.raw;
+  }
+  return out;
+}
+
+export function removeChipTokenFromQuery(
+  tokens: RenderChipToken[],
+  removeIndex: number
+): string {
+  if (removeIndex < 0 || removeIndex >= tokens.length) {
+    return formatRenderTokensToQueryString(tokens);
+  }
+
+  let remaining = tokens.filter((_, idx) => idx !== removeIndex);
+  let changed = true;
+
+  while (changed) {
+    changed = false;
+    const next: RenderChipToken[] = [];
+
+    for (let i = 0; i < remaining.length; i++) {
+      const curr = remaining[i];
+      const prev = next[next.length - 1];
+      const ahead = remaining[i + 1];
+
+      if (
+        curr.type === "parenthesis" &&
+        curr.raw === "(" &&
+        ahead?.type === "parenthesis" &&
+        ahead.raw === ")"
+      ) {
+        i++;
+        changed = true;
+        continue;
+      }
+
+      if (curr.type === "operator") {
+        const atStart = next.length === 0;
+        const afterOpenParen = prev?.type === "parenthesis" && prev.raw === "(";
+        const afterOperator = prev?.type === "operator";
+        const atEnd = !ahead;
+        const beforeCloseParen = ahead?.type === "parenthesis" && ahead.raw === ")";
+
+        if (atStart || afterOpenParen || afterOperator || atEnd || beforeCloseParen) {
+          changed = true;
+          continue;
+        }
+      }
+
+      next.push(curr);
+    }
+
+    remaining = next;
+  }
+
+  return formatRenderTokensToQueryString(remaining);
 }
 

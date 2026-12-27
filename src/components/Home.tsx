@@ -2,6 +2,7 @@ import CardHeader from "@mui/material/CardHeader";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
+import HomeContentSwitcher from "./HomeContentSwitcher";
 import HomeFeedClient from "./HomeFeedClient";
 import HomeSearchBarClient from "./HomeSearchBarClient";
 import SortContainer from "./SortContainer";
@@ -41,104 +42,74 @@ export default function Home(props: Readonly<HomeProps>) {
   );
   const isBrowseMode = hasActiveFilter || props.query?.browse === "1";
 
-  if (!isBrowseMode) {
-    return (
-      <Stack
-        spacing={3}
-        sx={{
-          flex: 1,
-          minHeight: { xs: "calc(100dvh - 220px)", sm: "calc(100dvh - 240px)" },
-          alignItems: "center",
-          justifyContent: "flex-start",
-          pt: { xs: "8vh", sm: "14vh" },
-          pb: { xs: 10, sm: 6 },
-          px: { xs: 1.5, sm: 3 },
-        }}
-      >
-        <Box sx={{ textAlign: "center", maxWidth: 660, width: "100%" }}>
-          <Typography
-            component="h1"
-            variant="h4"
-            sx={{
-              fontFamily: "var(--font-outfit), sans-serif",
-              fontSize: { xs: "1.75rem", sm: "2.3rem", md: "2.6rem" },
-              fontWeight: 800,
-              lineHeight: 1.18,
-              letterSpacing: "-0.025em",
-            }}
-          >
-            All-New, All-Different Shortbox
-          </Typography>
-          <Typography
-            variant="subtitle1"
-            sx={{
-              fontSize: { xs: "0.92rem", sm: "1.02rem" },
-              fontWeight: 500,
-              opacity: 0.72,
-              mt: 0.75,
-            }}
-          >
-            {props.us ? "Das US-Archiv für Marvel Comics" : "Das deutsche Archiv für Marvel Comics"}
-          </Typography>
-        </Box>
-
-        <Box sx={{ width: "100%", maxWidth: 660, position: "relative" }}>
-          <HomeSearchBarClient
-            us={props.us}
-            query={props.query}
-            hasSession={Boolean(props.session?.loggedIn)}
-            initialFilterCount={props.initialFilterCount}
-          />
-        </Box>
-
+  const searchView = (
+    <Stack
+      spacing={3}
+      sx={{
+        flex: 1,
+        minHeight: { xs: "calc(100dvh - 220px)", sm: "calc(100dvh - 240px)" },
+        alignItems: "center",
+        justifyContent: "flex-start",
+        pt: { xs: "8vh", sm: "14vh" },
+        pb: { xs: 10, sm: 6 },
+        px: { xs: 1.5, sm: 3 },
+      }}
+    >
+      <Box sx={{ textAlign: "center", maxWidth: 660, width: "100%" }}>
         <Typography
-          component="p"
+          component="h1"
+          variant="h4"
           sx={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            p: 0,
-            m: -1,
-            overflow: "hidden",
-            clip: "rect(0 0 0 0)",
-            whiteSpace: "nowrap",
-            border: 0,
+            fontFamily: "var(--font-outfit), sans-serif",
+            fontSize: { xs: "1.45rem", sm: "1.9rem", md: "2.15rem" },
+            fontWeight: 500,
+            lineHeight: 1.15,
+            letterSpacing: "-0.015em",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexWrap: "wrap",
+            gap: { xs: 1, sm: 1.35 },
           }}
         >
-          {HOME_SEO_SUMMARY}
-        </Typography>
-
-        {props.seoSnapshot && snapshotItems.length > 0 ? (
+          <span>all-new, all-different</span>
           <Box
-            component="section"
-            aria-label={props.seoSnapshot.heading}
+            component="img"
+            src="/Shortbox_Logo.png"
+            alt="Shortbox"
             sx={{
-              position: "absolute",
-              width: 1,
-              height: 1,
-              p: 0,
-              m: -1,
-              overflow: "hidden",
-              clip: "rect(0 0 0 0)",
-              whiteSpace: "nowrap",
-              border: 0,
+              height: { xs: 34, sm: 44, md: 50 },
+              width: "auto",
+              display: "block",
+              borderRadius: "6px",
             }}
-          >
-            <Typography component="h2">{props.seoSnapshot.heading}</Typography>
-            <ul>
-              {snapshotItems.slice(0, 30).map((item, idx) => (
-                <li key={`seo-snapshot-${idx}-${item?.id || item?.number || "x"}`}>
-                  <a href={getIssueUrl(item, props.us)}>{getIssueLabel(item) || "Issue"}</a>
-                </li>
-              ))}
-            </ul>
-          </Box>
-        ) : null}
-      </Stack>
-    );
-  }
+          />
+        </Typography>
+        <Typography
+          variant="subtitle2"
+          sx={{
+            fontSize: { xs: "0.84rem", sm: "0.92rem" },
+            fontWeight: 400,
+            opacity: 0.6,
+            mt: 0.35,
+          }}
+        >
+          {props.us ? "Das US-Archiv für Marvel Comics" : "Das deutsche Archiv für Marvel Comics"}
+        </Typography>
+      </Box>
 
-  return (
+      <Box sx={{ width: "100%", maxWidth: 660, position: "relative" }}>
+        <HomeSearchBarClient
+          us={props.us}
+          query={props.query}
+          hasSession={Boolean(props.session?.loggedIn)}
+          initialFilterCount={props.initialFilterCount}
+        />
+      </Box>
+    </Stack>
+  );
+
+  const feedView = (
     <Stack spacing={3} sx={{ p: { xs: 2, sm: 2 } }}>
       <Box>
         <CardHeader
@@ -176,26 +147,10 @@ export default function Home(props: Readonly<HomeProps>) {
               mt: 0.5,
             },
           }}
-          title="All-New, All-Different Shortbox"
+          title="Shortbox"
           subheader={props.us ? "Das US-Archiv für Marvel Comics" : "Das deutsche Archiv für Marvel Comics"}
           action={<SortContainer query={props.query as ListingQuery} selected={props.selected} us={props.us} />}
         />
-        <Typography
-          component="p"
-          sx={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            p: 0,
-            m: -1,
-            overflow: "hidden",
-            clip: "rect(0 0 0 0)",
-            whiteSpace: "nowrap",
-            border: 0,
-          }}
-        >
-          {HOME_SEO_SUMMARY}
-        </Typography>
       </Box>
 
       <HomeFeedClient
@@ -207,6 +162,33 @@ export default function Home(props: Readonly<HomeProps>) {
         initialHasMore={props.initialHasMore}
         initialNextCursor={props.initialNextCursor}
       />
+    </Stack>
+  );
+
+  return (
+    <>
+      <HomeContentSwitcher
+        hasForcedFeed={isBrowseMode}
+        searchView={searchView}
+        feedView={feedView}
+      />
+
+      <Typography
+        component="p"
+        sx={{
+          position: "absolute",
+          width: 1,
+          height: 1,
+          p: 0,
+          m: -1,
+          overflow: "hidden",
+          clip: "rect(0 0 0 0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+      >
+        {HOME_SEO_SUMMARY}
+      </Typography>
 
       {props.seoSnapshot && snapshotItems.length > 0 ? (
         <Box
@@ -234,6 +216,6 @@ export default function Home(props: Readonly<HomeProps>) {
           </ul>
         </Box>
       ) : null}
-    </Stack>
+    </>
   );
 }

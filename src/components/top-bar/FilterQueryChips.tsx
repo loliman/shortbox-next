@@ -31,6 +31,7 @@ const CHIP_SX = {
 
 export default function FilterQueryChips({
   tokens,
+  onRemoveToken,
   onClickToken,
   maxVisible = 999,
 }: Readonly<FilterQueryChipsProps>) {
@@ -140,6 +141,14 @@ export default function FilterQueryChips({
             label={token.value}
             size="small"
             onClick={() => onClickToken?.(idx)}
+            onDelete={
+              onRemoveToken
+                ? (e) => {
+                    e.stopPropagation();
+                    onRemoveToken(idx);
+                  }
+                : undefined
+            }
             sx={(theme) => ({
               ...CHIP_SX,
               bgcolor: alpha(theme.palette.primary.main, 0.1),

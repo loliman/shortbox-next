@@ -18,105 +18,190 @@ export interface CommandGroup {
   items: Array<[string, string, string]>;
 }
 
-export const COMMAND_GROUPS: CommandGroup[] = [
+interface CommandEntry {
+  cmd: string;
+  description: string;
+  example: string;
+  scope?: "de" | "us";
+  requiresSession?: boolean;
+}
+
+interface InternalCommandGroup {
+  category: string;
+  items: CommandEntry[];
+}
+
+const INTERNAL_COMMAND_GROUPS: InternalCommandGroup[] = [
   {
     category: "Allgemein & Nummer",
     items: [
-      ["v:", "Verlag", "v:Panini"],
-      ["s:", "Serie", "s:Spider-Man"],
-      ["f:", "Format", "f:Heft"],
-      ["j:", "Jahr", "j:2020"],
-      ["n:", "Nummer", "n:5"],
-      ["mit-varianten", "Mit Varianten", "mit-varianten"],
-      ["g:", "Genre", "g:Action"],
-      ["p:", "Person / Creator", "p:Kirby"],
+      { cmd: "v:", description: "Verlag", example: "v:Panini" },
+      { cmd: "s:", description: "Serie", example: "s:Spider-Man" },
+      { cmd: "f:", description: "Format", example: "f:Heft" },
+      { cmd: "j:", description: "Jahr", example: "j:2020" },
+      { cmd: "d:heute", description: "Heute erschienen", example: "d:heute" },
+      { cmd: "d:dieses-jahr", description: "Dieses Jahr", example: "d:dieses-jahr" },
+      { cmd: "d:erscheint-noch", description: "Erscheint noch", example: "d:erscheint-noch" },
+      { cmd: "n:", description: "Nummer", example: "n:5" },
+      { cmd: "n:1,2", description: "Nummern-Liste", example: "n:1,2" },
+      { cmd: "n:5@A", description: "Nummer mit Variante", example: "n:5@A" },
+      { cmd: "mit-varianten", description: "Mit Varianten", example: "mit-varianten" },
+      { cmd: "g:", description: "Genre", example: "g:Action" },
+      { cmd: "cr:", description: "Person / Creator", example: "cr:Kirby" },
     ],
   },
   {
     category: "Logik & Wildcards",
     items: [
-      ["AND", "Logisches UND", "v:Panini AND f:Heft"],
-      ["OR", "Logisches ODER", "v:Panini OR v:Condor"],
-      ["*", "Wildcard / UND-Suche", "p:*Panini*"],
+      { cmd: "AND", description: "Logisches UND", example: "v:Panini AND f:Heft" },
+      { cmd: "OR", description: "Logisches ODER", example: "v:Panini OR v:Condor" },
+      { cmd: "*", description: "Wildcard / UND-Suche", example: "p:*Panini*" },
     ],
   },
   {
     category: "Mitwirkende",
     items: [
-      ["w:", "Autor / Writer", "w:Lee"],
-      ["pe:", "Zeichner / Penciler", "pe:Kirby"],
-      ["i:", "Inker", "i:Thibert"],
-      ["co:", "Kolorist / Colorist", "co:Martin"],
-      ["le:", "Letterer", "le:Rosen"],
-      ["ed:", "Editor", "ed:Thomas"],
-      ["t:", "Übersetzer / Translator", "t:Szatmary"],
+      { cmd: "w:", description: "Autor / Writer", example: "w:Lee" },
+      { cmd: "pe:", description: "Zeichner / Penciler", example: "pe:Kirby" },
+      { cmd: "i:", description: "Inker", example: "i:Thibert" },
+      { cmd: "co:", description: "Kolorist / Colorist", example: "co:Martin" },
+      { cmd: "le:", description: "Letterer", example: "le:Rosen" },
+      { cmd: "ed:", description: "Editor", example: "ed:Thomas" },
+      { cmd: "t:", description: "Übersetzer / Translator", example: "t:Szatmary" },
     ],
   },
   {
     category: "Inhalt",
     items: [
-      ["a:", "Event / Story Arc", "a:Spider-Verse"],
-      ["ap:", "Auftritt / Appearance", "ap:Spider-Man"],
-      ["r:", "Realität / Reality", "r:Earth-616"],
-      ["erstdruck", "Erstveröffentlichung", "erstdruck"],
-      ["nachdruck", "Reiner Nachdruck", "nachdruck"],
-      ["exklusiv", "Exklusiver Inhalt", "exklusiv"],
-      ["einzeln-erschienen", "Einzige Veröffentlichung", "einzeln-erschienen"],
-      ["sonst-nur-tb", "Sonst nur in Taschenbuch", "sonst-nur-tb"],
-      ["nur-taschenbuch", "Nur in Taschenbuch", "nur-taschenbuch"],
-      ["nur-einmal-deutsch", "Nur 1x dt. erschienen", "nur-einmal-deutsch"],
-      ["nicht-deutsch", "Nicht dt. erschienen", "nicht-deutsch"],
-      ["inhalt-und", "Inhalts-Verknüpfung: UND", "inhalt-und"],
+      { cmd: "a:", description: "Event / Story Arc", example: "a:Spider-Verse" },
+      { cmd: "ap:", description: "Auftritt / Appearance", example: "ap:Spider-Man" },
+      { cmd: "r:", description: "Realität / Reality", example: "r:Earth-616" },
+      { cmd: "erstdruck", description: "Erstveröffentlichung", example: "erstdruck", scope: "de" },
+      { cmd: "kein-erstdruck", description: "Kein Erstdruck", example: "kein-erstdruck", scope: "de" },
+      { cmd: "nachdruck", description: "Reiner Nachdruck", example: "nachdruck", scope: "de" },
+      { cmd: "kein-nachdruck", description: "Kein reiner Nachdruck", example: "kein-nachdruck", scope: "de" },
+      { cmd: "exklusiv", description: "Exklusiver Inhalt", example: "exklusiv", scope: "de" },
+      { cmd: "kein-exklusiv", description: "Kein exklusiver Inhalt", example: "kein-exklusiv", scope: "de" },
+      { cmd: "einzeln-erschienen", description: "Einzige Veröffentlichung", example: "einzeln-erschienen", scope: "de" },
+      { cmd: "sonst-nur-tb", description: "Sonst nur in Taschenbuch", example: "sonst-nur-tb", scope: "de" },
+      { cmd: "nur-taschenbuch", description: "Nur in Taschenbuch", example: "nur-taschenbuch", scope: "us" },
+      { cmd: "nur-einmal-deutsch", description: "Nur 1x dt. erschienen", example: "nur-einmal-deutsch", scope: "us" },
+      { cmd: "nicht-deutsch", description: "Nicht dt. erschienen", example: "nicht-deutsch", scope: "us" },
+      { cmd: "inhalt-und", description: "Inhalts-Verknüpfung: UND", example: "inhalt-und" },
     ],
   },
   {
     category: "Sammlung & Admin",
     items: [
-      ["gesammelt", "Gesammelt", "gesammelt"],
-      ["nicht-gesammelt", "Nicht gesammelt", "nicht-gesammelt"],
-      ["nicht-gesammelt-ohne-varianten", "Ungesammelt (ohne Variants)", "nicht-gesammelt-ohne-varianten"],
-      ["benötigt-regeln", "Benötigt (5-Säulen-Regel)", "benötigt-regeln"],
-      ["benötigt", "Benötigte Ausgaben", "benötigt"],
-      ["benötigte-de-comics-2024", "Benötigte deutsche Comics (bis 2024)", "benötigte-de-comics-2024"],
-      ["mehrfach-gesammelt", "Mehrfach gesammelt", "mehrfach-gesammelt"],
-      ["unvollständige-serien", "Unvollständige Serien", "unvollständige-serien"],
-      ["fehlende-erstausgaben", "Fehlende Erstausgaben", "fehlende-erstausgaben"],
-      ["fehlende-verlagserstausgaben", "Fehlende Verlagserstausgaben", "fehlende-verlagserstausgaben"],
-      ["ungesammeltes-us-material", "Ungesammeltes US-Material", "ungesammeltes-us-material"],
-      ["mehrfach-vorhanden", "Doppelt/Dreifach gesammelt", "mehrfach-vorhanden"],
-      ["mehrfach-vorhanden-verlag", "Verlagsintern doppelt", "mehrfach-vorhanden-verlag"],
-      ["us-material-neu", "US-Material ab 2025", "us-material-neu"],
-      ["verkaufsliste", "Verkaufsliste", "verkaufsliste"],
-      ["ohne-comicguide", "Ohne Comicguide ID", "ohne-comicguide"],
-      ["ohne-stories", "Ohne Stories", "ohne-stories"],
-      ["erstes-des-monats", "Am 01. des Monats", "erstes-des-monats"],
+      { cmd: "gesammelt", description: "Gesammelt", example: "gesammelt", requiresSession: true },
+      { cmd: "nicht-gesammelt", description: "Nicht gesammelt", example: "nicht-gesammelt", requiresSession: true },
+      {
+        cmd: "nicht-gesammelt-ohne-varianten",
+        description: "Ungesammelt (ohne Variants)",
+        example: "nicht-gesammelt-ohne-varianten",
+        requiresSession: true,
+      },
+      { cmd: "benötigt", description: "Benötigte Ausgaben", example: "benötigt", requiresSession: true },
+      {
+        cmd: "nicht-benötigt-regeln",
+        description: "Nicht benötigt (Regeln)",
+        example: "nicht-benötigt-regeln",
+        requiresSession: true,
+      },
+      { cmd: "mehrfach-gesammelt", description: "Mehrfach gesammelt", example: "mehrfach-gesammelt", requiresSession: true },
+      { cmd: "unvollständige-serien", description: "Unvollständige Serien", example: "unvollständige-serien", requiresSession: true },
+      {
+        cmd: "fehlende-verlagserstausgaben",
+        description: "Fehlende Verlagserstausgaben",
+        example: "fehlende-verlagserstausgaben",
+        requiresSession: true,
+      },
+      {
+        cmd: "mehrfach-vorhanden-verlag",
+        description: "Verlagsintern doppelt",
+        example: "mehrfach-vorhanden-verlag",
+        scope: "de",
+        requiresSession: true,
+      },
+      { cmd: "verkaufsliste", description: "Verkaufsliste", example: "verkaufsliste", requiresSession: true },
+      { cmd: "ohne-comicguide", description: "Ohne Comicguide ID", example: "ohne-comicguide" },
+      { cmd: "ohne-stories", description: "Ohne Stories", example: "ohne-stories" },
+      { cmd: "erstes-des-monats", description: "Am 01. des Monats", example: "erstes-des-monats" },
     ],
   },
   {
     category: "Cross-Scope",
     items: [
-      ["xv:", "Cross-Verlag", "xv:Marvel"],
-      ["xs:", "Cross-Serie", "xs:Avengers"],
-      ["xn:", "Cross-Nummer", "xn:10"],
-      ["xvol:", "Cross-Volume", "xvol:1"],
-      ["xyear:", "Cross-Startjahr", "xyear:1963"],
-      ["xend:", "Cross-Endjahr", "xend:1996"],
-      ["xexklusiv", "Cross-Scope exklusiv", "xexklusiv"],
+      { cmd: "xv:", description: "Cross-Verlag", example: "xv:Marvel" },
+      { cmd: "xs:", description: "Cross-Serie", example: "xs:Avengers" },
+      { cmd: "xn:", description: "Cross-Nummer", example: "xn:10" },
+      { cmd: "xvol:", description: "Cross-Volume", example: "xvol:1" },
+      { cmd: "xyear:", description: "Cross-Startjahr", example: "xyear:1963" },
+      { cmd: "xend:", description: "Cross-Endjahr", example: "xend:1996" },
+      { cmd: "xexklusiv", description: "Cross-Scope exklusiv", example: "xexklusiv" },
     ],
   },
 ];
 
-export const ALL_COMMANDS: string[] = (() => {
+function isEntryVisible(
+  entry: CommandEntry,
+  options?: { us?: boolean; hasSession?: boolean }
+): boolean {
+  if (options?.hasSession === false && entry.requiresSession) {
+    return false;
+  }
+  if (typeof options?.us === "boolean" && entry.scope) {
+    const activeScope = options.us ? "us" : "de";
+    if (entry.scope !== activeScope) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function getVisibleCommandGroups(options: {
+  us: boolean;
+  hasSession: boolean;
+}): CommandGroup[] {
+  return INTERNAL_COMMAND_GROUPS.map((group) => ({
+    category: group.category,
+    items: group.items
+      .filter((entry) => isEntryVisible(entry, options))
+      .map((entry): [string, string, string] => [
+        entry.cmd,
+        entry.description,
+        entry.example,
+      ]),
+  })).filter((group) => group.items.length > 0);
+}
+
+export function getAllCommands(options?: {
+  us?: boolean;
+  hasSession?: boolean;
+}): string[] {
   const cmds = new Set<string>();
-  for (const group of COMMAND_GROUPS) {
-    for (const [cmd] of group.items) {
-      if (cmd !== "*") {
-        cmds.add(cmd);
+  for (const group of INTERNAL_COMMAND_GROUPS) {
+    for (const entry of group.items) {
+      if (entry.cmd !== "*" && isEntryVisible(entry, options)) {
+        cmds.add(entry.cmd);
       }
     }
   }
   return Array.from(cmds);
-})();
+}
+
+export const COMMAND_GROUPS: CommandGroup[] = INTERNAL_COMMAND_GROUPS.map(
+  (group) => ({
+    category: group.category,
+    items: group.items.map((entry): [string, string, string] => [
+      entry.cmd,
+      entry.description,
+      entry.example,
+    ]),
+  })
+);
+
+export const ALL_COMMANDS: string[] = getAllCommands();
 
 export function cleanAST(filter: SerializedFilter, us: boolean): unknown {
   if (!filter) return null;

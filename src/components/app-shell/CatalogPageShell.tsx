@@ -260,7 +260,7 @@ export default async function CatalogPageShell(props: Readonly<CatalogPageShellP
                 justifyContent: { xs: "center", sm: "flex-end" },
               }}
             >
-              <FooterLinks />
+              <FooterLinks loggedIn={Boolean(resolvedSession?.loggedIn)} />
             </Box>
           </Card>
         </Box>

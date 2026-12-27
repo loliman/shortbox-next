@@ -12,8 +12,6 @@ import {
   AppSearchIcon,
   AppBugIcon,
   AppClockIcon,
-  AppLoginIcon,
-  AppLogoutIcon,
   AppLightIcon,
   AppDarkIcon,
 } from "../generic/Icons";
@@ -274,19 +272,6 @@ export function AuthActionGroup(props: Readonly<AuthActionGroupProps & { flavor?
           </IconButton>
         </Tooltip>
       ) : null}
-      {props.loggedIn ? (
-        <Tooltip title="Logout">
-          <IconButton color="inherit" aria-label="Logout" onClick={props.onLogout}>
-            <AppLogoutIcon flavor={flavor} />
-          </IconButton>
-        </Tooltip>
-      ) : (
-        <Tooltip title="Login">
-          <IconButton color="inherit" aria-label="Login" onClick={() => props.onNavigate("/login")}>
-            <AppLoginIcon flavor={flavor} />
-          </IconButton>
-        </Tooltip>
-      )}
     </React.Fragment>
   );
 }

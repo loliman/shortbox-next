@@ -9,6 +9,7 @@ import {
   flattenASTToFlatFilterValues,
   flatFilterValuesToAST,
   validateQuery,
+  removeChipTokenFromQuery,
 } from "./filter-query-syntax";
 
 function createDefaultFilterValues() {
@@ -473,7 +474,7 @@ describe("Extended Expert Mode capabilities", () => {
     expect(flat).toEqual(
       expect.objectContaining({
         crossPublishers: [{ name: "Marvel" }],
-        crossSeries: [{ title: "Avengers", volume: 1 }],
+        crossSeries: [{ title: "Avengers" }],
         crossNumber: "5",
         crossVolume: "1",
         crossStartYear: "1963",
@@ -526,6 +527,190 @@ describe("Extended Expert Mode capabilities", () => {
     expect(qs).toContain("xv:Condor");
     expect(qs).toContain("w:\"Stan Lee\"");
     expect(qs).toContain("ed:\"Stan Lee\"");
+  });
+});
+
+describe("Advanced Search 2.0 parser enhancements", () => {
+  it("should_return_Nicht_benötigt_label_for_not_needed_rules_flags", () => {
+    for (const flag of ["nicht-benötigt-regeln", "nicht-benoetigt-regeln", "not-needed-rules"]) {
+      const { tokens } = parseQueryString(flag);
+      expect(tokens).toHaveLength(1);
+      expect(tokenToChipLabel(tokens[0])).toBe("Nicht benötigt");
+    }
+  });
+
+  it("should_parse_year_dates_with_all_comparison_operators", () => {
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("j:2024").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({
+        releasedateFrom: "2024-01-01",
+        releasedateTo: "2024-12-31",
+        releasedateExact: "",
+      })
+    );
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("j:>=2024").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({ releasedateFrom: "2024-01-01", releasedateExact: "" })
+    );
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("j:>2024").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({ releasedateFrom: "2025-01-01", releasedateExact: "" })
+    );
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("j:<=2024").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({ releasedateTo: "2024-12-31", releasedateExact: "" })
+    );
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("j:<2024").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({ releasedateTo: "2023-12-31", releasedateExact: "" })
+    );
+  });
+
+  it("should_parse_year_month_dates_with_all_comparison_operators", () => {
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("d:2024-02").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({
+        releasedateFrom: "2024-02-01",
+        releasedateTo: "2024-02-29",
+        releasedateExact: "",
+      })
+    );
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("d:>2024-12").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({ releasedateFrom: "2025-01-01", releasedateExact: "" })
+    );
+    expect(flattenASTToFlatFilterValues(queryStringToFilterValues("d:<2024-01").values, createDefaultFilterValues())).toEqual(
+      expect.objectContaining({ releasedateTo: "2023-12-31", releasedateExact: "" })
+    );
+  });
+
+  it("should_parse_relative_date_keywords", () => {
+    const todayFlat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("d:heute").values,
+      createDefaultFilterValues()
+    );
+    expect(todayFlat.releasedateExact).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const thisYearFlat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("j:dieses-jahr").values,
+      createDefaultFilterValues()
+    );
+    const y = new Date().getUTCFullYear();
+    expect(thisYearFlat.releasedateFrom).toBe(`${y}-01-01`);
+    expect(thisYearFlat.releasedateTo).toBe(`${y}-12-31`);
+
+    const lastYearFlat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("d:letztes-jahr").values,
+      createDefaultFilterValues()
+    );
+    expect(lastYearFlat.releasedateFrom).toBe(`${y - 1}-01-01`);
+    expect(lastYearFlat.releasedateTo).toBe(`${y - 1}-12-31`);
+
+    const thisMonthFlat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("d:dieser-monat").values,
+      createDefaultFilterValues()
+    );
+    expect(thisMonthFlat.releasedateFrom).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(thisMonthFlat.releasedateTo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const thisWeekFlat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("d:diese-woche").values,
+      createDefaultFilterValues()
+    );
+    expect(thisWeekFlat.releasedateFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(thisWeekFlat.releasedateTo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const upcomingFlat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("d:erscheint-noch").values,
+      createDefaultFilterValues()
+    );
+    expect(upcomingFlat.releasedateFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const untilTodayFlat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("d:bis-heute").values,
+      createDefaultFilterValues()
+    );
+    expect(untilTodayFlat.releasedateTo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("should_not_default_series_or_crossSeries_volume_to_1_when_omitted", () => {
+    const sNoVol = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("s:Spider-Man").values,
+      createDefaultFilterValues()
+    );
+    expect(sNoVol.series).toEqual([{ title: "Spider-Man" }]);
+
+    const sWithVol = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("s:Spider-Man@2").values,
+      createDefaultFilterValues()
+    );
+    expect(sWithVol.series).toEqual([{ title: "Spider-Man", volume: 2 }]);
+
+    const xsWithVol = flattenASTToFlatFilterValues(
+      queryStringToFilterValues("xs:Avengers@3").values,
+      createDefaultFilterValues()
+    );
+    expect(xsWithVol.crossSeries).toEqual([{ title: "Avengers", volume: 3 }]);
+  });
+
+  it("should_normalize_format_casing_canonically", () => {
+    const flat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues('f:"mini heft" AND f:"album hardcover" AND f:taschenbuch').values,
+      createDefaultFilterValues()
+    );
+    expect(flat.formats).toEqual([
+      { name: "Mini Heft" },
+      { name: "Album Hardcover" },
+      { name: "Taschenbuch" },
+    ]);
+  });
+
+  it("should_support_dash_negation_prefix_on_negatable_flags", () => {
+    const flat = flattenASTToFlatFilterValues(
+      queryStringToFilterValues(
+        "-erstdruck -nachdruck -exklusiv -gesammelt -benötigt -nur-taschenbuch -einzeln-erschienen -sonst-nur-tb -nur-einmal-deutsch -nicht-deutsch"
+      ).values,
+      createDefaultFilterValues()
+    );
+    expect(flat).toEqual(
+      expect.objectContaining({
+        notFirstPrint: true,
+        notReprint: true,
+        notExclusive: true,
+        onlyNotCollected: true,
+        onlyNotNeededByRules: true,
+        notOnlyTb: true,
+        notOnlyPrint: true,
+        notOtherOnlyTb: true,
+        notOnlyOnePrint: true,
+        notNoPrint: true,
+      })
+    );
+  });
+
+  it("should_serialize_individuals_reading_type_when_role_is_absent", () => {
+    const base = createDefaultFilterValues();
+    base.individuals = [{ name: "Jim Lee", type: ["PENCILER"] }];
+    expect(filterValuesToQueryString(base)).toBe('pe:"Jim Lee"');
+  });
+
+  it("should_remove_chip_token_and_clean_dangling_operators_and_empty_parens", () => {
+    const p1 = createDefaultFilterValues();
+    p1.publishers = [{ name: "Panini" }];
+    const f1 = createDefaultFilterValues();
+    f1.formats = [{ name: "Heft" }];
+    const f2 = createDefaultFilterValues();
+    f2.formats = [{ name: "Hardcover" }];
+    const tree: SerializedFilter = {
+      operator: "and",
+      operands: [p1, { operator: "or", operands: [f1, f2] }],
+    };
+    const chips = flattenFilterToChips(tree);
+    // [v:Panini, AND, (, f:Heft, OR, f:Hardcover, )]
+    expect(removeChipTokenFromQuery(chips, 3)).toBe("v:Panini AND (f:Hardcover)");
+    expect(removeChipTokenFromQuery(chips, 0)).toBe("(f:Heft OR f:Hardcover)");
+
+    const singleParenChips = [
+      { type: "filter" as const, value: "Verlag: Panini", raw: "v:Panini" },
+      { type: "operator" as const, value: "AND", raw: "AND" },
+      { type: "parenthesis" as const, value: "(", raw: "(" },
+      { type: "filter" as const, value: "Format: Heft", raw: "f:Heft" },
+      { type: "parenthesis" as const, value: ")", raw: ")" },
+    ];
+    expect(removeChipTokenFromQuery(singleParenChips, 3)).toBe("v:Panini");
   });
 });
 

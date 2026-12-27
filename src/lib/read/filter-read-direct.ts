@@ -152,11 +152,16 @@ function readDirectSeriesConditions(filter: RuntimeFilter) {
   return (filter.series || [])
     .map((series) => {
       const title = readTextValue(series?.title);
-      const volume = typeof series?.volume === "number" ? series.volume : null;
-      if (!title || volume === null) return null;
-      return { title, volume: BigInt(volume) };
+      if (!title) return null;
+      const rawVolume = series?.volume;
+      const hasVolume =
+        rawVolume !== undefined &&
+        rawVolume !== null &&
+        String(rawVolume).trim() !== "" &&
+        Number.isFinite(Number(rawVolume));
+      return { title, volume: hasVolume ? BigInt(Number(rawVolume)) : null };
     })
-    .filter((entry): entry is { title: string; volume: bigint } => Boolean(entry));
+    .filter((entry): entry is { title: string; volume: bigint | null } => Boolean(entry));
 }
 
 function buildArcTermIssueWhere(term: string, us: boolean): Prisma.IssueWhereInput {
@@ -367,7 +372,12 @@ function applyFormatsFilter(and: Prisma.IssueWhereInput[], filter: RuntimeFilter
     and.push({
       variants: {
         some: {
-          format: { in: formats },
+          OR: formats.map((f) => ({
+            format: {
+              equals: f,
+              mode: "insensitive" as const,
+            },
+          })),
         },
       },
     });
@@ -445,6 +455,7 @@ function applyPublisherFilter(and: Prisma.IssueWhereInput[], filter: RuntimeFilt
             publisher: {
               name: {
                 equals: name,
+                mode: "insensitive" as const,
               },
             },
           },
@@ -477,7 +488,7 @@ function applySeriesFilter(and: Prisma.IssueWhereInput[], filter: RuntimeFilter)
           .filter(Boolean);
         if (parts.length === 0) return null;
 
-        const titleConditions = parts.map((part) => ({
+        const titleConditions: Prisma.IssueWhereInput[] = parts.map((part) => ({
           series: {
             title: {
               contains: part,
@@ -486,21 +497,27 @@ function applySeriesFilter(and: Prisma.IssueWhereInput[], filter: RuntimeFilter)
           },
         }));
 
-        return {
-          AND: [
-            ...titleConditions,
-            {
-              series: {
-                volume: volume,
+        if (volume !== null && volume !== undefined) {
+          return {
+            AND: [
+              ...titleConditions,
+              {
+                series: {
+                  volume,
+                },
               },
-            },
-          ],
-        };
+            ],
+          };
+        }
+        return titleConditions.length === 1 ? titleConditions[0] : { AND: titleConditions };
       } else {
         return {
           series: {
-            title: title,
-            volume: volume,
+            title: {
+              equals: title,
+              mode: "insensitive" as const,
+            },
+            ...(volume !== null && volume !== undefined ? { volume } : {}),
           },
         };
       }
@@ -666,9 +683,21 @@ function buildNumbersClause(
 
 function applyNumbersFilter(and: Prisma.IssueWhereInput[], filter: RuntimeFilter) {
   if (!Array.isArray(filter.numbers) || filter.numbers.length === 0) return;
+  const eqClauses: Prisma.IssueWhereInput[] = [];
   for (const entry of filter.numbers) {
     const clause = buildNumbersClause(entry);
-    if (clause) and.push(clause);
+    if (!clause) continue;
+    const compare = normalizeCompareOperator(entry?.compare);
+    if (compare === "=") {
+      eqClauses.push(clause);
+    } else {
+      and.push(clause);
+    }
+  }
+  if (eqClauses.length === 1) {
+    and.push(eqClauses[0]);
+  } else if (eqClauses.length > 1) {
+    and.push({ OR: eqClauses });
   }
 }
 

@@ -21,12 +21,14 @@ import {
   flattenFilterToChips,
   flattenASTToFlatFilterValues,
   validateQuery,
+  removeChipTokenFromQuery,
   type SerializedFilter,
   type RenderChipToken,
 } from "../../lib/filter-query-syntax";
 import { parseFilterValues, createDefaultFilterValues } from "../filter/defaults";
+import { FORMAT_OPTIONS } from "../filter/constants";
 import {
-  ALL_COMMANDS,
+  getAllCommands,
   cleanAST,
   getNodeType,
   rawQueryToPayload,
@@ -94,6 +96,11 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   const inputRef = useRef<HTMLInputElement>(null);
   const normalInputRef = useRef<HTMLInputElement>(null);
   const [caretPos, setCaretPos] = useState(0);
+  const [liveCount, setLiveCount] = useState<number | null>(null);
+  const [liveCountLoading, setLiveCountLoading] = useState(false);
+  const [valueSuggestions, setValueSuggestions] = useState<string[]>([]);
+  const [valueSuggestionsLoading, setValueSuggestionsLoading] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const unmountTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -103,6 +110,11 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       if (focusTimeoutRef.current) clearTimeout(focusTimeoutRef.current);
     };
   }, []);
+
+  const visibleCommands = useMemo(
+    () => getAllCommands({ us, hasSession: Boolean(ownProps.hasSession) }),
+    [us, ownProps.hasSession]
+  );
 
   const autocompleteData = useMemo(() => {
     if (!focused || !expertValue) {
@@ -126,7 +138,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       return { prefix, typedPart: currentWord, suffixPart: "", bestMatch: "", textAfterCaret };
     }
 
-    const matches = ALL_COMMANDS.filter((cmd) =>
+    const matches = visibleCommands.filter((cmd) =>
       cmd.toLowerCase().startsWith(currentWord.toLowerCase())
     );
 
@@ -145,7 +157,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       bestMatch,
       textAfterCaret,
     };
-  }, [focused, expertValue, caretPos]);
+  }, [focused, expertValue, caretPos, visibleCommands]);
 
   const filterTokens = useMemo<RenderChipToken[]>(() => {
     if (!filterQuery) return [];
@@ -167,6 +179,91 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
     setPrevFilterTokens(filterTokens);
     setExpertModeActive(filterTokens.length > 0);
   }
+
+  const valueAutocompleteContext = useMemo(() => {
+    if (!focused || !expertModeActive) return null;
+
+    const textUpToCaret = expertValue.slice(0, caretPos);
+    const textAfterCaret = expertValue.slice(caretPos);
+
+    let inQuotes = false;
+    let tokenStart = 0;
+    for (let i = 0; i < textUpToCaret.length; i++) {
+      const ch = textUpToCaret[i];
+      if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if (!inQuotes && (ch === " " || ch === "(")) {
+        tokenStart = i + 1;
+      }
+    }
+
+    const currentToken = textUpToCaret.slice(tokenStart);
+    const colonIdx = currentToken.indexOf(":");
+    if (colonIdx <= 0) return null;
+
+    const rawPrefix = currentToken.slice(0, colonIdx).toLowerCase();
+    if (rawPrefix.includes('"')) return null;
+
+    let typedValue = currentToken.slice(colonIdx + 1);
+    if (typedValue.startsWith('"')) typedValue = typedValue.slice(1);
+    if (typedValue.endsWith('"')) typedValue = typedValue.slice(0, -1);
+
+    type AutocompleteApiSource =
+      | "publishers"
+      | "series"
+      | "genres"
+      | "arcs"
+      | "apps"
+      | "realities"
+      | "individuals";
+
+    let source: AutocompleteApiSource | "format" | null = null;
+    let isCross = false;
+
+    if (rawPrefix === "v") {
+      source = "publishers";
+    } else if (rawPrefix === "xv") {
+      source = "publishers";
+      isCross = true;
+    } else if (rawPrefix === "s") {
+      source = "series";
+    } else if (rawPrefix === "xs") {
+      source = "series";
+      isCross = true;
+    } else if (rawPrefix === "f") {
+      source = "format";
+    } else if (rawPrefix === "g") {
+      source = "genres";
+    } else if (rawPrefix === "a") {
+      source = "arcs";
+    } else if (rawPrefix === "ap") {
+      source = "apps";
+    } else if (rawPrefix === "r") {
+      source = "realities";
+    } else if (
+      rawPrefix === "cr" ||
+      rawPrefix === "w" ||
+      rawPrefix === "pe" ||
+      rawPrefix === "i" ||
+      rawPrefix === "co" ||
+      rawPrefix === "le" ||
+      rawPrefix === "ed" ||
+      rawPrefix === "t"
+    ) {
+      source = "individuals";
+    }
+
+    if (!source) return null;
+
+    return {
+      source,
+      isCross,
+      typedValue,
+      tokenStart,
+      prefixWithColon: currentToken.slice(0, colonIdx + 1),
+      textAfterCaret,
+    };
+  }, [focused, expertModeActive, expertValue, caretPos]);
 
   const filterQueryString = useMemo(() => {
     if (!filterQuery) return "";
@@ -221,7 +318,16 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
     const defaultBase = createDefaultFilterValues();
     const baseValues = existingAST ? flattenASTToFlatFilterValues(existingAST, defaultBase) : defaultBase;
     const existingQS = existingAST ? filterValuesToQueryString(existingAST) : "";
-    const typedQS = typedTokens.map((t) => t.raw).join(" ");
+    let typedQS = pattern.trim();
+    if (freetext) {
+      const freetextParts = freetext.split(/\s+/).filter(Boolean);
+      for (const part of freetextParts) {
+        const escaped = part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        typedQS = typedQS
+          .replace(new RegExp(`(^|\\s)${escaped}(?=\\s|$)`), "$1")
+          .trim();
+      }
+    }
     const combinedQS = (existingQS ? existingQS + " " : "") + typedQS;
 
     const { values: updatedValues } = queryStringToFilterValues(combinedQS, baseValues);
@@ -319,6 +425,11 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
         setValidationError(validation.error);
         return;
       }
+      const { tokens, freetext: rawFreetext } = parseQueryString(rawQuery);
+      if (rawFreetext.trim().length > 0 && tokens.length > 0) {
+        setValidationError(`Unbekannter Begriff oder fehlender Präfix: "${rawFreetext.trim()}"`);
+        return;
+      }
       setValidationError(null);
       const payload = rawQueryToPayload(rawQuery, us);
       ownProps.onFilterChange?.(payload);
@@ -362,10 +473,190 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   }, [focused, handleExpertAbort]);
 
   useEffect(() => {
+    if (!valueAutocompleteContext) {
+      setValueSuggestions([]);
+      setValueSuggestionsLoading(false);
+      setActiveSuggestionIndex(-1);
+      return;
+    }
+
+    const { source, isCross, typedValue } = valueAutocompleteContext;
+
+    if (source === "format") {
+      const needle = typedValue.toLowerCase();
+      const filtered = FORMAT_OPTIONS.map((opt) => opt.name)
+        .filter((name) => !needle || name.toLowerCase().includes(needle))
+        .slice(0, 12);
+      setValueSuggestions(filtered);
+      setValueSuggestionsLoading(false);
+      setActiveSuggestionIndex(-1);
+      return;
+    }
+
+    const controller = new AbortController();
+    setValueSuggestionsLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const variables: Record<string, unknown> = { pattern: typedValue };
+        if (source === "publishers") {
+          variables.us = isCross ? !us : us;
+        } else if (source === "series") {
+          variables.publisher = { us: isCross ? !us : us };
+        }
+
+        const response = await fetch("/api/public-autocomplete", {
+          method: "POST",
+          cache: "no-store",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source,
+            variables,
+            offset: 0,
+            limit: 12,
+          }),
+        });
+
+        if (!response.ok) {
+          setValueSuggestions([]);
+          return;
+        }
+
+        const data = (await response.json()) as {
+          items?: Array<{ name?: string; title?: string }>;
+        };
+        const items = Array.isArray(data.items) ? data.items : [];
+        const unique = new Set<string>();
+        for (const item of items) {
+          const val = (item.name ?? item.title ?? "").trim();
+          if (val) unique.add(val);
+        }
+        setValueSuggestions(Array.from(unique));
+        setActiveSuggestionIndex(-1);
+      } catch (err) {
+        if ((err as Error)?.name !== "AbortError") {
+          setValueSuggestions([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setValueSuggestionsLoading(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [valueAutocompleteContext, us]);
+
+  useEffect(() => {
+    if (!focused || !expertModeActive || expertValue.trim().length === 0) {
+      setLiveCount(null);
+      setLiveCountLoading(false);
+      return;
+    }
+
+    const validation = validateQuery(expertValue);
+    if (!validation.valid) {
+      setLiveCount(null);
+      setLiveCountLoading(false);
+      return;
+    }
+
+    const { tokens, freetext: rawFreetext } = parseQueryString(expertValue);
+    if (tokens.length === 0 || (rawFreetext.trim().length > 0 && tokens.length > 0)) {
+      setLiveCount(null);
+      setLiveCountLoading(false);
+      return;
+    }
+
+    const payload = rawQueryToPayload(expertValue, us);
+    if (!payload) {
+      setLiveCount(null);
+      setLiveCountLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLiveCountLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/api/public-filter-count", {
+          method: "POST",
+          cache: "no-store",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filter: payload }),
+        });
+
+        if (!response.ok) {
+          setLiveCount(null);
+          return;
+        }
+
+        const data = (await response.json()) as { count?: number | null };
+        setLiveCount(typeof data.count === "number" ? data.count : null);
+      } catch (err) {
+        if ((err as Error)?.name !== "AbortError") {
+          setLiveCount(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLiveCountLoading(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [focused, expertModeActive, expertValue, us]);
+
+  const handleSelectSuggestion = useCallback(
+    (suggestion: string) => {
+      if (!valueAutocompleteContext) return;
+      const { tokenStart, prefixWithColon, textAfterCaret } = valueAutocompleteContext;
+      const formattedValue = /\s/.test(suggestion) ? `"${suggestion}"` : suggestion;
+      const replacement = `${prefixWithColon}${formattedValue}`;
+      const cleanAfter = textAfterCaret.startsWith('"')
+        ? textAfterCaret.slice(1)
+        : textAfterCaret;
+      const needsSpace = cleanAfter === "" || !cleanAfter.startsWith(" ");
+      const nextVal =
+        expertValue.slice(0, tokenStart) +
+        replacement +
+        (needsSpace ? " " : "") +
+        cleanAfter;
+      const nextCaret = tokenStart + replacement.length + (needsSpace ? 1 : 0);
+
+      setExpertValue(nextVal);
+      setCaretPos(nextCaret);
+      setValidationError(null);
+      setActiveSuggestionIndex(-1);
+      setValueSuggestions([]);
+      scheduleExpertInputFocus(nextCaret, nextCaret);
+    },
+    [valueAutocompleteContext, expertValue, scheduleExpertInputFocus]
+  );
+
+  useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key?.toLowerCase() === "k") {
+        const target = e.target as HTMLElement | null;
+        const isOwnInput =
+          target === normalInputRef.current || target === inputRef.current;
+        if (
+          !isOwnInput &&
+          target &&
+          (target.matches("input, textarea, select, [contenteditable='true']") ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
         const targetEl = inputRef.current ?? normalInputRef.current;
-        if (targetEl && targetEl.offsetParent !== null) {
+        if (targetEl && targetEl.offsetParent !== null && !targetEl.closest('[aria-hidden="true"]')) {
           e.preventDefault();
           activateExpertMode();
         }
@@ -397,8 +688,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
 
   const handleRemoveToken = useCallback(
     (idx: number) => {
-      const remaining = filterTokens.filter((_, i) => i !== idx);
-      const raw = remaining.map((t) => t.raw).join(" ");
+      const raw = removeChipTokenFromQuery(filterTokens, idx);
       const validation = validateQuery(raw);
       if (validation.valid) {
         const payload = rawQueryToPayload(raw, us);
@@ -420,6 +710,13 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       const token = filterTokens[idx];
       if (!token) return;
 
+      if (unmountTimeoutRef.current) {
+        clearTimeout(unmountTimeoutRef.current);
+        unmountTimeoutRef.current = null;
+      }
+      expertDismissedRef.current = false;
+      setExpertModeActive(true);
+
       const rawQuery = filterQueryString;
       setExpertValue(rawQuery);
       setCaretPos(rawQuery.length);
@@ -430,6 +727,8 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
         const end = pos + token.raw.length;
         setCaretPos(end);
         scheduleExpertInputFocus(pos, end);
+      } else {
+        scheduleExpertInputFocus(rawQuery.length, rawQuery.length);
       }
     },
     [filterTokens, filterQueryString, scheduleExpertInputFocus]
@@ -441,11 +740,13 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       setTimeout(() => {
         if (!editorContainerRef.current) return;
         if (!editorContainerRef.current.contains(document.activeElement)) {
-          handleExpertAbort();
+          if (expertValue.trim() === filterQueryString.trim()) {
+            handleExpertAbort();
+          }
         }
       }, 100);
     },
-    [ownProps, handleExpertAbort]
+    [ownProps, expertValue, filterQueryString, handleExpertAbort]
   );
 
   const handleEditorFocus = useCallback(() => {
@@ -675,9 +976,27 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                           setCaretPos(e.target.selectionStart ?? e.target.value.length);
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") {
+                          if (e.key === "ArrowDown" && valueSuggestions.length > 0) {
                             e.preventDefault();
-                            handleExpertCommit(expertValue);
+                            setActiveSuggestionIndex(
+                              (prev) => (prev + 1) % valueSuggestions.length
+                            );
+                          } else if (e.key === "ArrowUp" && valueSuggestions.length > 0) {
+                            e.preventDefault();
+                            setActiveSuggestionIndex((prev) =>
+                              prev <= 0 ? valueSuggestions.length - 1 : prev - 1
+                            );
+                          } else if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (
+                              valueSuggestions.length > 0 &&
+                              activeSuggestionIndex >= 0 &&
+                              activeSuggestionIndex < valueSuggestions.length
+                            ) {
+                              handleSelectSuggestion(valueSuggestions[activeSuggestionIndex]);
+                            } else {
+                              handleExpertCommit(expertValue);
+                            }
                           } else if (e.key === "Escape") {
                             e.preventDefault();
                             handleExpertAbort();
@@ -685,7 +1004,15 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                             e.key === "Tab" ||
                             (e.key === "ArrowRight" && autocompleteData.textAfterCaret === "")
                           ) {
-                            if (autocompleteData.suffixPart) {
+                            if (e.key === "Tab" && valueSuggestions.length > 0) {
+                              e.preventDefault();
+                              const idx =
+                                activeSuggestionIndex >= 0 &&
+                                activeSuggestionIndex < valueSuggestions.length
+                                  ? activeSuggestionIndex
+                                  : 0;
+                              handleSelectSuggestion(valueSuggestions[idx]);
+                            } else if (autocompleteData.suffixPart) {
                               e.preventDefault();
                               const newValue =
                                 autocompleteData.prefix +
@@ -775,6 +1102,14 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                 activeCategory={activeCategory}
                 onSelectCategory={setActiveCategory}
                 onInsertCommand={handleInsertCommand}
+                us={us}
+                hasSession={Boolean(ownProps.hasSession)}
+                liveCount={liveCount}
+                liveCountLoading={liveCountLoading}
+                valueSuggestions={valueSuggestions}
+                valueSuggestionsLoading={valueSuggestionsLoading}
+                activeSuggestionIndex={activeSuggestionIndex}
+                onSelectSuggestion={handleSelectSuggestion}
               />
             </Box>
           ) : (
@@ -811,6 +1146,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
                 handleNormalFocus(e, isFocused);
               }}
               onRemoveToken={handleRemoveToken}
+              onClickToken={handleClickToken}
               onResetAll={handleResetAll}
               onSubmit={handleSearchSubmit}
             />
@@ -892,7 +1228,11 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               fontWeight: 600,
             }}
           >
-            Suchen
+            {(expertModeActive
+              ? expertValue.trim().length > 0
+              : pattern.trim().length > 0 || filterTokens.length > 0)
+              ? "Suchen"
+              : "Auf gut Glück"}
           </Button>
 
           <Button
@@ -956,7 +1296,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               }),
             })}
           >
-            Expertensuche
+            Erweiterte Suche
           </Button>
         </Box>
       ) : null}

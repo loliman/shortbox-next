@@ -36,6 +36,11 @@ export function HomeListingPlaceholder(props: Readonly<HomeListingPlaceholderPro
   }, [props.query, searchParams]);
   const listingView = getListingView(effectiveQuery);
   const hasFilter = Boolean(effectiveQuery?.filter);
+  const isBrowse = searchParams.get("browse") === "1";
+
+  if (!hasFilter && !isBrowse) {
+    return null;
+  }
   const galleryGridColumns = compactLayout
     ? "repeat(1, minmax(0, 1fr))"
     : {

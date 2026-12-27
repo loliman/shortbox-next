@@ -332,16 +332,7 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
           </Button>
         </Card>
       ) : (
-        <Box
-          key={listingView}
-          sx={{
-            animation: "listingViewSwap 220ms ease-in-out",
-            "@keyframes listingViewSwap": {
-              "0%": { opacity: 0, transform: "translateY(4px)" },
-              "100%": { opacity: 1, transform: "translateY(0)" },
-            },
-          }}
-        >
+        <Box key={listingView}>
           {listingView === "gallery" ? (
             <Box sx={galleryGridSx}>
               {items.map((item, idx) => (

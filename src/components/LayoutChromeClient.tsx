@@ -112,6 +112,8 @@ export default function LayoutChromeClient(props: Readonly<LayoutChromeClientPro
     ) : null;
   }
 
+  const effectiveHideSearchBar = Boolean(props.hideSearchBar) && !chromeState.drawerOpen;
+
   return (
     <>
       <TopBar
@@ -120,7 +122,7 @@ export default function LayoutChromeClient(props: Readonly<LayoutChromeClientPro
         us={props.us}
         showNavigation={showNavigation}
         compactLayout={isCompact}
-        hideSearchBar={props.hideSearchBar}
+        hideSearchBar={effectiveHideSearchBar}
         session={session}
         query={props.query}
         selected={props.selected}

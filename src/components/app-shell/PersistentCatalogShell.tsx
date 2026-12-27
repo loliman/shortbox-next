@@ -133,7 +133,7 @@ export default async function PersistentCatalogShell(
                 justifyContent: { xs: "center", sm: "flex-end" },
               }}
             >
-              <FooterLinks />
+              <FooterLinks loggedIn={Boolean(props.session?.loggedIn)} />
             </Box>
           </Card>
         </Box>

@@ -38,6 +38,7 @@ interface NormalSearchAutocompleteProps {
   onCloseNormalSearch: () => void;
   onNormalFocus: (event: React.FocusEvent<HTMLElement>, isFocused: boolean) => void;
   onRemoveToken: (idx: number) => void;
+  onClickToken?: (idx: number) => void;
   onResetAll: () => void;
   onSubmit?: () => void;
 }
@@ -66,6 +67,7 @@ export default function NormalSearchAutocomplete(
     onCloseNormalSearch,
     onNormalFocus,
     onRemoveToken,
+    onClickToken,
     onResetAll,
     onSubmit,
   } = props;
@@ -380,6 +382,7 @@ export default function NormalSearchAutocomplete(
                     <FilterQueryChips
                       tokens={filterTokens}
                       onRemoveToken={onRemoveToken}
+                      onClickToken={onClickToken}
                       onResetAll={onResetAll}
                     />
                   ) : undefined,

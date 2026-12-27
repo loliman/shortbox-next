@@ -61,9 +61,16 @@ function readSeriesPayload(values: FilterValues) {
   return values.series
     .map((entry) => {
       const normalized = stripItem(entry);
-      const volume = Number(normalized.volume);
-      if (!Number.isFinite(volume)) return null;
-      normalized.volume = volume;
+      if (
+        entry.volume !== undefined &&
+        entry.volume !== null &&
+        entry.volume !== "" &&
+        Number.isFinite(Number(entry.volume))
+      ) {
+        normalized.volume = Number(entry.volume);
+      } else {
+        delete normalized.volume;
+      }
       return normalized;
     })
     .filter((entry): entry is Record<string, unknown> => entry !== null);
@@ -71,7 +78,7 @@ function readSeriesPayload(values: FilterValues) {
 
 function readNumberPayload(values: FilterValues) {
   const numbers: FilterNumberOption[] = [];
-  const numberVariant = "";
+  const numberVariant = values.numberVariant.trim();
   const numberExact = splitExactNumbers(values.numberExact);
   if (numberExact.length > 0) {
     numberExact.forEach((number) => {
@@ -157,7 +164,11 @@ export function serializeFilterValues(
   assignMappedValues(payload, "arcs", values.arcs, (entry) => ({ title: readTextValue(entry.title) }));
   assignMappedValues(payload, "individuals", values.individuals, (entry) => {
     const normalizedIndividual = stripItem(entry);
-    normalizedIndividual.role = undefined;
+    const roles = normalizedIndividual.role ?? normalizedIndividual.type;
+    if (roles !== undefined) {
+      normalizedIndividual.role = roles;
+      normalizedIndividual.type = roles;
+    }
     return normalizedIndividual;
   });
   assignMappedValues(payload, "appearances", values.appearances, (entry) => ({
@@ -213,8 +224,16 @@ export function serializeFilterValues(
   if (values.crossSeries.length > 0) {
     payload.crossSeries = values.crossSeries.map((entry) => {
       const normalized = stripItem(entry);
-      const volume = Number(normalized.volume);
-      if (Number.isFinite(volume)) normalized.volume = volume;
+      if (
+        entry.volume !== undefined &&
+        entry.volume !== null &&
+        entry.volume !== "" &&
+        Number.isFinite(Number(entry.volume))
+      ) {
+        normalized.volume = Number(entry.volume);
+      } else {
+        delete normalized.volume;
+      }
       return normalized;
     });
   }

@@ -253,7 +253,11 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
         document.querySelectorAll<HTMLInputElement>('input[data-shortbox-search-input="true"]')
       );
       const activeInput = inputs.find(
-        (input) => input.offsetParent !== null && !input.disabled && input.tabIndex !== -1
+        (input) =>
+          input.offsetParent !== null &&
+          !input.disabled &&
+          input.tabIndex !== -1 &&
+          !input.closest('[aria-hidden="true"]')
       );
 
       if (activeInput) {
@@ -341,6 +345,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
             showNavigation={showNavigation}
             drawerOpen={drawerOpen}
             toggleDrawer={toggleDrawer}
+            hideLogo={hideSearchBar}
             us={us}
             query={query}
             resetNavigationState={ownProps.resetNavigationState}
@@ -353,9 +358,21 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
             session={ownProps.session}
           />
 
-          {hideSearchBar ? (
-            <Box sx={{ display: compactLayout ? "none" : { xs: "none", sm: "block" } }} />
-          ) : (
+          <Box
+            aria-hidden={hideSearchBar}
+            sx={{
+              display: compactLayout ? "none" : { xs: "none", sm: "flex" },
+              justifySelf: "center",
+              width: "100%",
+              justifyContent: "center",
+              opacity: hideSearchBar ? 0 : 1,
+              visibility: hideSearchBar ? "hidden" : "visible",
+              pointerEvents: hideSearchBar ? "none" : "auto",
+              transform: hideSearchBar ? "translateY(14px) scale(0.96)" : "translateY(0) scale(1)",
+              transition:
+                "opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms",
+            }}
+          >
             <TopBarSearchCenter
               compactLayout={compactLayout}
               us={us}
@@ -365,7 +382,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
               query={query}
               session={ownProps.session}
             />
-          )}
+          </Box>
 
           {compactLayout ? null : (
             <DeferredDesktopActions
@@ -438,6 +455,7 @@ function TopBarStart(props: Readonly<{
   showNavigation: boolean;
   drawerOpen?: boolean;
   toggleDrawer?: () => void;
+  hideLogo?: boolean;
   us: boolean;
   query?: RouteQuery | null;
   resetNavigationState?: () => void;
@@ -469,6 +487,8 @@ function TopBarStart(props: Readonly<{
         component={Link}
         href={homeHref}
         aria-label="Zur Startseite"
+        aria-hidden={Boolean(props.hideLogo)}
+        tabIndex={props.hideLogo ? -1 : undefined}
         onClick={(event) => {
           props.resetNavigationState?.();
           if (
@@ -489,6 +509,12 @@ function TopBarStart(props: Readonly<{
           lineHeight: 0,
           borderRadius: 1,
           px: 0.25,
+          opacity: props.hideLogo ? 0 : 1,
+          visibility: props.hideLogo ? "hidden" : "visible",
+          pointerEvents: props.hideLogo ? "none" : "auto",
+          transform: props.hideLogo ? "translateX(-8px) scale(0.94)" : "translateX(0) scale(1)",
+          transition:
+            "opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms",
         }}
       >
         <Box component="img" src="/Shortbox_Logo.png" alt="Shortbox" sx={{ height: 34 }} />

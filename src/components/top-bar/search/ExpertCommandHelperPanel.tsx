@@ -8,14 +8,22 @@ import Collapse from "@mui/material/Collapse";
 import Fade from "@mui/material/Fade";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
-import { COMMAND_GROUPS } from "./commandGroups";
+import { getVisibleCommandGroups } from "./commandGroups";
 
-interface ExpertCommandHelperPanelProps {
+export interface ExpertCommandHelperPanelProps {
   focused: boolean;
   validationError: string | null;
   activeCategory: string;
   onSelectCategory: (category: string) => void;
   onInsertCommand: (cmd: string) => void;
+  us?: boolean;
+  hasSession?: boolean;
+  liveCount?: number | null;
+  liveCountLoading?: boolean;
+  valueSuggestions?: string[];
+  valueSuggestionsLoading?: boolean;
+  activeSuggestionIndex?: number;
+  onSelectSuggestion?: (value: string) => void;
 }
 
 export default function ExpertCommandHelperPanel(
@@ -27,7 +35,26 @@ export default function ExpertCommandHelperPanel(
     activeCategory,
     onSelectCategory,
     onInsertCommand,
+    us,
+    hasSession,
+    liveCount,
+    liveCountLoading,
+    valueSuggestions,
+    valueSuggestionsLoading,
+    activeSuggestionIndex,
+    onSelectSuggestion,
   } = props;
+
+  const visibleGroups = React.useMemo(
+    () => getVisibleCommandGroups({ us: Boolean(us), hasSession: Boolean(hasSession) }),
+    [us, hasSession]
+  );
+
+  const effectiveActiveCategory = visibleGroups.some((g) => g.category === activeCategory)
+    ? activeCategory
+    : (visibleGroups[0]?.category ?? "");
+
+  const activeGroup = visibleGroups.find((g) => g.category === effectiveActiveCategory);
 
   return (
     <Collapse in={focused} timeout={280} unmountOnExit>
@@ -89,6 +116,20 @@ export default function ExpertCommandHelperPanel(
                 {label}
               </Typography>
             ))}
+
+            {(liveCountLoading || typeof liveCount === "number") && (
+              <Typography
+                variant="caption"
+                sx={{
+                  ml: "auto",
+                  color: "text.disabled",
+                  fontVariantNumeric: "tabular-nums",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {liveCountLoading ? "Zähle…" : `${liveCount} Treffer`}
+              </Typography>
+            )}
           </Box>
 
           {/* Row 2.5: Validation error message */}
@@ -141,6 +182,67 @@ export default function ExpertCommandHelperPanel(
               Verfügbare Befehle (Klicken zum Einfügen)
             </Typography>
 
+            {(valueSuggestionsLoading ||
+              (valueSuggestions && valueSuggestions.length > 0)) && (
+              <Box
+                sx={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: 0.75,
+                  mb: 1.25,
+                }}
+              >
+                {valueSuggestionsLoading &&
+                (!valueSuggestions || valueSuggestions.length === 0) ? (
+                  <Typography
+                    variant="caption"
+                    sx={{ color: "text.disabled", fontSize: "0.7rem" }}
+                  >
+                    Vorschläge werden geladen…
+                  </Typography>
+                ) : (
+                  valueSuggestions?.map((val, idx) => {
+                    const isActive =
+                      typeof activeSuggestionIndex === "number" &&
+                      activeSuggestionIndex >= 0 &&
+                      idx === activeSuggestionIndex;
+                    return (
+                      <ButtonBase
+                        key={val}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => onSelectSuggestion?.(val)}
+                        sx={(theme) => ({
+                          px: 1,
+                          py: 0.25,
+                          borderRadius: 1.5,
+                          border: "1px solid",
+                          borderColor: isActive
+                            ? theme.palette.secondary.main
+                            : alpha(theme.palette.divider, 0.9),
+                          bgcolor: isActive
+                            ? alpha(theme.palette.secondary.main, 0.14)
+                            : alpha(theme.palette.text.primary, 0.03),
+                          color: isActive ? "secondary.main" : "text.primary",
+                          fontSize: "0.72rem",
+                          fontWeight: isActive ? 700 : 500,
+                          fontFamily: "monospace",
+                          transition:
+                            "background-color 120ms ease, border-color 120ms ease",
+                          "&:hover": {
+                            bgcolor: alpha(theme.palette.secondary.main, 0.1),
+                            borderColor: alpha(theme.palette.secondary.main, 0.5),
+                          },
+                        })}
+                      >
+                        {val}
+                      </ButtonBase>
+                    );
+                  })
+                )}
+              </Box>
+            )}
+
             {/* Category Tabs */}
             <Box
               sx={{
@@ -153,11 +255,13 @@ export default function ExpertCommandHelperPanel(
                 pb: 1.25,
               }}
             >
-              {COMMAND_GROUPS.map((g) => (
+              {visibleGroups.map((g) => (
                 <Button
                   key={g.category}
                   size="small"
-                  variant={activeCategory === g.category ? "contained" : "outlined"}
+                  variant={
+                    effectiveActiveCategory === g.category ? "contained" : "outlined"
+                  }
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onSelectCategory(g.category)}
                   sx={{
@@ -166,7 +270,7 @@ export default function ExpertCommandHelperPanel(
                     py: 0.25,
                     px: 1,
                     borderRadius: 1.5,
-                    fontWeight: activeCategory === g.category ? 700 : 500,
+                    fontWeight: effectiveActiveCategory === g.category ? 700 : 500,
                   }}
                 >
                   {g.category}
@@ -183,7 +287,7 @@ export default function ExpertCommandHelperPanel(
                 minHeight: 120,
               }}
             >
-              {COMMAND_GROUPS.find((g) => g.category === activeCategory)?.items.map(
+              {activeGroup?.items.map(
                 ([cmd, desc, ex]) => (
                   <ButtonBase
                     key={cmd}
