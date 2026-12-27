@@ -9,6 +9,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import { editorSectionSx } from "../restricted/editor/editorLayout";
 import StickyActionBar from "./StickyActionBar";
 import { useNavigationFeedbackContext } from "../generic/AppContext";
+import { useMobileBottomOffset } from "../fab/useMobileBottomOffset";
 
 interface FormPageShellProps {
   title: React.ReactNode;
@@ -40,6 +41,9 @@ export default function FormPageShell({
   busy = false,
 }: Readonly<FormPageShellProps>) {
   const navigationFeedback = useNavigationFeedbackContext();
+  const mobileBottomOffset = useMobileBottomOffset();
+  const hasMobileBottomBar =
+    mobileBottomOffset !== "env(safe-area-inset-bottom)" && mobileBottomOffset !== "0px";
 
   React.useEffect(() => {
     navigationFeedback.setNavigationUiLoading(busy);
@@ -158,7 +162,7 @@ export default function FormPageShell({
         <Box
           sx={{
             position: "sticky",
-            bottom: { xs: 68, sm: 16 },
+            bottom: hasMobileBottomBar ? `calc(${mobileBottomOffset} + 12px)` : 16,
             zIndex: 1200,
             pointerEvents: busy ? "none" : "auto",
             opacity: busy ? 0.88 : 1,

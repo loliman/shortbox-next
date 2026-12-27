@@ -149,38 +149,43 @@ export default function PersistentCatalogChromeClient(
     const filter = searchParams.get("filter");
     if (filter) params.set("filter", filter);
 
-    fetch(`/api/public-navigation-state?${params.toString()}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return (await response.json()) as NavigationState;
+    const settleTimer = globalThis.setTimeout(() => {
+      fetch(`/api/public-navigation-state?${params.toString()}`, {
+        cache: "no-store",
+        signal: controller.signal,
       })
-      .then((data) => {
-        if (!data) return;
-        setNavigationState(data);
-        setNavigationStateRouteKey(routeKey);
-        markNavPerf("navigation-state:fetch:end", {
-          publishers: data.initialPublisherNodes?.length ?? 0,
-          resolvedFilterQuery: data.resolvedFilterQuery ?? null,
+        .then(async (response) => {
+          if (!response.ok) return null;
+          return (await response.json()) as NavigationState;
+        })
+        .then((data) => {
+          if (!data || controller.signal.aborted) return;
+          setNavigationState(data);
+          setNavigationStateRouteKey(routeKey);
+          markNavPerf("navigation-state:fetch:end", {
+            publishers: data.initialPublisherNodes?.length ?? 0,
+            resolvedFilterQuery: data.resolvedFilterQuery ?? null,
+          });
+          measureNavPerf(
+            "navigation-state:fetch",
+            "navigation-state:fetch:start",
+            "navigation-state:fetch:end"
+          );
+          setNavigationLoading(false);
+        })
+        .catch((error: unknown) => {
+          if ((error as { name?: string } | null)?.name === "AbortError") return;
+          markNavPerf("navigation-state:fetch:error", {
+            message: error instanceof Error ? error.message : String(error),
+          });
+          setNavigationLoading(false);
         });
-        measureNavPerf(
-          "navigation-state:fetch",
-          "navigation-state:fetch:start",
-          "navigation-state:fetch:end"
-        );
-        setNavigationLoading(false);
-      })
-      .catch((error: unknown) => {
-        if ((error as { name?: string } | null)?.name === "AbortError") return;
-        markNavPerf("navigation-state:fetch:error", {
-          message: error instanceof Error ? error.message : String(error),
-        });
-        setNavigationLoading(false);
-      });
+    }, 40);
 
-    return () => controller.abort();
+    return () => {
+      globalThis.clearTimeout(settleTimer);
+      controller.abort();
+    };
   }, [pathname, props.us, routeFilter, routeKey, searchParams]);
 
   return (

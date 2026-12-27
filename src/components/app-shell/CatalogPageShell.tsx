@@ -253,7 +253,7 @@ export default async function CatalogPageShell(props: Readonly<CatalogPageShellP
                 mt: "auto",
                 px: { xs: 0, sm: 2 },
                 pt: 1.25,
-                pb: { xs: 0, sm: 1.25 },
+                pb: { xs: 0, sm: 9, lg: 1.25 },
                 borderTop: 1,
                 borderColor: "divider",
                 backgroundColor: "transparent",

@@ -4,6 +4,7 @@ import "server-only";
 import { prisma } from "../prisma/client";
 import { recalculatePreferredVariantForIssue } from "./issue-materialize-write";
 import { MarvelCrawlerService } from "./marvel-crawler";
+import { normalizeWikiTitleForComparison } from "./marvel-crawler-parse";
 import {
   linkCoverIndividuals,
   linkIssueArcs,
@@ -431,6 +432,28 @@ async function resolveParentStoriesForInputStory(
     select: { id: true, fkIssue: true, title: true, number: true },
   });
 
+  if (parentStories.length === 0 && parentIssueRefs.length > 0) {
+    const targetIssueId = parentIssueRefs[0].issueId;
+    const totalStoriesOnIssue = await executor.story.count({
+      where: { fkIssue: targetIssueId },
+    });
+    if (totalStoriesOnIssue === 0) {
+      const createdFallback = await executor.story.create({
+        data: {
+          fkIssue: targetIssueId,
+          number: BigInt(requestedParentStoryNumber > 0 ? requestedParentStoryNumber : 1),
+          title: "",
+          addInfo: "",
+          part: "",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        select: { id: true, fkIssue: true, title: true, number: true },
+      });
+      return [createdFallback];
+    }
+  }
+
   if (requestedParentStoryNumber > 0) {
     return parentStories.filter(
       (entry) =>
@@ -532,9 +555,21 @@ async function findOrCrawlParentIssueRefs(
   if (typeof crawledIssue.wikiPageId === "number" && crawledIssue.wikiPageId > 0) {
     const existingByWikiId = await executor.issue.findFirst({
       where: { wikiPageId: BigInt(crawledIssue.wikiPageId) },
-      select: { id: true },
+      select: {
+        id: true,
+        number: true,
+        series: { select: { title: true, volume: true } },
+      },
     });
-    if (existingByWikiId) return [{ issueId: existingByWikiId.id }];
+    if (
+      existingByWikiId &&
+      existingByWikiId.number === parent.number &&
+      Number(existingByWikiId.series?.volume || 0) === parent.volume &&
+      normalizeWikiTitleForComparison(existingByWikiId.series?.title || "") ===
+        normalizeWikiTitleForComparison(parent.title)
+    ) {
+      return [{ issueId: existingByWikiId.id }];
+    }
   }
 
   const publisher = await findOrCreateUsPublisher(resolution.crawledSeries.publisherName, executor);

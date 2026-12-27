@@ -269,20 +269,37 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
       const body =
         mode === "selected"
           ? { ids: selectedIdList }
-          : { category: category as ChangeRequestCategory };
+          : { category };
 
-      await mutationRequest({
+      const result = await mutationRequest<{
+        acceptedCount?: number;
+        failedCount?: number;
+        deletedCount?: number;
+      }>({
         url: "/api/change-requests",
         method: action === "accept" ? "PATCH" : "DELETE",
         body,
       });
 
-      props.enqueueSnackbar?.(
-        action === "accept"
-          ? "Ausgewählte Einträge wurden übernommen."
-          : "Ausgewählte Einträge wurden verworfen.",
-        { variant: "success" }
-      );
+      if (action === "accept") {
+        const accepted = result.acceptedCount ?? 0;
+        const failed = result.failedCount ?? 0;
+        if (failed > 0) {
+          props.enqueueSnackbar?.(
+            `${accepted} übernommen, ${failed} fehlgeschlagen (z. B. Nummern-/Serienkonflikt – bitte manuell prüfen).`,
+            { variant: "warning" }
+          );
+        } else {
+          props.enqueueSnackbar?.(`${accepted} Einträge wurden übernommen.`, {
+            variant: "success",
+          });
+        }
+      } else {
+        const deleted = result.deletedCount ?? 0;
+        props.enqueueSnackbar?.(`${deleted} Einträge wurden verworfen.`, {
+          variant: "success",
+        });
+      }
       await fetchPage({ nextPage: 1 });
       setPage(1);
     } catch (bulkError) {
@@ -318,11 +335,6 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
     setPage(1);
     void fetchPage({ nextDirection: nextDir, nextPage: 1 });
   };
-
-  const isWatchdogCategory =
-    category === "wiki_renamed" ||
-    category === "wiki_content_changed" ||
-    category === "wiki_missing";
 
   return (
     <>
@@ -388,7 +400,7 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
                 Sortierung: {direction === "asc" ? "Älteste zuerst" : "Neueste zuerst"}
               </Button>
 
-              {canAdmin && isWatchdogCategory && pageData.filteredCount > 0 ? (
+              {canAdmin && pageData.filteredCount > 0 ? (
                 <>
                   <Button
                     size="small"
@@ -712,7 +724,7 @@ function WatchdogDiffView({ finding }: Readonly<{ finding: ParsedWatchdogFinding
             <TableRow>
               <TableCell>Wiki-Titel</TableCell>
               <TableCell sx={{ color: titleUnchanged ? "text.primary" : "error.main" }}>
-                {finding.localWikiTitle || "—"}
+                {finding.localWikiTitle ? finding.localWikiTitle.replaceAll("_", " ") : "—"}
               </TableCell>
               <TableCell sx={{ color: titleUnchanged ? "text.primary" : "success.main", fontWeight: 600 }}>
                 {finding.fandomWikiTitle || "—"}

@@ -215,7 +215,7 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
     setError(null);
 
     try {
-      const response = await fetch("/api/public-admin-tasks?limitRuns=10", { cache: "no-store" });
+      const response = await fetch("/api/admin/tasks?limitRuns=10", { cache: "no-store" });
       if (!response.ok) throw new Error(`Admin tasks request failed: ${response.status}`);
       const payload = (await response.json()) as { items?: AdminTaskItem[] };
       setData({ adminTasks: Array.isArray(payload.items) ? payload.items : [] });

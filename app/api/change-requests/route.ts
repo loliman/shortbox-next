@@ -18,7 +18,7 @@ import {
   discardChangeRequestsBulk,
 } from "@/src/lib/server/change-requests-write";
 import { readChangeRequestsPage } from "@/src/lib/read/change-requests-read";
-import type { ChangeRequestCategory } from "@/src/services/change-request-service";
+import type { ChangeRequestFilterCategory } from "@/src/services/change-request-service";
 import * as Yup from "yup";
 
 const MAX_CHANGE_REQUEST_BYTES = 100_000;
@@ -46,7 +46,7 @@ const ChangeRequestActionSchema = Yup.object({
   id: Yup.mixed().optional(),
   ids: Yup.array().of(Yup.mixed()).optional(),
   category: Yup.string()
-    .oneOf(["user_report", "wiki_renamed", "wiki_content_changed", "wiki_missing"])
+    .oneOf(["all", "user_report", "wiki_renamed", "wiki_content_changed", "wiki_missing"])
     .optional(),
 });
 
@@ -156,7 +156,7 @@ export async function DELETE(request: NextRequest) {
     if (body.ids || body.category) {
       const bulkResult = await discardChangeRequestsBulk({
         ids: body.ids,
-        category: body.category as ChangeRequestCategory | undefined,
+        category: body.category as ChangeRequestFilterCategory | undefined,
       });
       if (!bulkResult.success) {
         return NextResponse.json({ error: bulkResult.error }, { status: 400 });
@@ -192,7 +192,7 @@ export async function PATCH(request: NextRequest) {
     if (body.ids || body.category) {
       const bulkResult = await acceptChangeRequestsBulk({
         ids: body.ids,
-        category: body.category as ChangeRequestCategory | undefined,
+        category: body.category as ChangeRequestFilterCategory | undefined,
       });
       if (!bulkResult.success) {
         return NextResponse.json({ error: bulkResult.error }, { status: 400 });

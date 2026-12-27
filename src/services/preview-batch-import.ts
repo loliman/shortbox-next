@@ -66,7 +66,9 @@ export async function buildStagedPreviewImport(
       existingSeries?.publisherName ||
       (classification.category === "star_wars"
         ? "Panini - Star Wars & Generation"
-        : "Panini - Marvel & Icon");
+        : inScope
+          ? "Panini - Marvel & Icon"
+          : "Panini Comics");
 
     let matchedSeries = existingSeries;
     let isNewSeries = !existingSeries;

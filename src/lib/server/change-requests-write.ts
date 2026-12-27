@@ -7,11 +7,12 @@ import {
   mergeChangeRequestPatch,
   readCurrentIssueSnapshotForChangeRequest,
 } from "../read/change-requests-read";
+import { parseIssuePageTitle, parseSeriesPageTitle } from "./marvel-crawler-parse";
 import { Result, success, failure } from "@/src/util/result";
 import {
   classifyChangeRequest,
   parseWatchdogFinding,
-  type ChangeRequestCategory,
+  type ChangeRequestFilterCategory,
 } from "@/src/util/change-requests";
 
 type ChangeRequestInput = {
@@ -88,7 +89,7 @@ export async function discardChangeRequestById(id: unknown): Promise<Result<bool
 
 export async function discardChangeRequestsBulk(params: {
   ids?: unknown[];
-  category?: ChangeRequestCategory;
+  category?: ChangeRequestFilterCategory;
 }): Promise<Result<{ deletedCount: number }>> {
   try {
     if (Array.isArray(params.ids) && params.ids.length > 0) {
@@ -108,6 +109,11 @@ export async function discardChangeRequestsBulk(params: {
     }
 
     if (params.category) {
+      if (params.category === "all") {
+        const result = await prisma.changeRequest.deleteMany({});
+        return success({ deletedCount: result.count });
+      }
+
       const rows = await prisma.changeRequest.findMany({
         select: { id: true, type: true, changeRequest: true },
       });
@@ -167,12 +173,46 @@ export async function acceptChangeRequestById(id: unknown): Promise<Result<unkno
           }
 
           if (watchdog.entityType === "SERIES" && watchdog.entityId) {
+            const seriesId = BigInt(watchdog.entityId);
+            if (watchdog.kind === "wiki_renamed" && watchdog.fandomWikiTitle) {
+              const parsedSeries = parseSeriesPageTitle(watchdog.fandomWikiTitle);
+              if (parsedSeries) {
+                const currentSeries = await tx.series.findUnique({
+                  where: { id: seriesId },
+                  select: { fkPublisher: true },
+                });
+                if (currentSeries) {
+                  const conflict = await tx.series.findFirst({
+                    where: {
+                      id: { not: seriesId },
+                      fkPublisher: currentSeries.fkPublisher,
+                      title: parsedSeries.seriesTitle,
+                      volume: BigInt(parsedSeries.volume),
+                    },
+                    select: { id: true },
+                  });
+                  if (conflict) {
+                    throw new Error(
+                      `Serie "${parsedSeries.seriesTitle} (Vol. ${parsedSeries.volume})" existiert bereits (ID ${conflict.id}) – bitte manuell zusammenführen.`
+                    );
+                  }
+                }
+                data.title = parsedSeries.seriesTitle;
+                data.volume = BigInt(parsedSeries.volume);
+              }
+            }
             await tx.series.update({
-              where: { id: BigInt(watchdog.entityId) },
+              where: { id: seriesId },
               data,
             });
           } else {
             const targetIssueId = watchdog.entityId ? BigInt(watchdog.entityId) : entry.fkIssue;
+            if (watchdog.kind === "wiki_renamed" && watchdog.fandomWikiTitle) {
+              const parsedIssue = parseIssuePageTitle(watchdog.fandomWikiTitle);
+              if (parsedIssue?.issueNumber) {
+                data.number = parsedIssue.issueNumber;
+              }
+            }
             await tx.issue.update({
               where: { id: targetIssueId },
               data,
@@ -247,7 +287,7 @@ export async function acceptChangeRequestById(id: unknown): Promise<Result<unkno
 
 export async function acceptChangeRequestsBulk(params: {
   ids?: unknown[];
-  category?: ChangeRequestCategory;
+  category?: ChangeRequestFilterCategory;
 }): Promise<Result<{ acceptedCount: number; failedCount: number }>> {
   try {
     let targetIds: number[] = [];
@@ -264,8 +304,9 @@ export async function acceptChangeRequestsBulk(params: {
       targetIds = rows
         .filter(
           (row) =>
+            params.category === "all" ||
             classifyChangeRequest({ type: row.type, changeRequest: row.changeRequest }) ===
-            params.category
+              params.category
         )
         .map((row) => row.id);
     }

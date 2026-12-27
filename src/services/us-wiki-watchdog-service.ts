@@ -90,7 +90,8 @@ export function classifyWikiSyncDiff(
     ((localTitle !== "" &&
       normalizeWikiTitleForComparison(localTitle) !==
         normalizeWikiTitleForComparison(remoteTitle)) ||
-      (expectedTitle !== "" &&
+      (localTitle === "" &&
+        expectedTitle !== "" &&
         normalizeWikiTitleForComparison(expectedTitle) !==
           normalizeWikiTitleForComparison(remoteTitle)))
   ) {
@@ -110,6 +111,24 @@ export function classifyWikiSyncDiff(
   }
 
   return "unchanged";
+}
+
+export function resolveFindingLocalWikiTitle(
+  kind: Exclude<WikiSyncDiffKind, "unchanged">,
+  storedWikiTitle: string | null,
+  expectedLocalTitle: string | null,
+  remoteTitle: string | null
+): string | null {
+  const chosen =
+    kind === "renamed" &&
+    expectedLocalTitle &&
+    storedWikiTitle &&
+    remoteTitle &&
+    normalizeWikiTitleForComparison(storedWikiTitle) ===
+      normalizeWikiTitleForComparison(remoteTitle)
+      ? expectedLocalTitle
+      : (storedWikiTitle ?? expectedLocalTitle);
+  return chosen ? chosen.replaceAll("_", " ") : null;
 }
 
 const DEFAULT_WATCHDOG_BATCH_SIZE = 30000;
@@ -182,7 +201,7 @@ export async function runUsWikiWatchdog(params?: {
           label: `${s.title} (Vol. ${s.volume})`,
           wikiPageId: info.pageId,
           kind: "renamed",
-          localWikiTitle: requested,
+          localWikiTitle: requested.replaceAll("_", " "),
           fandomWikiTitle: resolvedTitle,
           localWikiRevId: null,
           fandomWikiRevId: info.revId ?? null,
@@ -199,7 +218,7 @@ export async function runUsWikiWatchdog(params?: {
                 seriesId: String(s.id),
                 label: finding.label,
                 wikiPageId: info.pageId,
-                localWikiTitle: requested,
+                localWikiTitle: finding.localWikiTitle,
                 fandomWikiTitle: resolvedTitle,
                 localWikiRevId: null,
                 fandomWikiRevId: info.revId ?? null,
@@ -263,7 +282,7 @@ export async function runUsWikiWatchdog(params?: {
           label: `${iss.seriesTitle} Vol. ${iss.seriesVolume} #${iss.number}`,
           wikiPageId: info.pageId,
           kind: "renamed",
-          localWikiTitle: requested,
+          localWikiTitle: requested.replaceAll("_", " "),
           fandomWikiTitle: resolvedTitle,
           localWikiRevId: null,
           fandomWikiRevId: info.revId ?? null,
@@ -278,7 +297,7 @@ export async function runUsWikiWatchdog(params?: {
               issueId: String(iss.id),
               label: finding.label,
               wikiPageId: info.pageId,
-              localWikiTitle: requested,
+              localWikiTitle: finding.localWikiTitle,
               fandomWikiTitle: resolvedTitle,
               localWikiRevId: null,
               fandomWikiRevId: info.revId ?? null,
@@ -340,7 +359,12 @@ export async function runUsWikiWatchdog(params?: {
         label: `${s.title} (Vol. ${s.volume})`,
         wikiPageId: s.wikiPageId,
         kind,
-        localWikiTitle: s.wikiTitle,
+        localWikiTitle: resolveFindingLocalWikiTitle(
+          kind,
+          s.wikiTitle,
+          expectedLocalTitle,
+          remote?.title ?? null,
+        ),
         fandomWikiTitle: remote?.title ?? null,
         localWikiRevId: s.wikiRevId,
         fandomWikiRevId: remote?.revId ?? null,
@@ -418,7 +442,12 @@ export async function runUsWikiWatchdog(params?: {
         label: `${iss.seriesTitle} Vol. ${iss.seriesVolume} #${iss.number}`,
         wikiPageId: iss.wikiPageId,
         kind,
-        localWikiTitle: iss.wikiTitle,
+        localWikiTitle: resolveFindingLocalWikiTitle(
+          kind,
+          iss.wikiTitle,
+          expectedLocalTitle,
+          remote?.title ?? null,
+        ),
         fandomWikiTitle: remote?.title ?? null,
         localWikiRevId: iss.wikiRevId,
         fandomWikiRevId: remote?.revId ?? null,

@@ -5,6 +5,12 @@ import type { AutocompleteSource } from "../../lib/read/autocomplete-read";
 
 type QueryVariables = Record<string, unknown>;
 
+const AUTOCOMPLETE_CACHE_TTL_MS = 30_000;
+const autocompleteResponseCache = new Map<
+  string,
+  { items: unknown[]; hasMore: boolean; expiresAt: number }
+>();
+
 interface UseAutocompleteQueryParams {
   source: AutocompleteSource;
   variables?: QueryVariables;
@@ -65,6 +71,15 @@ export function useAutocompleteQuery<TOption>({
         return { items: [] as TOption[], hasMore: false };
       }
 
+      const cacheKey = `${source}:${debouncedInputKey}:${nextOffset}`;
+      const cached = autocompleteResponseCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return {
+          items: cached.items as TOption[],
+          hasMore: cached.hasMore,
+        };
+      }
+
       const response = await fetch("/api/public-autocomplete", {
         method: "POST",
         cache: "no-store",
@@ -85,47 +100,66 @@ export function useAutocompleteQuery<TOption>({
       }
 
       const payload = (await response.json()) as { items?: TOption[]; hasMore?: boolean };
-      return {
+      const result = {
         items: Array.isArray(payload.items) ? payload.items : [],
         hasMore: Boolean(payload.hasMore),
       };
+
+      autocompleteResponseCache.set(cacheKey, {
+        items: result.items,
+        hasMore: result.hasMore,
+        expiresAt: Date.now() + AUTOCOMPLETE_CACHE_TTL_MS,
+      });
+
+      return result;
     },
-    [parsedInputVariables, skip, source]
+    [debouncedInputKey, parsedInputVariables, skip, source]
   );
 
   React.useEffect(() => {
     const controller = new AbortController();
     const requestKey = `${source}:${debouncedInputKey}`;
     activeRequestKeyRef.current = requestKey;
-    setOptions([]);
-    setHasMore(true);
     setError(null);
 
     if (skip) {
+      setOptions([]);
+      setHasMore(true);
+      setLoading(false);
+      return () => controller.abort();
+    }
+
+    const cacheKey = `${source}:${debouncedInputKey}:0`;
+    const cached = autocompleteResponseCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      setOptions(cached.items as TOption[]);
+      setHasMore(cached.hasMore);
       setLoading(false);
       return () => controller.abort();
     }
 
     setLoading(true);
-
-    void loadPage(0, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted || activeRequestKeyRef.current !== requestKey) return;
-        setOptions(result.items);
-        setHasMore(result.hasMore);
-      })
-      .catch((nextError) => {
-        if (controller.signal.aborted) return;
-        setOptions([]);
-        setHasMore(false);
-        setError(nextError);
-      })
-      .finally(() => {
-        if (controller.signal.aborted) return;
-        setLoading(false);
-      });
+    const settleTimer = globalThis.setTimeout(() => {
+      void loadPage(0, controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted || activeRequestKeyRef.current !== requestKey) return;
+          setOptions(result.items);
+          setHasMore(result.hasMore);
+        })
+        .catch((nextError) => {
+          if (controller.signal.aborted) return;
+          setOptions([]);
+          setHasMore(false);
+          setError(nextError);
+        })
+        .finally(() => {
+          if (controller.signal.aborted) return;
+          setLoading(false);
+        });
+    }, 40);
 
     return () => {
+      globalThis.clearTimeout(settleTimer);
       controller.abort();
     };
   }, [debouncedInputKey, loadPage, skip, source]);

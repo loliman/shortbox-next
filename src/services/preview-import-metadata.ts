@@ -16,7 +16,29 @@ export const KNOWN_FORMATS = [
   "Album",
   "Album Hardcover",
 ] as const;
-const TITLE_ACRONYMS = new Set(["DC", "HC", "SC", "XL", "JLA"]);
+const TITLE_ACRONYMS = new Set([
+  "DC",
+  "HC",
+  "SC",
+  "XL",
+  "JLA",
+  "JSA",
+  "JLI",
+  "MCU",
+  "USA",
+  "TV",
+  "ID",
+  "II",
+  "III",
+  "IV",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "S.H.I.E.L.D.",
+  "A.I.M.",
+  "U.S.A.",
+]);
 export const PAGE_BREAK_TOKEN = "__PAGE_BREAK__";
 export const ISSUE_NUMBER_PATTERN = /^Nr\.\s*(\d+[A-Z]?)$/i;
 export const TITLE_LETTER_PATTERN = /[^A-Za-zÄÖÜäöüß]/g;
@@ -252,6 +274,8 @@ export function cleanTitleRest(value: string): string {
     /\s*[-–—]?\s*(?:Finalausgabe|Abschlussband|Ausgabe|Variant-Cover|Cover folgt|Folgt|Neuausgabe|Neuauflage|Sonderausgabe|Neu|E-Manga)\b[!?.]*/gi,
     "",
   );
+  // Strip stray leading short-date or order-code prefixes from PDF layout blocks (e.g. "22.12. ", "Ddcko003v2 ")
+  cleaned = cleaned.replace(/^(?:[A-Z]{3,}[A-Z0-9]*\d{3,}[A-Z0-9]*\s+|\d{2}\.\d{2}\.\s+)+/i, "");
   cleaned = cleaned.replace(/^\s*[:\-–—,\s]+\s*/, "").replace(/\s*[:\-–—,\s]+$/, "");
   cleaned = cleaned.replace(/\b([A-Za-z0-9ÄÖÜäöüß\s–—\-]{4,}?)\s+\1$/i, "$1");
   return cleaned.trim();

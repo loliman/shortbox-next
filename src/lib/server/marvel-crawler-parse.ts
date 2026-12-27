@@ -250,7 +250,19 @@ export function canonicalSeriesTitle(value: string): string {
 }
 
 export function normalizeWikiTitleForComparison(value: string): string {
-  return ws(value).replaceAll("_", " ").toLowerCase();
+  let decoded = value;
+  if (decoded.includes("%")) {
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch {
+      // keep raw string if percent-encoding is malformed
+    }
+  }
+  return ws(decoded.replaceAll("_", " "))
+    .replace(/\s*\/\s*/g, "/")
+    .replace(/[’‘]/g, "'")
+    .replace(/[–—]/g, "-")
+    .toLowerCase();
 }
 
 export function normalizeLooseWikiTitleForComparison(value: string): string {
