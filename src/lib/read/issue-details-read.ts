@@ -363,6 +363,32 @@ function createIssueDetailsInclude() {
         publisher: true,
       },
     },
+    prevIssue: {
+      select: {
+        id: true,
+        number: true,
+        series: {
+          select: {
+            title: true,
+            volume: true,
+            startYear: true,
+          },
+        },
+      },
+    },
+    nextIssue: {
+      select: {
+        id: true,
+        number: true,
+        series: {
+          select: {
+            title: true,
+            volume: true,
+            startYear: true,
+          },
+        },
+      },
+    },
     stories: {
       orderBy: [{ number: "asc" }, { id: "asc" }],
       include: issueDetailsStoryInclude,
@@ -455,6 +481,32 @@ function createIssueStoryOwnerInclude() {
     series: {
       include: {
         publisher: true,
+      },
+    },
+    prevIssue: {
+      select: {
+        id: true,
+        number: true,
+        series: {
+          select: {
+            title: true,
+            volume: true,
+            startYear: true,
+          },
+        },
+      },
+    },
+    nextIssue: {
+      select: {
+        id: true,
+        number: true,
+        series: {
+          select: {
+            title: true,
+            volume: true,
+            startYear: true,
+          },
+        },
       },
     },
     stories: {
@@ -669,6 +721,7 @@ type IssueReferenceVariantInput = {
   collected?: boolean | null;
   comicGuideId?: number | bigint | null;
   gcdId?: number | bigint | null;
+  productCode?: string | null;
   covers?: IssueCoverInput[];
 };
 
@@ -729,8 +782,35 @@ function toIssueDetailsShape(
     collected: variant.collected ?? null,
     comicguideid: serializeNullableIssueId(variant.comicGuideId),
     gcdid: serializeNullableIssueId(variant.gcdId),
+    productcode: variant.productCode || null,
     cover: variant.covers[0] ? toIssueCoverShape(variant.covers[0]) : null,
     series: toIssueSeriesShape(issue.series),
+    prevIssue: issue.prevIssue
+      ? {
+          id: serializeIssueId(issue.prevIssue.id),
+          series: {
+            title: issue.prevIssue.series?.title ?? "",
+            volume: issue.prevIssue.series?.volume ? Number(issue.prevIssue.series.volume) : 1,
+            startyear: issue.prevIssue.series?.startYear
+              ? Number(issue.prevIssue.series.startYear)
+              : 0,
+          },
+          number: issue.prevIssue.number ?? "",
+        }
+      : null,
+    nextIssue: issue.nextIssue
+      ? {
+          id: serializeIssueId(issue.nextIssue.id),
+          series: {
+            title: issue.nextIssue.series?.title ?? "",
+            volume: issue.nextIssue.series?.volume ? Number(issue.nextIssue.series.volume) : 1,
+            startyear: issue.nextIssue.series?.startYear
+              ? Number(issue.nextIssue.series.startYear)
+              : 0,
+          },
+          number: issue.nextIssue.number ?? "",
+        }
+      : null,
     // Keep number/legacy_number for backward compat in variant list
     number: issue.number,
     legacy_number: issue.legacyNumber || null,
@@ -751,6 +831,7 @@ function toIssueDetailsShape(
     price: activeVariant?.price ? Number(activeVariant.price) : null,
     currency: activeVariant?.currency || null,
     isbn: activeVariant?.isbn || null,
+    productcode: activeVariant?.productCode || null,
     limitation:
       activeVariant?.limitation === null || activeVariant?.limitation === undefined
         ? null
@@ -764,6 +845,32 @@ function toIssueDetailsShape(
     createdat: serializeIssueDate(issue.createdAt),
     updatedat: serializeIssueDate(issue.updatedAt),
     series: toIssueSeriesShape(issue.series),
+    prevIssue: issue.prevIssue
+      ? {
+          id: serializeIssueId(issue.prevIssue.id),
+          series: {
+            title: issue.prevIssue.series?.title ?? "",
+            volume: issue.prevIssue.series?.volume ? Number(issue.prevIssue.series.volume) : 1,
+            startyear: issue.prevIssue.series?.startYear
+              ? Number(issue.prevIssue.series.startYear)
+              : 0,
+          },
+          number: issue.prevIssue.number ?? "",
+        }
+      : null,
+    nextIssue: issue.nextIssue
+      ? {
+          id: serializeIssueId(issue.nextIssue.id),
+          series: {
+            title: issue.nextIssue.series?.title ?? "",
+            volume: issue.nextIssue.series?.volume ? Number(issue.nextIssue.series.volume) : 1,
+            startyear: issue.nextIssue.series?.startYear
+              ? Number(issue.nextIssue.series.startYear)
+              : 0,
+          },
+          number: issue.nextIssue.number ?? "",
+        }
+      : null,
     stories: (issue.stories ?? []).map((story) => toIssueDetailsStoryShape(story)),
     cover: activeVariant?.covers[0] ? toIssueCoverShape(activeVariant.covers[0]) : null,
     individuals: (issue.individuals ?? []).map(toIssueIndividualEntryShape),

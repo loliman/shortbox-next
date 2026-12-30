@@ -674,6 +674,9 @@ describe("issues-write extracted helpers", () => {
       currency: "",
       comicGuideId: null,
       gcdId: null,
+      productCode: null,
+      productCodeFamily: null,
+      productCodeNumber: null,
       isbn: "",
       limitation: null,
       addInfo: "",
@@ -682,5 +685,17 @@ describe("issues-write extracted helpers", () => {
       createdAt: now,
       updatedAt: now,
     });
+
+    const withProductCode = buildVariantCreateData(
+      7n,
+      {
+        format: "Softcover",
+        productcode: "DAMSM010C",
+      },
+      now,
+    );
+    expect(withProductCode.productCode).toBe("DAMSM010C");
+    expect(withProductCode.productCodeFamily).toBe("DAMSM");
+    expect(withProductCode.productCodeNumber).toBe(10);
   });
 });

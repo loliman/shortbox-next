@@ -5,6 +5,7 @@ import { prisma } from "../prisma/client";
 import { generateLabel } from "../routes/hierarchy";
 import { buildDetailPageUrl } from "../url-builder";
 import type {
+  ProductCodeNavigationContext,
   RawReadingOrderInput,
   ReadingOrderTargetIssue,
   SeriesNavigationContext,
@@ -71,6 +72,24 @@ function toSeriesNeighborLink(
   };
 }
 
+const NEIGHBOR_ISSUE_SELECT = {
+  id: true,
+  number: true,
+  publisher: { select: { name: true } },
+  series: {
+    select: {
+      title: true,
+      startYear: true,
+      volume: true,
+      publisher: { select: { name: true } },
+    },
+  },
+  variants: {
+    select: { format: true, variantLabel: true },
+    take: 1,
+  },
+} as const;
+
 export async function readSeriesNavigationForIssue(params: {
   issueId: string | number;
   us: boolean;
@@ -82,138 +101,133 @@ export async function readSeriesNavigationForIssue(params: {
     where: { id: BigInt(issueIdStr) },
     select: {
       id: true,
-      fkSeries: true,
-      series: {
-        select: {
-          id: true,
-          title: true,
-          volume: true,
-          startYear: true,
-          fkPublisher: true,
-        },
-      },
+      prevIssue: { select: NEIGHBOR_ISSUE_SELECT },
+      nextIssue: { select: NEIGHBOR_ISSUE_SELECT },
     },
   });
-  if (!currentIssue?.fkSeries || !currentIssue.series) return null;
+  if (!currentIssue) return null;
 
-  const siblings = await prisma.issue.findMany({
-    where: { fkSeries: currentIssue.fkSeries },
-    select: {
-      id: true,
-      number: true,
-      numberNumeric: true,
-      publisher: { select: { name: true } },
-      series: {
-        select: {
-          title: true,
-          startYear: true,
-          volume: true,
-          publisher: { select: { name: true } },
-        },
-      },
-      variants: {
-        select: { format: true, variantLabel: true },
-        take: 1,
-      },
-    },
-    orderBy: [{ numberNumeric: "asc" }, { number: "asc" }, { id: "asc" }],
-  });
-
-  const idx = siblings.findIndex((s) => s.id === currentIssue.id);
-  if (idx === -1) return null;
-
-  let previous = idx > 0 ? toSeriesNeighborLink(siblings[idx - 1], params.us) : null;
-  let next = idx < siblings.length - 1 ? toSeriesNeighborLink(siblings[idx + 1], params.us) : null;
-
-  const seriesTitle = currentIssue.series.title;
-  const fkPublisher = currentIssue.series.fkPublisher;
-
-  if (!previous && seriesTitle && fkPublisher) {
-    const prevSeriesList = await prisma.series.findMany({
-      where: {
-        title: seriesTitle,
-        fkPublisher,
-        volume: { lt: currentIssue.series.volume },
-      },
-      orderBy: [{ volume: "desc" }, { startYear: "desc" }],
-      take: 1,
-      select: { id: true },
-    });
-
-    if (prevSeriesList[0]) {
-      const prevSeriesIssues = await prisma.issue.findMany({
-        where: { fkSeries: prevSeriesList[0].id },
-        select: {
-          id: true,
-          number: true,
-          numberNumeric: true,
-          publisher: { select: { name: true } },
-          series: {
-            select: {
-              title: true,
-              startYear: true,
-              volume: true,
-              publisher: { select: { name: true } },
-            },
-          },
-          variants: {
-            select: { format: true, variantLabel: true },
-            take: 1,
-          },
-        },
-        orderBy: [{ numberNumeric: "desc" }, { number: "desc" }, { id: "desc" }],
-        take: 1,
-      });
-      if (prevSeriesIssues[0]) {
-        previous = toSeriesNeighborLink(prevSeriesIssues[0], params.us);
-      }
-    }
-  }
-
-  if (!next && seriesTitle && fkPublisher) {
-    const nextSeriesList = await prisma.series.findMany({
-      where: {
-        title: seriesTitle,
-        fkPublisher,
-        volume: { gt: currentIssue.series.volume },
-      },
-      orderBy: [{ volume: "asc" }, { startYear: "asc" }],
-      take: 1,
-      select: { id: true },
-    });
-
-    if (nextSeriesList[0]) {
-      const nextSeriesIssues = await prisma.issue.findMany({
-        where: { fkSeries: nextSeriesList[0].id },
-        select: {
-          id: true,
-          number: true,
-          numberNumeric: true,
-          publisher: { select: { name: true } },
-          series: {
-            select: {
-              title: true,
-              startYear: true,
-              volume: true,
-              publisher: { select: { name: true } },
-            },
-          },
-          variants: {
-            select: { format: true, variantLabel: true },
-            take: 1,
-          },
-        },
-        orderBy: [{ numberNumeric: "asc" }, { number: "asc" }, { id: "asc" }],
-        take: 1,
-      });
-      if (nextSeriesIssues[0]) {
-        next = toSeriesNeighborLink(nextSeriesIssues[0], params.us);
-      }
-    }
-  }
+  const previous = currentIssue.prevIssue
+    ? toSeriesNeighborLink(currentIssue.prevIssue, params.us)
+    : null;
+  const next = currentIssue.nextIssue
+    ? toSeriesNeighborLink(currentIssue.nextIssue, params.us)
+    : null;
 
   if (!previous && !next) return null;
   return { previous, next };
+}
+
+/**
+ * Resolves previous/next navigation across separate series that share
+ * the same Panini product code family (e.g. DDCPB294 -> DDCPB295).
+ */
+export async function readProductCodeNavigationForIssue(params: {
+  issueId: string | number;
+  variantId?: string | number | null;
+  us: boolean;
+}): Promise<ProductCodeNavigationContext | null> {
+  if (params.us) return null;
+  const issueIdStr = String(params.issueId ?? "").trim();
+  if (!issueIdStr || !/^\d+$/.test(issueIdStr)) return null;
+
+  const issueBigInt = BigInt(issueIdStr);
+  const variantIdStr = params.variantId ? String(params.variantId).trim() : "";
+  const variantBigInt = variantIdStr && /^\d+$/.test(variantIdStr) ? BigInt(variantIdStr) : null;
+
+  const currentVariants = await prisma.variant.findMany({
+    where: {
+      fkIssue: issueBigInt,
+      productCodeFamily: { not: null },
+      productCodeNumber: { not: null },
+    },
+    select: {
+      id: true,
+      productCode: true,
+      productCodeFamily: true,
+      productCodeNumber: true,
+    },
+    orderBy: [{ id: "asc" }],
+  });
+
+  const activeCodeVariant =
+    (variantBigInt ? currentVariants.find((v) => v.id === variantBigInt) : undefined) ??
+    currentVariants[0];
+
+  if (
+    !activeCodeVariant?.productCodeFamily ||
+    activeCodeVariant.productCodeNumber == null
+  ) {
+    return null;
+  }
+
+  const codeFamily = activeCodeVariant.productCodeFamily;
+  const currentNumber = activeCodeVariant.productCodeNumber;
+  const neighborSelect = {
+    format: true,
+    variantLabel: true,
+    issue: {
+      select: {
+        id: true,
+        number: true,
+        publisher: { select: { name: true } },
+        series: {
+          select: {
+            title: true,
+            startYear: true,
+            volume: true,
+            publisher: { select: { name: true } },
+          },
+        },
+      },
+    },
+  } as const;
+
+  const [prevVariant, nextVariant] = await Promise.all([
+    prisma.variant.findFirst({
+      where: {
+        productCodeFamily: codeFamily,
+        productCodeNumber: { lt: currentNumber },
+        fkIssue: { not: issueBigInt },
+      },
+      orderBy: [{ productCodeNumber: "desc" }, { id: "asc" }],
+      select: neighborSelect,
+    }),
+    prisma.variant.findFirst({
+      where: {
+        productCodeFamily: codeFamily,
+        productCodeNumber: { gt: currentNumber },
+        fkIssue: { not: issueBigInt },
+      },
+      orderBy: [{ productCodeNumber: "asc" }, { id: "asc" }],
+      select: neighborSelect,
+    }),
+  ]);
+
+  const toCodeNeighbor = (
+    variant: typeof prevVariant,
+  ): SeriesNeighborLink | null => {
+    if (!variant?.issue) return null;
+    return toSeriesNeighborLink(
+      {
+        ...variant.issue,
+        variants: [{ format: variant.format, variantLabel: variant.variantLabel }],
+      },
+      false,
+    );
+  };
+
+  const previous = toCodeNeighbor(prevVariant);
+  const next = toCodeNeighbor(nextVariant);
+  if (!previous && !next) return null;
+
+  return {
+    codeFamily,
+    currentCode: activeCodeVariant.productCode ?? `${codeFamily}${currentNumber}`,
+    currentNumber,
+    previous,
+    next,
+  };
 }
 
 export async function readRawReadingOrdersForIssue(params: {

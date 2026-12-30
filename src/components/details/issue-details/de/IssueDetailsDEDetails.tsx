@@ -12,6 +12,7 @@ interface IssueDetailsDEDetailsProps {
     price?: number | string | null;
     currency?: string | null;
     isbn?: string | null;
+    productcode?: string | null;
   };
 }
 

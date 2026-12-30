@@ -185,6 +185,8 @@ model Issue {
   updatedAt           DateTime @map("updatedat") @db.Timestamptz(6)
   fkSeries            BigInt?   @map("fk_series") @db.BigInt
   fkPublisher         BigInt?   @map("fk_publisher") @db.BigInt
+  fkPrevIssue         BigInt?   @map("fk_prev_issue") @db.BigInt
+  fkNextIssue         BigInt?   @map("fk_next_issue") @db.BigInt
   wikiPageId          BigInt?   @map("wiki_page_id") @db.BigInt
   wikiTitle           String?   @map("wiki_title") @db.VarChar(500)
   wikiRevId           BigInt?   @map("wiki_rev_id") @db.BigInt
@@ -214,6 +216,10 @@ model Issue {
 
   series             Series?             @relation(fields: [fkSeries], references: [id], onDelete: NoAction, onUpdate: NoAction)
   publisher          Publisher?          @relation(fields: [fkPublisher], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prevIssue          Issue?              @relation("IssueNavigationPrev", fields: [fkPrevIssue], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  nextIssue          Issue?              @relation("IssueNavigationNext", fields: [fkNextIssue], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  prevOfIssues       Issue[]             @relation("IssueNavigationPrev")
+  nextOfIssues       Issue[]             @relation("IssueNavigationNext")
   stories            Story[]
   arcs               IssueArc[]
   individuals        IssueIndividual[]
@@ -226,6 +232,8 @@ model Issue {
   @@unique([fkSeries, number], map: "uq_issue_series_number")
   @@index([fkSeries], map: "idx_issue_fk_series")
   @@index([fkPublisher], map: "idx_issue_fk_publisher")
+  @@index([fkPrevIssue], map: "idx_issue_fk_prev_issue")
+  @@index([fkNextIssue], map: "idx_issue_fk_next_issue")
   @@index([wikiPageId], map: "idx_issue_wiki_page_id")
   @@map("issue")
   @@schema("shortbox")
@@ -250,10 +258,13 @@ model Variant {
   collected    Boolean?
   isbn         String?   @db.VarChar(255)
   limitation   BigInt?   @default(0) @db.BigInt
-  comicGuideId BigInt?   @map("comicguideid") @db.BigInt
-  gcdId        BigInt?   @map("gcd_id") @db.BigInt
-  createdAt    DateTime  @map("createdat") @db.Timestamptz(6)
-  updatedAt    DateTime  @map("updatedat") @db.Timestamptz(6)
+  comicGuideId      BigInt?   @map("comicguideid") @db.BigInt
+  gcdId             BigInt?   @map("gcd_id") @db.BigInt
+  productCode       String?   @map("product_code") @db.VarChar(64)
+  productCodeFamily String?   @map("product_code_family") @db.VarChar(64)
+  productCodeNumber Int?      @map("product_code_number")
+  createdAt         DateTime  @map("createdat") @db.Timestamptz(6)
+  updatedAt         DateTime  @map("updatedat") @db.Timestamptz(6)
 
   issue       Issue             @relation(fields: [fkIssue], references: [id], onDelete: Cascade, onUpdate: NoAction)
   covers      Cover[]
@@ -262,6 +273,7 @@ model Variant {
   @@unique([fkIssue, format, variantLabel], map: "uq_variant_issue_format_label")
   @@index([fkIssue], map: "idx_variant_fk_issue")
   @@index([gcdId], map: "idx_variant_gcd_id")
+  @@index([productCodeFamily, productCodeNumber], map: "idx_variant_product_code_family_number")
   @@map("variant")
   @@schema("shortbox")
 }

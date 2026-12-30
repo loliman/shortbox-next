@@ -232,6 +232,19 @@ function normalizeBundleItems(value: unknown): Array<Record<string, unknown>> {
   });
 }
 
+function normalizeNeighborIssuePayload(value: unknown): Record<string, unknown> | null {
+  const ref = asRecord(value);
+  if (!ref) return null;
+  const series = normalizeSeriesInput(ref.series);
+  const number = toOptionalString(ref.number);
+  if (!series || !number) return null;
+  return {
+    ...(ref.id ? { id: String(ref.id) } : {}),
+    series,
+    number,
+  };
+}
+
 export function buildIssueMutationVariables(
   values: IssueEditorFormValues,
   edit?: boolean,
@@ -251,6 +264,9 @@ export function buildIssueMutationVariables(
     price: toOptionalFloat(values.price),
     currency: toOptionalString(values.currency),
     isbn: toOptionalString(values.isbn),
+    productcode: toOptionalString(values.productcode),
+    prevIssue: normalizeNeighborIssuePayload(values.prevIssue),
+    nextIssue: normalizeNeighborIssuePayload(values.nextIssue),
     limitation: toOptionalString(values.limitation),
     comicguideid: toOptionalInt(values.comicguideid),
     gcdid: toOptionalInt(values.gcdid),
@@ -267,6 +283,7 @@ export function buildIssueMutationVariables(
     itemPayload.pages = undefined;
     itemPayload.comicguideid = undefined;
     itemPayload.isbn = undefined;
+    itemPayload.productcode = undefined;
     itemPayload.price = undefined;
     itemPayload.currency = undefined;
     itemPayload.bundleItems = undefined;

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import "server-only";
 
+import { parsePaniniProductCode } from "../../util/paniniCode";
 import {
   coerceReleaseDateForDb,
   normalizeBigInt,
@@ -22,6 +23,7 @@ export type VariantWriteInput = {
   comicguideid?: string | number | null;
   gcdid?: string | number | null;
   isbn?: string | null;
+  productcode?: string | null;
   limitation?: string | null;
   addinfo?: string | null;
   verified?: boolean;
@@ -79,6 +81,18 @@ export function buildVariantUpdateData(
       ? {}
       : { comicGuideId: normalizeBigInt(item.comicguideid) }),
     ...(item.gcdid === undefined ? {} : { gcdId: normalizeBigInt(item.gcdid) }),
+    ...(item.productcode === undefined
+      ? {}
+      : buildProductCodeFields(item.productcode)),
+  };
+}
+
+function buildProductCodeFields(rawProductCode: string | null | undefined) {
+  const parsed = parsePaniniProductCode(rawProductCode);
+  return {
+    productCode: parsed?.code ?? null,
+    productCodeFamily: parsed?.family ?? null,
+    productCodeNumber: parsed?.number ?? null,
   };
 }
 
@@ -100,6 +114,7 @@ export function buildVariantCreateData(
     currency: normalizeOptionalText(item.currency) ?? "",
     comicGuideId: normalizeBigInt(item.comicguideid),
     gcdId: normalizeBigInt(item.gcdid),
+    ...buildProductCodeFields(item.productcode),
     isbn: normalizeOptionalText(item.isbn) ?? "",
     limitation: normalizeBigInt(item.limitation),
     addInfo: normalizeOptionalText(item.addinfo) ?? "",

@@ -3,7 +3,10 @@ import type { MouseEvent, ReactNode } from "react";
 import type { SessionData } from "../../../../types/session";
 import type { IssueEditorFormValues } from "../../../../types/issue-editor";
 
-export type { IssueEditorFormValues } from "../../../../types/issue-editor";
+export type {
+  IssueEditorFormValues,
+  IssueEditorNeighborRef,
+} from "../../../../types/issue-editor";
 
 export interface IssueEditorProps {
   defaultValues?: IssueEditorFormValues;

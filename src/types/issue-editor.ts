@@ -1,3 +1,13 @@
+export interface IssueEditorNeighborRef {
+  id?: string | null;
+  series: {
+    title: string;
+    volume: number | string;
+    startyear?: number | string;
+  };
+  number: string;
+}
+
 export interface IssueEditorFormValues {
   variantId?: string | number | null;
   title: string;
@@ -23,6 +33,9 @@ export interface IssueEditorFormValues {
   comicguideid?: number;
   gcdid?: number;
   isbn?: string;
+  productcode?: string;
+  prevIssue?: IssueEditorNeighborRef | null;
+  nextIssue?: IssueEditorNeighborRef | null;
   arcs?: Array<Record<string, unknown>>;
   stories: Array<Record<string, unknown>>;
   bundleItems: Array<Record<string, unknown>>;

@@ -44,6 +44,14 @@ export interface SeriesNavigationContext {
   next: SeriesNeighborLink | null;
 }
 
+export interface ProductCodeNavigationContext {
+  codeFamily: string;
+  currentCode: string;
+  currentNumber: number;
+  previous: SeriesNeighborLink | null;
+  next: SeriesNeighborLink | null;
+}
+
 export interface ReadingOrderNavigationStep {
   currentUsLabel: string;
   currentPosition: number;

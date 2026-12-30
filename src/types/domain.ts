@@ -93,6 +93,7 @@ export interface Variant {
   comicguideid?: OptionalId;
   gcdid?: OptionalId;
   isbn?: string | null;
+  productcode?: string | null;
   pages?: number | null;
   price?: number | null;
   currency?: string | null;
@@ -154,6 +155,8 @@ export interface Issue {
   gcdid?: OptionalId;
   /** Aus bevorzugtem Variant: Variant.isbn */
   isbn?: string | null;
+  /** Aus bevorzugtem Variant: Variant.productCode */
+  productcode?: string | null;
   /** Aus bevorzugtem Variant: Variant.pages */
   pages?: number | null;
   /** Aus bevorzugtem Variant: Variant.price */

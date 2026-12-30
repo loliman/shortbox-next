@@ -1,7 +1,7 @@
 import { HierarchyLevel } from "../../../../lib/routes/hierarchy";
 import { stripItem } from "../../../../util/util";
 import { createEmptyIssueValues } from "./constants";
-import type { IssueEditorFormValues } from "./types";
+import type { IssueEditorFormValues, IssueEditorNeighborRef } from "./types";
 import { ensureFieldItemClientId } from "../issue-sections/defaults";
 
 function asArray<T>(value: T[] | undefined | null): T[] {
@@ -46,6 +46,9 @@ export function normalizeIssueEditorValues(
     comicguideid: source.comicguideid,
     gcdid: source.gcdid,
     isbn: readTextValue(source.isbn),
+    productcode: readTextValue(source.productcode),
+    prevIssue: source.prevIssue ?? null,
+    nextIssue: source.nextIssue ?? null,
     arcs: Array.isArray(source.arcs) ? source.arcs : [],
     stories: Array.isArray(source.stories)
       ? source.stories.map((story) => ensureFieldItemClientId(story))
@@ -58,6 +61,24 @@ export function normalizeIssueEditorValues(
       count: source.copyBatch?.count ?? defaults.copyBatch.count,
       prefix: readTextValue(source.copyBatch?.prefix),
     },
+  };
+}
+
+function normalizeNeighborRef(value: unknown): IssueEditorNeighborRef | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const series = raw.series as Record<string, unknown> | undefined;
+  const title = readTextValue(series?.title);
+  const number = readTextValue(raw.number);
+  if (!title && !number) return null;
+  return {
+    id: raw.id ? String(raw.id) : null,
+    series: {
+      title,
+      volume: (series?.volume as number | string) ?? 1,
+      startyear: (series?.startyear as number | string) ?? 0,
+    },
+    number,
   };
 }
 
@@ -173,6 +194,9 @@ export function mapIssueToEditorDefaultValues(
     ...merged,
     variant: "",
     isbn: "",
+    productcode: "",
+    prevIssue: null,
+    nextIssue: null,
     stories: [],
     bundleItems: [],
     individuals: [],
@@ -253,6 +277,9 @@ function buildMergedIssueEditorValues(values: Record<string, unknown>): IssueEdi
     comicguideid: Number(values.comicguideid || 0),
     gcdid: Number(values.gcdid || 0),
     isbn: readTextValue(values.isbn),
+    productcode: readTextValue(values.productcode),
+    prevIssue: normalizeNeighborRef(values.prevIssue),
+    nextIssue: normalizeNeighborRef(values.nextIssue),
     individuals: asArray(values.individuals as Array<Record<string, unknown>>).map((individual) => ({
       name: individual.name,
       type: individual.type,
@@ -291,6 +318,7 @@ function normalizeEditDefaults(
   if (values.gcdid == null) normalized.gcdid = undefined;
   if (values.limitation == null) normalized.limitation = "";
   if (values.isbn == null) normalized.isbn = "";
+  if (values.productcode == null) normalized.productcode = "";
   if (values.addinfo == null) normalized.addinfo = "";
   if (values.title == null) normalized.title = "";
   if (values.format == null) normalized.format = "";

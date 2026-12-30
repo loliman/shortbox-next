@@ -48,6 +48,7 @@ export async function commitStagedPreviewImport(
         price: Number.isFinite(parsedPrice) ? parsedPrice : undefined,
         currency: values.currency || "EUR",
         limitation: values.limitation || undefined,
+        productcode: draft.issueCode || undefined,
         addinfo: values.addinfo || undefined,
         series: {
           title: draft.series.title,

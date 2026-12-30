@@ -2,14 +2,14 @@ import * as Yup from "yup";
 
 const AutocompleteBaseSchema = Yup.object({
   source: Yup.string()
-    .oneOf(["publishers", "series", "genres", "arcs", "individuals", "apps", "realities"])
+    .oneOf(["publishers", "series", "genres", "arcs", "individuals", "apps", "realities", "issues"])
     .required(),
   offset: Yup.number().optional(),
   limit: Yup.number().optional(),
 });
 
 type AutocompleteBody = {
-  source: "publishers" | "series" | "genres" | "arcs" | "individuals" | "apps" | "realities";
+  source: "publishers" | "series" | "genres" | "arcs" | "individuals" | "apps" | "realities" | "issues";
   variables?: Record<string, unknown>;
   offset?: number;
   limit?: number;

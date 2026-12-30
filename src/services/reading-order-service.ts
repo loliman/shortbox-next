@@ -1,9 +1,11 @@
 import {
+  readProductCodeNavigationForIssue,
   readRawReadingOrdersForIssue,
   readSeriesNavigationForIssue,
 } from "../lib/read/reading-order-read";
 import type {
   IssueReadingOrderContext,
+  ProductCodeNavigationContext,
   RawReadingOrderEntryInput,
   RawReadingOrderInput,
   ReadingOrderNavigationStep,
@@ -17,6 +19,14 @@ export async function getIssueSeriesNavigation(params: {
   us: boolean;
 }): Promise<SeriesNavigationContext | null> {
   return readSeriesNavigationForIssue(params);
+}
+
+export async function getIssueProductCodeNavigation(params: {
+  issueId: string | number;
+  variantId?: string | number | null;
+  us: boolean;
+}): Promise<ProductCodeNavigationContext | null> {
+  return readProductCodeNavigationForIssue(params);
 }
 
 export async function getIssueReadingOrderContexts(params: {

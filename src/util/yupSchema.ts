@@ -107,6 +107,37 @@ export const IssueSchema = Yup.object().shape({
   currency: Yup.string().max(3, "Maximal 3 Zeichen"),
   comicguideid: Yup.mixed<string | number>().nullable().optional(),
   gcdid: Yup.mixed<string | number>().nullable().optional(),
+  productcode: Yup.string().max(64, "Maximal 64 Zeichen").nullable().optional(),
+  fkPrevIssue: Yup.mixed<string | number>().nullable().optional(),
+  fkNextIssue: Yup.mixed<string | number>().nullable().optional(),
+  prevIssue: Yup.object({
+    id: Yup.string().nullable().optional(),
+    series: Yup.object({
+      title: Yup.string().nullable().optional(),
+      volume: Yup.mixed<string | number>().nullable().optional(),
+      startyear: Yup.mixed<string | number>().nullable().optional(),
+    })
+      .nullable()
+      .optional(),
+    number: Yup.string().nullable().optional(),
+  })
+    .nullable()
+    .optional()
+    .default(undefined),
+  nextIssue: Yup.object({
+    id: Yup.string().nullable().optional(),
+    series: Yup.object({
+      title: Yup.string().nullable().optional(),
+      volume: Yup.mixed<string | number>().nullable().optional(),
+      startyear: Yup.mixed<string | number>().nullable().optional(),
+    })
+      .nullable()
+      .optional(),
+    number: Yup.string().nullable().optional(),
+  })
+    .nullable()
+    .optional()
+    .default(undefined),
   addinfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable(),
   cover: Yup.mixed<
     | string

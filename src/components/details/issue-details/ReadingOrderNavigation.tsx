@@ -69,52 +69,12 @@ export function ReadingOrderNavigation(props: Readonly<ReadingOrderNavigationPro
   return (
     <Box sx={{ mb: 2 }}>
       {hasSeriesNav && seriesNavigation ? (
-        <Paper
-          elevation={1}
-          sx={(theme) => ({
-            position: "relative",
-            borderRadius: getStackedBorderRadius(0, totalCards === 1),
-            width: "auto",
-            maxWidth: "100%",
-            mb: totalCards > 1 ? 1 : 0,
-            border: "1px solid",
-            borderColor: theme.vars?.palette.divider ?? theme.palette.divider,
-            background: "rgba(255, 255, 255, 0.75)",
-            overflow: "hidden",
-            boxShadow: theme.shadows[1],
-            ...theme.applyStyles("dark", {
-              borderColor: theme.vars?.palette.divider ?? theme.palette.divider,
-              background: "rgba(18, 18, 18, 0.85)",
-              boxShadow: theme.shadows[1],
-            }),
-          })}
-        >
-          <Box
-            sx={{
-              px: 2,
-              py: 1.25,
-              display: "flex",
-              flexDirection: { xs: "column", sm: "row" },
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: { xs: 1, sm: 2 },
-              minWidth: 0,
-              "@media (max-width:599.95px)": {
-                px: 1.5,
-                py: 1,
-              },
-            }}
-          >
-            <NavLinkColumn
-              direction="previous"
-              links={seriesNavigation.previous ? [seriesNavigation.previous] : []}
-            />
-            <NavLinkColumn
-              direction="next"
-              links={seriesNavigation.next ? [seriesNavigation.next] : []}
-            />
-          </Box>
-        </Paper>
+        <SeriesNeighborCard
+          cardIdx={0}
+          totalCards={totalCards}
+          previous={seriesNavigation.previous}
+          next={seriesNavigation.next}
+        />
       ) : null}
 
       {contexts.map((ctx, contextIdx) => {
@@ -131,6 +91,71 @@ export function ReadingOrderNavigation(props: Readonly<ReadingOrderNavigationPro
         );
       })}
     </Box>
+  );
+}
+
+function SeriesNeighborCard(props: {
+  cardIdx: number;
+  totalCards: number;
+  headerLabel?: string;
+  previous: SeriesNavigationContext["previous"];
+  next: SeriesNavigationContext["next"];
+}) {
+  const { cardIdx, totalCards, headerLabel, previous, next } = props;
+  const isLast = cardIdx === totalCards - 1;
+
+  return (
+    <Paper
+      elevation={1}
+      sx={(theme) => ({
+        position: "relative",
+        borderRadius: getStackedBorderRadius(cardIdx, isLast),
+        width: "auto",
+        maxWidth: "100%",
+        mb: !isLast ? 1 : 0,
+        border: "1px solid",
+        borderColor: theme.vars?.palette.divider ?? theme.palette.divider,
+        background: "rgba(255, 255, 255, 0.75)",
+        overflow: "hidden",
+        boxShadow: theme.shadows[1],
+        ...theme.applyStyles("dark", {
+          borderColor: theme.vars?.palette.divider ?? theme.palette.divider,
+          background: "rgba(18, 18, 18, 0.85)",
+          boxShadow: theme.shadows[1],
+        }),
+      })}
+    >
+      {headerLabel ? (
+        <Box sx={{ px: 2, pt: 1, pb: 0 }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ fontWeight: 700, letterSpacing: "0.02em" }}
+          >
+            {headerLabel}
+          </Typography>
+        </Box>
+      ) : null}
+      <Box
+        sx={{
+          px: 2,
+          py: 1.25,
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: { xs: 1, sm: 2 },
+          minWidth: 0,
+          "@media (max-width:599.95px)": {
+            px: 1.5,
+            py: 1,
+          },
+        }}
+      >
+        <NavLinkColumn direction="previous" links={previous ? [previous] : []} />
+        <NavLinkColumn direction="next" links={next ? [next] : []} />
+      </Box>
+    </Paper>
   );
 }
 

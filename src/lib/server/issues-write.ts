@@ -15,6 +15,11 @@ import {
 } from "./issues-write-shared";
 import { syncBundleItems, type BundleItemInput } from "./issues-write-bundles";
 import {
+  resolveNeighborIssueId,
+  syncIssueNavigationOnSave,
+  type NeighborIssueRefInput,
+} from "./issues-write-navigation";
+import {
   buildVariantCreateData,
   buildVariantIdentityWhere,
   buildVariantUpdateData,
@@ -60,6 +65,11 @@ type IssueInput = {
   gcdid?: string | number | null;
   legacy_number?: string | null;
   isbn?: string | null;
+  productcode?: string | null;
+  fkPrevIssue?: string | number | null;
+  fkNextIssue?: string | number | null;
+  prevIssue?: NeighborIssueRefInput | null;
+  nextIssue?: NeighborIssueRefInput | null;
   limitation?: string | null;
   addinfo?: string | null;
   verified?: boolean;
@@ -321,6 +331,38 @@ export async function editIssue(item: IssueInput): Promise<Result<IssueWriteItem
       }
 
       await handleIssueWriteEffects(updatedIssue.id, tx);
+
+      const oldPrevId = resolvedExisting.fkPrevIssue ?? null;
+      const oldNextId = resolvedExisting.fkNextIssue ?? null;
+      const seriesChanged = resolvedExisting.fkSeries !== newSeries.id;
+      const numberChanged = resolvedExisting.number !== normalizeText(item.number);
+      const productCodeChanged =
+        normalizeOptionalText(existingVariant.productCode) !==
+        normalizeOptionalText(item.productcode);
+
+      const hasExplicitPrevProp =
+        Object.hasOwn(item, "prevIssue") || Object.hasOwn(item, "fkPrevIssue");
+      const hasExplicitNextProp =
+        Object.hasOwn(item, "nextIssue") || Object.hasOwn(item, "fkNextIssue");
+      const requestedPrevId = Object.hasOwn(item, "prevIssue")
+        ? await resolveNeighborIssueId(item.prevIssue, newPublisher.original, tx)
+        : normalizeBigInt(item.fkPrevIssue);
+      const requestedNextId = Object.hasOwn(item, "nextIssue")
+        ? await resolveNeighborIssueId(item.nextIssue, newPublisher.original, tx)
+        : normalizeBigInt(item.fkNextIssue);
+
+      await syncIssueNavigationOnSave({
+        issueId: updatedIssue.id,
+        isCreate: false,
+        hasExplicitPrevProp,
+        hasExplicitNextProp,
+        requestedPrevId,
+        requestedNextId,
+        oldPrevId,
+        oldNextId,
+        shouldRecalculate: seriesChanged || numberChanged || productCodeChanged,
+        tx,
+      });
 
       return {
         item: toIssuePayload(updatedIssue, updatedVariant),
@@ -632,6 +674,30 @@ async function createIssueRecord(
     );
   }
 
+  const hasExplicitPrevProp =
+    Object.hasOwn(item, "prevIssue") || Object.hasOwn(item, "fkPrevIssue");
+  const hasExplicitNextProp =
+    Object.hasOwn(item, "nextIssue") || Object.hasOwn(item, "fkNextIssue");
+  const requestedPrevId = Object.hasOwn(item, "prevIssue")
+    ? await resolveNeighborIssueId(item.prevIssue, publisher.original, tx)
+    : normalizeBigInt(item.fkPrevIssue);
+  const requestedNextId = Object.hasOwn(item, "nextIssue")
+    ? await resolveNeighborIssueId(item.nextIssue, publisher.original, tx)
+    : normalizeBigInt(item.fkNextIssue);
+
+  await syncIssueNavigationOnSave({
+    issueId: fullParentIssue.id,
+    isCreate: true,
+    hasExplicitPrevProp,
+    hasExplicitNextProp,
+    requestedPrevId,
+    requestedNextId,
+    oldPrevId: null,
+    oldNextId: null,
+    shouldRecalculate: true,
+    tx,
+  });
+
   return {
     item: toIssuePayload(fullParentIssue, createdVariant),
     ...(createdSeries ? { meta: { createdSeries: toIssueSeriesMeta(series) } } : {}),
@@ -747,6 +813,7 @@ function toIssuePayload(
     currency: string | null;
     comicGuideId: bigint | null;
     isbn: string | null;
+    productCode?: string | null;
     limitation: bigint | null;
     addInfo: string | null;
     verified: boolean;
@@ -766,6 +833,7 @@ function toIssuePayload(
     currency: variant?.currency || "",
     comicguideid: variant?.comicGuideId === null || variant?.comicGuideId === undefined ? 0 : Number(variant.comicGuideId),
     isbn: variant?.isbn || "",
+    productcode: variant?.productCode || "",
     limitation: variant?.limitation === null || variant?.limitation === undefined ? "" : String(variant.limitation),
     addinfo: variant?.addInfo || "",
     verified: variant?.verified ?? false,

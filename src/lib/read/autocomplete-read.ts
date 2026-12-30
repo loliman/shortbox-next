@@ -14,7 +14,8 @@ export type AutocompleteSource =
   | "arcs"
   | "individuals"
   | "apps"
-  | "realities";
+  | "realities"
+  | "issues";
 
 type AutocompleteRequest = {
   source: AutocompleteSource;
@@ -42,6 +43,8 @@ export async function readAutocompleteItems(input: AutocompleteRequest) {
       return getAppearanceItems(input.variables, offset, limit);
     case "realities":
       return getRealityItems(input.variables, offset, limit);
+    case "issues":
+      return getIssueItems(input.variables, offset, limit);
     default:
       return { items: [], hasMore: false };
   }
@@ -453,6 +456,63 @@ function normalizePositiveInt(value: number | undefined, fallback: number) {
 
 function toLikePattern(pattern: string) {
   return `%${pattern.replaceAll(/\s+/g, "%")}%`;
+}
+
+async function getIssueItems(
+  variables: Record<string, unknown> | undefined,
+  offset: number,
+  limit: number
+) {
+  const pattern = normalizePattern(variables?.pattern);
+  const us = typeof variables?.us === "boolean" ? variables.us : undefined;
+  const likePattern = toLikePattern(pattern);
+  const publisherScope = us === undefined ? Prisma.sql`TRUE` : Prisma.sql`p.original = ${us}`;
+  const filterScope = pattern
+    ? Prisma.sql`(
+        s.title ILIKE ${likePattern}
+        OR i.title ILIKE ${likePattern}
+        OR i.number ILIKE ${likePattern}
+        OR CONCAT(s.title, ' #', i.number) ILIKE ${likePattern}
+      )`
+    : Prisma.sql`TRUE`;
+
+  try {
+    const rows = await prisma.$queryRaw<
+      Array<{
+        id: bigint;
+        number: string;
+        series_title: string;
+        volume: number | null;
+        startyear: number | null;
+      }>
+    >(Prisma.sql`
+      SELECT i.id, i.number, s.title AS series_title, s.volume, s.startyear
+      FROM shortbox.issue i
+      JOIN shortbox.series s ON s.id = i.fk_series
+      JOIN shortbox.publisher p ON p.id = COALESCE(i.fk_publisher, s.fk_publisher)
+      WHERE ${publisherScope} AND ${filterScope}
+      ORDER BY s.title ASC, s.volume ASC, i.number_numeric ASC NULLS LAST, i.number ASC, i.id ASC
+      LIMIT ${limit + 1}
+      OFFSET ${offset}
+    `);
+
+    const items = rows.slice(0, limit).map((row) => {
+      const vol = row.volume && row.volume > 0 ? ` Vol. ${row.volume}` : "";
+      const yr = row.startyear && row.startyear > 0 ? ` (${row.startyear})` : "";
+      const num = row.number ? ` #${row.number}` : "";
+      return {
+        id: String(row.id),
+        label: `${row.series_title}${vol}${yr}${num}`.trim(),
+      };
+    });
+
+    return {
+      items,
+      hasMore: rows.length > limit,
+    };
+  } catch {
+    return { items: [], hasMore: false };
+  }
 }
 
 function sliceItems<T>(items: T[], offset: number, limit: number) {

@@ -114,7 +114,7 @@ function IssueEditorFormContent(props: Readonly<IssueEditorFormContentProps>) {
       </IssueEditorSection>
 
       <IssueEditorSection title="Kennungen und Beschreibung">
-        <IssueEditorIdentifiersFields values={values} />
+        <IssueEditorIdentifiersFields values={values} setFieldValue={setFieldValue} />
       </IssueEditorSection>
 
       <IssueEditorSection title="Geschichten">
