@@ -29,6 +29,7 @@ interface HomeProps {
   initialPublisherNodes?: Array<{ id?: string | null; name?: string | null; us?: boolean | null }>;
   initialSeriesNodesByPublisher?: Record<string, unknown[]>;
   initialIssueNodesBySeriesKey?: Record<string, unknown[]>;
+  feedSlot?: React.ReactNode;
   seoSnapshot?: {
     heading: string;
     items: PreviewIssue[];
@@ -153,15 +154,17 @@ export default function Home(props: Readonly<HomeProps>) {
         />
       </Box>
 
-      <HomeFeedClient
-        selected={props.selected}
-        us={props.us}
-        query={props.query}
-        session={props.session}
-        initialItems={props.initialItems}
-        initialHasMore={props.initialHasMore}
-        initialNextCursor={props.initialNextCursor}
-      />
+      {props.feedSlot ?? (
+        <HomeFeedClient
+          selected={props.selected}
+          us={props.us}
+          query={props.query}
+          session={props.session}
+          initialItems={props.initialItems}
+          initialHasMore={props.initialHasMore}
+          initialNextCursor={props.initialNextCursor}
+        />
+      )}
     </Stack>
   );
 

@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Home from "@/src/components/Home";
+import HomeFeedAsync from "@/src/components/HomeFeedAsync";
 import { readHomeFeed } from "@/src/lib/read/home-read";
 import { parseFilter } from "@/src/util/filter-normalization";
 import type { PreviewIssue } from "@/src/components/issue-preview/utils/issuePreviewUtils";
@@ -30,6 +32,28 @@ export default async function DeHomePage({
   const selected = { us: false };
   const level = buildHierarchyLevel(selected);
   const filterQuery = typeof query?.filter === "string" ? query.filter : null;
+  const needsImmediateFeed = Boolean(
+    (filterQuery && filterQuery.trim().length > 0) || query?.browse === "1"
+  );
+
+  if (!needsImmediateFeed) {
+    return (
+      <Home
+        selected={selected}
+        level={level}
+        us={false}
+        query={query}
+        session={session}
+        initialFilterCount={0}
+        feedSlot={
+          <Suspense fallback={null}>
+            <HomeFeedAsync selected={selected} us={false} query={query} session={session} />
+          </Suspense>
+        }
+      />
+    );
+  }
+
   let initialFilterCount = 0;
   let initialItems: PreviewIssue[] = [];
   let initialHasMore = false;

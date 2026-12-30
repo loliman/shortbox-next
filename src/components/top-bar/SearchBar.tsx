@@ -888,7 +888,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
 
   return (
     <Box sx={{ width: "100%" }}>
-      {inContentGrid ? null : (
+      {inContentGrid || !expertModeActive ? null : (
         <Backdrop
           open={focused}
           onClick={handleBackdropClick}
@@ -1138,8 +1138,11 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               onActivateExpertMode={activateExpertMode}
               onSelectNode={(node) => {
                 if (!node.url) return;
-                setPattern("");
-                closeNormalSearch(null);
+                if (document.activeElement instanceof HTMLElement) {
+                  document.activeElement.blur();
+                }
+                handleNormalFocus(null, false);
+                setPattern(node.label || "");
                 push(node.url);
               }}
               onCloseNormalSearch={() => closeNormalSearch(null)}

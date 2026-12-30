@@ -2,7 +2,6 @@
 
 import React from "react";
 import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
 import EditButton from "../restricted/EditButton";
 import SortContainer from "../SortContainer";
@@ -29,19 +28,6 @@ export default function DetailsHeaderActionBar(props: Readonly<DetailsHeaderActi
 
   return (
     <Stack direction="row" spacing={1.25} alignItems="center" justifyContent="flex-end">
-      <Box
-        aria-live="polite"
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minWidth: 24,
-          visibility: pendingNavigation.isPending ? "visible" : "hidden",
-        }}
-      >
-        <CircularProgress size={18} />
-      </Box>
-
       {props.session ? (
         <Box
           component="span"

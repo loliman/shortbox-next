@@ -9,7 +9,6 @@ import Typography from "@mui/material/Typography";
 import Skeleton from "@mui/material/Skeleton";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
-import CircularProgress from "@mui/material/CircularProgress";
 import Chip from "@mui/material/Chip";
 import { useResolvedImageUrl } from "../generic/useResolvedImageUrl";
 import { useNearViewport } from "../generic/useNearViewport";
@@ -266,22 +265,6 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
           </Box>
         </CardContent>
       </CardActionArea>
-      {isNavigating ? (
-        <Box
-          sx={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "rgba(255,255,255,0.18)",
-            backdropFilter: "blur(2px)",
-            pointerEvents: "none",
-          }}
-        >
-          <CircularProgress size={26} sx={{ color: "#ffffff" }} />
-        </Box>
-      ) : null}
     </Card>
   );
 }

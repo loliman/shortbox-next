@@ -5,7 +5,6 @@ import IssuePreview, { IssuePreviewPlaceholder } from "../issue-preview/IssuePre
 import IssuePreviewSmall, {
   IssuePreviewPlaceholderSmall,
 } from "../issue-preview/IssuePreviewSmall";
-import LoadingDots from "../generic/LoadingDots";
 import type { PreviewIssue } from "../issue-preview/utils/issuePreviewUtils";
 import { getListingView, type ListingQuery } from "../../util/listingQuery";
 import ListingToolbar from "../listing/ListingToolbar";
@@ -88,7 +87,21 @@ export function IssueHistoryList(props: Readonly<IssueHistoryListProps>) {
           </Stack>
         )}
       </Box>
-      {props.loadingMore ? <LoadingDots /> : null}
+      {props.loadingMore ? (
+        listingView === "gallery" ? (
+          <Box sx={{ ...galleryGridSx, mt: 1.5 }}>
+            {[0, 1, 2, 3].map((idx) => (
+              <IssuePreviewPlaceholderSmall key={`history-more-small-${idx}`} idx={idx} />
+            ))}
+          </Box>
+        ) : (
+          <Stack spacing={1} sx={{ mt: 1 }}>
+            {[0, 1].map((idx) => (
+              <IssuePreviewPlaceholder key={`history-more-${idx}`} />
+            ))}
+          </Stack>
+        )
+      ) : null}
     </Box>
   );
 }

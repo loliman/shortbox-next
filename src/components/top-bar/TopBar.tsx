@@ -368,7 +368,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
               opacity: hideSearchBar ? 0 : 1,
               visibility: hideSearchBar ? "hidden" : "visible",
               pointerEvents: hideSearchBar ? "none" : "auto",
-              transform: hideSearchBar ? "translateY(14px) scale(0.96)" : "translateY(0) scale(1)",
+              transform: hideSearchBar ? "translateY(14px) scale(0.96)" : "none",
               transition:
                 "opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms",
             }}
@@ -708,16 +708,18 @@ function GlobalNavigationIndicator() {
   return (
     <Box
       aria-hidden
-      sx={{
+      sx={(theme) => ({
         position: "absolute",
         left: 0,
         right: 0,
         bottom: -1,
-        height: 4,
+        height: 3,
         overflow: "hidden",
         pointerEvents: "none",
-        backgroundColor: (theme) =>
-          theme.palette.mode === "dark" ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.38)",
+        backgroundColor: "rgba(225, 29, 72, 0.14)",
+        ...theme.applyStyles("dark", {
+          backgroundColor: "rgba(251, 113, 133, 0.18)",
+        }),
         "&::after": {
           content: '""',
           position: "absolute",
@@ -727,15 +729,20 @@ function GlobalNavigationIndicator() {
           minWidth: 144,
           borderRadius: 999,
           background:
-            "linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.98), rgba(255,255,255,0))",
-          boxShadow: "0 0 18px rgba(255,255,255,0.62)",
+            "linear-gradient(90deg, rgba(225,29,72,0), rgba(225,29,72,0.95), rgba(225,29,72,0))",
+          boxShadow: "0 0 12px rgba(225,29,72,0.45)",
           animation: "shortboxNavigationIndicator 820ms linear infinite",
+          ...theme.applyStyles("dark", {
+            background:
+              "linear-gradient(90deg, rgba(251,113,133,0), rgba(251,113,133,0.95), rgba(251,113,133,0))",
+            boxShadow: "0 0 12px rgba(251,113,133,0.45)",
+          }),
         },
         "@keyframes shortboxNavigationIndicator": {
           "0%": { transform: "translateX(-125%)" },
           "100%": { transform: "translateX(410%)" },
         },
-      }}
+      })}
     />
   );
 }

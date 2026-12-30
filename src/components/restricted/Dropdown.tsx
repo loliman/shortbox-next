@@ -7,7 +7,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { generateEditUrl, generateLabel, HierarchyLevel } from "../../lib/routes/hierarchy";
+import { generateEditUrl, HierarchyLevel } from "../../lib/routes/hierarchy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import CheckBoxIcon from "@mui/icons-material/CheckBox";
@@ -274,20 +274,35 @@ function buildIssueLookupInput(item: DropdownItem): IssueMutationInput {
 
 function CollectionActionButton(props: Readonly<ActionMenuItemProps>) {
   const router = useRouter();
-  const label = props.collected ? "Aus Sammlung entfernen" : "Zur Sammlung hinzufügen";
-  const actionLabel = props.collected ? "aus Sammlung entfernen" : "zur Sammlung hinzufügen";
+  const [pending, setPending] = React.useState(false);
+  const [optimisticCollected, setOptimisticCollected] = React.useState<boolean | null>(null);
+
+  React.useEffect(() => {
+    setOptimisticCollected(null);
+  }, [props.collected]);
+
+  const effectiveCollected = optimisticCollected ?? Boolean(props.collected);
+  const label = effectiveCollected ? "Aus Sammlung entfernen" : "Zur Sammlung hinzufügen";
+  const actionLabel = effectiveCollected ? "aus Sammlung entfernen" : "zur Sammlung hinzufügen";
 
   return (
     <Tooltip title={label}>
       <ToggleButton
         value="collection"
         aria-label={label}
+        disabled={pending}
+        selected={effectiveCollected}
         onClick={async () => {
+          if (pending) return;
+          const nextCollected = !effectiveCollected;
+          setOptimisticCollected(nextCollected);
+          setPending(true);
+
           const oldInput = buildIssueLookupInput(props.item);
           const currentInput = buildIssueMutationInput(props.item);
           const nextInput = {
             ...currentInput,
-            collected: !props.collected,
+            collected: nextCollected,
           };
 
           try {
@@ -300,23 +315,25 @@ function CollectionActionButton(props: Readonly<ActionMenuItemProps>) {
               },
             });
             router.refresh();
-
-            props.enqueueSnackbar?.(`${generateLabel(props.item as never)} ${actionLabel}`, {
-              variant: "success",
-            });
           } catch (error) {
+            setOptimisticCollected(null);
             const message = error instanceof Error ? error.message : "Unbekannter Fehler";
             props.enqueueSnackbar?.(
               `Ausgabe konnte nicht ${actionLabel} werden: ${message}`,
               { variant: "error" }
             );
           } finally {
+            setPending(false);
             props.onClose?.();
           }
         }}
         sx={actionButtonSx}
       >
-        {props.collected ? <CheckBoxIcon /> : <CheckBoxOutlineBlankIcon />}
+        {effectiveCollected ? (
+          <CheckBoxIcon color="primary" />
+        ) : (
+          <CheckBoxOutlineBlankIcon />
+        )}
       </ToggleButton>
     </Tooltip>
   );

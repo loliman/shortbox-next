@@ -6,7 +6,6 @@ import Typography from "@mui/material/Typography";
 import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
 import Badge from "@mui/material/Badge";
-import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -120,19 +119,6 @@ export function LocaleSwitch(props: Readonly<LocaleSwitchProps>) {
         >
           US
         </Box>
-
-        {props.pending && (
-          <CircularProgress
-            size={12}
-            sx={{
-              position: "absolute",
-              right: 4,
-              top: "50%",
-              marginTop: "-6px",
-              color: "primary.main",
-            }}
-          />
-        )}
       </Box>
     );
   }
@@ -175,18 +161,6 @@ export function LocaleSwitch(props: Readonly<LocaleSwitchProps>) {
             disabled={props.pending}
             onChange={() => handleSwitch(!props.us)}
           />
-          {props.pending ? (
-            <CircularProgress
-              size={16}
-              sx={{
-                position: "absolute",
-                left: "50%",
-                top: "50%",
-                transform: "translate(-50%, -50%)",
-                pointerEvents: "none",
-              }}
-            />
-          ) : null}
         </Box>
       </Tooltip>
       <Typography
@@ -388,18 +362,6 @@ export function MobileBottomBar(props: Readonly<MobileBottomBarProps>) {
                 props.onNavigate(buildRouteHref(props.us ? "/de" : "/us", props.query, { filter: null }));
               }}
             />
-            {props.navigationPending ? (
-              <CircularProgress
-                size={16}
-                sx={{
-                  position: "absolute",
-                  left: "50%",
-                  top: "50%",
-                  transform: "translate(-50%, -50%)",
-                  pointerEvents: "none",
-                }}
-              />
-            ) : null}
           </Box>
         </Tooltip>
         <Typography sx={{ fontSize: "0.74rem", fontWeight: 700, opacity: props.us ? 1 : 0.6, color: "text.primary" }}>

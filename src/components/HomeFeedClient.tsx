@@ -12,9 +12,10 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import { useSnackbarBridge } from "./generic/useSnackbarBridge";
-import IssuePreview from "./issue-preview/IssuePreview";
-import IssuePreviewSmall from "./issue-preview/IssuePreviewSmall";
-import LoadingDots from "./generic/LoadingDots";
+import IssuePreview, { IssuePreviewPlaceholder } from "./issue-preview/IssuePreview";
+import IssuePreviewSmall, {
+  IssuePreviewPlaceholderSmall,
+} from "./issue-preview/IssuePreviewSmall";
 import type { PreviewIssue } from "./issue-preview/utils/issuePreviewUtils";
 import { buildRouteHref } from "./generic/routeHref";
 import { usePendingNavigation } from "./generic/usePendingNavigation";
@@ -273,7 +274,22 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
     return () => globalThis.removeEventListener("scroll", onWindowScroll);
   }, [fetchingMore, hasMore, items.length, loadPage, nextCursor]);
 
-  const loadingIndicator = hasMore && fetchingMore ? <LoadingDots /> : null;
+  const loadingIndicator =
+    hasMore && fetchingMore ? (
+      listingView === "gallery" ? (
+        <Box sx={{ ...galleryGridSx, mt: 1.5 }}>
+          {[0, 1, 2, 3].map((idx) => (
+            <IssuePreviewPlaceholderSmall key={`home-more-small-${idx}`} idx={idx} />
+          ))}
+        </Box>
+      ) : (
+        <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+          {[0, 1].map((idx) => (
+            <IssuePreviewPlaceholder key={`home-more-${idx}`} />
+          ))}
+        </Stack>
+      )
+    ) : null;
 
   return (
     <>

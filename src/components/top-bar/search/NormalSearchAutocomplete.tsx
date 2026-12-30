@@ -58,7 +58,6 @@ export default function NormalSearchAutocomplete(
     resolvedOptions,
     resolvedLoading,
     resolvedError,
-    navigationPending,
     isFilterActive,
     filterTokens,
     onPatternChange,
@@ -261,7 +260,7 @@ export default function NormalSearchAutocomplete(
                 ? "rgba(0, 0, 0, 0.14) !important"
                 : "transparent !important",
           },
-          "&:hover fieldset, &:hover .MuiOutlinedInput-notchedOutline": {
+          "&:hover:not(.Mui-focused) fieldset, &:hover:not(.Mui-focused) .MuiOutlinedInput-notchedOutline": {
             borderWidth: "1px !important",
             borderColor: isFilterActive
               ? alpha(theme.palette.primary.main, 0.75)
@@ -269,7 +268,7 @@ export default function NormalSearchAutocomplete(
           },
           "&.Mui-focused fieldset, &.Mui-focused .MuiOutlinedInput-notchedOutline": {
             borderWidth: "1.5px !important",
-            borderColor: `${theme.palette.primary.main} !important`,
+            borderColor: "var(--mui-palette-primary-main) !important",
           },
           "&.Mui-focused": {
             boxShadow: inContentGrid
@@ -297,10 +296,14 @@ export default function NormalSearchAutocomplete(
                   ? "rgba(255, 255, 255, 0.18) !important"
                   : "transparent !important",
             },
-            "&:hover fieldset, &:hover .MuiOutlinedInput-notchedOutline": {
+            "&:hover:not(.Mui-focused) fieldset, &:hover:not(.Mui-focused) .MuiOutlinedInput-notchedOutline": {
               borderColor: isFilterActive
                 ? alpha(theme.palette.primary.main, 0.85)
                 : "rgba(255, 255, 255, 0.28) !important",
+            },
+            "&.Mui-focused fieldset, &.Mui-focused .MuiOutlinedInput-notchedOutline": {
+              borderWidth: "1.5px !important",
+              borderColor: "var(--mui-palette-primary-main) !important",
             },
             "&.Mui-focused": {
               backgroundColor: "#1e222b !important",
@@ -390,7 +393,7 @@ export default function NormalSearchAutocomplete(
                   ) : undefined,
                 endAdornment: (
                   <>
-                    {resolvedLoading || navigationPending ? (
+                    {resolvedLoading ? (
                       <CircularProgress color="inherit" size={18} />
                     ) : null}
                     {InputProps.endAdornment}
