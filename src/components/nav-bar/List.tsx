@@ -19,7 +19,6 @@ import {
   buildNavStateKey,
   buildPendingNavigationKey,
   getInitialViewportSelection,
-  getSelectedContext,
   getSelectedIssueIndex,
   getSelectedSeriesIndex,
   resolveCanonicalPublisherName,
@@ -104,9 +103,8 @@ export default function List(props: Readonly<ListProps>) {
 
   const [publisherExpansionReady, setPublisherExpansionReady] = React.useState(false);
   const [pendingNavigationKey, setPendingNavigationKey] = React.useState<string | null>(null);
-  const [navAction, setNavAction] = React.useState<NavListAction | null>(null);
+  const [navAction] = React.useState<NavListAction | null>(null);
   const [selectedPathReady, setSelectedPathReady] = React.useState(() => !selectedPublisherName);
-  const navActionTokenRef = React.useRef(0);
   const selectedPathInitKeyRef = React.useRef<string | null>(null);
   const deferredExpandedPublishersRef = React.useRef<Record<string, boolean> | null>(null);
   const deferredPublisherRestoreCompensationRef = React.useRef<{
@@ -219,10 +217,11 @@ export default function List(props: Readonly<ListProps>) {
     !canUseInitialViewportModel && !isAwaitingIssueViewport ? true : isIssueViewportMiss;
   const navigationUiLoading = loading;
 
-  const { storeScrollTop, scrollRowIntoView } = useNavViewportScroll({
+  const { storeScrollTop } = useNavViewportScroll({
     navStateKey,
     navScrollContainerRef,
     listRef,
+    drawerOpen: Boolean(drawerOpen),
     canUseInitialViewportModel,
     initialViewportSelection,
     selectedRowKey,
@@ -457,54 +456,9 @@ export default function List(props: Readonly<ListProps>) {
     [pushSelection, us, updateNavOpenState]
   );
 
-  const selectedContext = React.useMemo(
-    () => getSelectedContext(props.selected, selectedPublisherName, selectedSeriesKey),
-    [props.selected, selectedPublisherName, selectedSeriesKey]
-  );
   const publisherRouteSelected = Boolean(
     props.selected.publisher && !props.selected.series && !props.selected.issue
   );
-
-  const getNextNavActionToken = React.useCallback(() => {
-    navActionTokenRef.current += 1;
-    return navActionTokenRef.current;
-  }, []);
-
-  const handleScrollToSelected = React.useCallback(async () => {
-    if (!selectedRowKey) return;
-
-    if (!canonicalSelectedPublisherName) {
-      scrollRowIntoView(selectedRowKey, true);
-      return;
-    }
-
-    const publisherLoaded = await updateNavOpenState(canonicalSelectedPublisherName);
-    if (!publisherLoaded) return;
-
-    setExpandedPublishers((prev) => ({ ...prev, [canonicalSelectedPublisherName]: true }));
-
-    if (!selectedContext.seriesKey) {
-      requestAnimationFrame(() => {
-        scrollRowIntoView(selectedRowKey, true);
-      });
-      return;
-    }
-
-    setNavAction({
-      type: "scrollToSelected",
-      token: getNextNavActionToken(),
-      publisherName: canonicalSelectedPublisherName,
-      seriesKey: selectedContext.seriesKey,
-      rowKey: selectedRowKey,
-    });
-  }, [
-    canonicalSelectedPublisherName,
-    getNextNavActionToken,
-    scrollRowIntoView,
-    selectedContext,
-    selectedRowKey,
-    updateNavOpenState,
-  ]);
 
   let content: React.ReactNode;
   if (loading && filteredPublishers.length === 0) {
@@ -565,8 +519,6 @@ export default function List(props: Readonly<ListProps>) {
       navStateKey={navStateKey}
       navScrollContainerRef={navScrollContainerRef}
       listRef={listRef}
-      onScrollToSelected={handleScrollToSelected}
-      disableScrollToSelected={!selectedRowKey}
       filterValue={filterText}
       onFilterChange={setFilterText}
       onFilterFocus={lazyLoadAllSeries}

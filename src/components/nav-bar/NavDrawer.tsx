@@ -8,10 +8,8 @@ import { alpha } from "@mui/material/styles";
 import type { SxProps, Theme } from "@mui/material/styles";
 import MuiList from "@mui/material/List";
 import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import TextField from "@mui/material/TextField";
 import InputAdornment from "@mui/material/InputAdornment";
-import MyLocationIcon from "@mui/icons-material/MyLocation";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
 import {
@@ -30,8 +28,6 @@ type NavDrawerProps = {
   navStateKey: string;
   navScrollContainerRef: React.RefObject<HTMLDivElement | null>;
   listRef: React.RefObject<HTMLUListElement | null>;
-  onScrollToSelected?: () => void;
-  disableScrollToSelected?: boolean;
   filterValue?: string;
   onFilterChange?: (value: string) => void;
   onFilterFocus?: () => void;
@@ -46,8 +42,6 @@ export default function NavDrawer(props: Readonly<NavDrawerProps>) {
     navStateKey,
     navScrollContainerRef,
     listRef,
-    onScrollToSelected,
-    disableScrollToSelected = false,
     filterValue = "",
     onFilterChange = () => {},
     onFilterFocus,
@@ -204,37 +198,6 @@ export default function NavDrawer(props: Readonly<NavDrawerProps>) {
             },
           }}
         />
-        <Tooltip describeChild title="Zur Auswahl springen">
-          <Box component="span" sx={{ display: "inline-flex" }}>
-            <IconButton
-              aria-label="Zur Auswahl"
-              onClick={onScrollToSelected}
-              disabled={disableScrollToSelected}
-              size="small"
-              sx={{
-                width: 28,
-                height: 28,
-                color: "text.secondary",
-                borderRadius: "50%",
-                backgroundColor: "transparent",
-                opacity: 0.7,
-                transition: "all 0.15s ease",
-                "&:hover": {
-                  backgroundColor: "action.hover",
-                  color: "primary.main",
-                  opacity: 1,
-                },
-                "&.Mui-disabled": {
-                  color: "text.disabled",
-                  backgroundColor: "transparent",
-                  opacity: 0.35,
-                },
-              }}
-            >
-              <MyLocationIcon sx={{ fontSize: 16 }} />
-            </IconButton>
-          </Box>
-        </Tooltip>
         {temporary && toggleDrawer ? (
           <IconButton
             aria-label="Navigation schließen"

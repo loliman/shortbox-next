@@ -45,7 +45,6 @@ export default function LayoutChromeClient(props: Readonly<LayoutChromeClientPro
     readRouteQueryValue(props.query?.filter),
     readRouteQueryValue(props.query?.routeFilterKind),
     readRouteQueryValue(props.query?.routeFilterSlug),
-    getSelectedPathKey(props.selected),
   ].join("|");
   const theme = useTheme();
   const initialGuess = useInitialResponsiveGuess();
@@ -141,42 +140,6 @@ export default function LayoutChromeClient(props: Readonly<LayoutChromeClientPro
 
 function readRouteQueryValue(value: unknown): string {
   if (typeof value === "string") return value;
-  return "";
-}
-
-function getSelectedPathKey(selected: LayoutRouteData["selected"]) {
-  if (selected.issue) {
-    return [
-      "issue",
-      readPathValue(selected.issue.series.publisher.name),
-      readPathValue(selected.issue.series.title),
-      readPathValue(selected.issue.series.volume),
-      readPathValue(selected.issue.series.startyear),
-      readPathValue(selected.issue.number),
-      readPathValue(selected.issue.format),
-      readPathValue(selected.issue.variant),
-    ].join("|");
-  }
-
-  if (selected.series) {
-    return [
-      "series",
-      readPathValue(selected.series.publisher.name),
-      readPathValue(selected.series.title),
-      readPathValue(selected.series.volume),
-      readPathValue(selected.series.startyear),
-    ].join("|");
-  }
-
-  if (selected.publisher) {
-    return ["publisher", readPathValue(selected.publisher.name)].join("|");
-  }
-
-  return "root";
-}
-
-function readPathValue(value: unknown): string {
-  if (typeof value === "string" || typeof value === "number") return String(value);
   return "";
 }
 

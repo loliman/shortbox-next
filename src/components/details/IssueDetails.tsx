@@ -1,17 +1,17 @@
 import React from "react";
+import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import Box from "@mui/material/Box";
 import CardHeader from "@mui/material/CardHeader";
 import CardContent from "@mui/material/CardContent";
 import Paper from "@mui/material/Paper";
-import Skeleton from "@mui/material/Skeleton";
-import Stack from "@mui/material/Stack";
 import Alert from "@mui/material/Alert";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 import Chip from "@mui/material/Chip";
 import { generateIssueSubHeader } from "../../util/issues";
-import { generateLabel } from "../../lib/routes/hierarchy";
+import { generateLabel, generateSeoUrl } from "../../lib/routes/hierarchy";
+import { buildRouteHref } from "../generic/routeHref";
 import { isMockMode } from "../../app/mockMode";
 import TitleLine from "../generic/TitleLine";
 import { IssueReferenceInline } from "../generic/IssueNumberInline";
@@ -159,7 +159,35 @@ export default function IssueDetails(props: Readonly<IssueDetailsProps>) {
             title={
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
                 <IssueReferenceInline
-                  seriesLabel={generateLabel({ series: loadedIssue.series })}
+                  seriesLabel={
+                    loadedIssue.series ? (
+                      <Box
+                        component="span"
+                        sx={{
+                          "& a": {
+                            color: "inherit",
+                            textDecoration: "none",
+                            transition: "color 150ms ease",
+                          },
+                          "& a:hover": {
+                            color: "primary.main",
+                            textDecoration: "underline",
+                          },
+                        }}
+                      >
+                        <NextLink
+                          href={buildRouteHref(
+                            generateSeoUrl({ series: loadedIssue.series }, us),
+                            props.query
+                          )}
+                        >
+                          {generateLabel({ series: loadedIssue.series })}
+                        </NextLink>
+                      </Box>
+                    ) : (
+                      generateLabel({ series: loadedIssue.series })
+                    )
+                  }
                   number={loadedIssue.number}
                   legacy_number={loadedIssue.legacy_number}
                 />
@@ -360,23 +388,13 @@ function renderBottomSection(
 
   return (
     <Box sx={{ minWidth: 0, width: "100%", mt: 0 }}>
-      <React.Suspense
-        fallback={
-          <Stack spacing={1} sx={{ mt: 1 }}>
-            <Skeleton variant="rounded" height={54} />
-            <Skeleton variant="rounded" height={54} />
-            <Skeleton variant="rounded" height={54} />
-          </Stack>
-        }
-      >
-        <BottomComponent
-          query={query}
-          selected={issue}
-          issue={issue}
-          us={us}
-          session={session}
-        />
-      </React.Suspense>
+      <BottomComponent
+        query={query}
+        selected={issue}
+        issue={issue}
+        us={us}
+        session={session}
+      />
     </Box>
   );
 }

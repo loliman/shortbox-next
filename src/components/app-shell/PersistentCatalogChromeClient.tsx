@@ -48,8 +48,9 @@ export default function PersistentCatalogChromeClient(
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [navigationState, setNavigationState] = React.useState<NavigationState | null>(null);
-  const [navigationStateRouteKey, setNavigationStateRouteKey] = React.useState<string | null>(null);
+  const [navigationStateScopeKey, setNavigationStateScopeKey] = React.useState<string | null>(null);
   const [navigationLoading, setNavigationLoading] = React.useState(true);
+  const lastFetchedBranchKeyRef = React.useRef<string | null>(null);
   const routeFilter = React.useMemo(() => parseSeoFilterRoutePathname(pathname), [pathname]);
   const query = React.useMemo(() => {
     const entries = Array.from(searchParams.entries());
@@ -84,8 +85,19 @@ export default function PersistentCatalogChromeClient(
     () => `${pathname || ""}?${searchParams?.toString() || ""}`,
     [pathname, searchParams]
   );
+  const filterQuery = searchParams.get("filter") || "";
+  const navScopeKey = React.useMemo(
+    () =>
+      [
+        props.us ? "us" : "de",
+        routeFilter?.kind ?? "",
+        routeFilter?.slug ?? "",
+        filterQuery,
+      ].join("|"),
+    [filterQuery, props.us, routeFilter?.kind, routeFilter?.slug]
+  );
   const routeScopedNavigationState =
-    navigationStateRouteKey === routeKey ? navigationState : null;
+    navigationStateScopeKey === navScopeKey ? navigationState : null;
   const hasFilterQuery = Boolean(
     typeof query?.filter === "string" && query.filter.trim().length > 0
   );
@@ -125,16 +137,33 @@ export default function PersistentCatalogChromeClient(
   }, [navigationFeedback]);
 
   React.useEffect(() => {
-    setNavigationStateRouteKey(null);
+    const scopeChanged = navigationStateScopeKey !== navScopeKey;
+    const parts = (pathname || "").split("/").filter(Boolean);
+    const branchKey = [
+      navScopeKey,
+      routeFilter ? "" : parts[1] || "",
+      routeFilter ? "" : parts[2] || "",
+    ].join("|");
+
+    // Issue-to-issue navigation within the same series & scope already has all
+    // publishers, series, and issues loaded in the mounted tree; update `selected`
+    // in place without wiping the Sidenav or refetching navigation state.
+    if (!scopeChanged && lastFetchedBranchKeyRef.current === branchKey) {
+      setNavigationLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
-    setNavigationLoading(true);
+    if (scopeChanged) {
+      setNavigationStateScopeKey(null);
+      setNavigationLoading(true);
+    }
     markNavPerf("navigation-state:fetch:start", {
       pathname,
       filter: searchParams.get("filter"),
     });
 
     const params = new URLSearchParams({ us: String(props.us) });
-    const parts = (pathname || "").split("/").filter(Boolean);
     if (routeFilter) {
       params.set("routeFilterKind", routeFilter.kind);
       params.set("routeFilterSlug", routeFilter.slug);
@@ -146,8 +175,7 @@ export default function PersistentCatalogChromeClient(
       if (parts[5]) params.set("variant", parts[5]);
     }
 
-    const filter = searchParams.get("filter");
-    if (filter) params.set("filter", filter);
+    if (filterQuery) params.set("filter", filterQuery);
 
     const settleTimer = globalThis.setTimeout(() => {
       fetch(`/api/public-navigation-state?${params.toString()}`, {
@@ -160,8 +188,24 @@ export default function PersistentCatalogChromeClient(
         })
         .then((data) => {
           if (!data || controller.signal.aborted) return;
-          setNavigationState(data);
-          setNavigationStateRouteKey(routeKey);
+          lastFetchedBranchKeyRef.current = branchKey;
+          setNavigationState((prev) => {
+            if (scopeChanged || !prev) return data;
+            return {
+              ...prev,
+              ...data,
+              initialPublisherNodes: data.initialPublisherNodes ?? prev.initialPublisherNodes,
+              initialSeriesNodesByPublisher: {
+                ...(prev.initialSeriesNodesByPublisher || {}),
+                ...(data.initialSeriesNodesByPublisher || {}),
+              },
+              initialIssueNodesBySeriesKey: {
+                ...(prev.initialIssueNodesBySeriesKey || {}),
+                ...(data.initialIssueNodesBySeriesKey || {}),
+              },
+            };
+          });
+          setNavigationStateScopeKey(navScopeKey);
           markNavPerf("navigation-state:fetch:end", {
             publishers: data.initialPublisherNodes?.length ?? 0,
             resolvedFilterQuery: data.resolvedFilterQuery ?? null,
@@ -186,7 +230,7 @@ export default function PersistentCatalogChromeClient(
       globalThis.clearTimeout(settleTimer);
       controller.abort();
     };
-  }, [pathname, props.us, routeFilter, routeKey, searchParams]);
+  }, [filterQuery, navScopeKey, navigationStateScopeKey, pathname, props.us, routeFilter, searchParams]);
 
   return (
     <>

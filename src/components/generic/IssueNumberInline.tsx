@@ -53,7 +53,7 @@ export function IssueNumberInline(props: Readonly<IssueNumberInlineProps>) {
 }
 
 type IssueReferenceInlineProps = {
-  seriesLabel?: string;
+  seriesLabel?: React.ReactNode;
   number?: string | number | null;
   legacy_number?: string | null;
   prefix?: string;
