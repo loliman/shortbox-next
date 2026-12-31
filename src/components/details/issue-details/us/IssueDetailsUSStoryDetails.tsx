@@ -291,14 +291,14 @@ export function IssueDetailsUSStoryDetails(props: Readonly<IssueDetailsUSStoryDe
       sx={{
         display: "grid",
         gridTemplateColumns: {
-          xs: "1fr",
-          md: hasGermanPublished ? "minmax(0, 1.05fr) minmax(0, 0.95fr)" : "1fr",
+          xs: "minmax(0, 1fr)",
+          md: hasGermanPublished ? "minmax(0, 1.05fr) minmax(0, 0.95fr)" : "minmax(0, 1fr)",
         },
         columnGap: 3,
         rowGap: 3,
       }}
     >
-      <Box>
+      <Box sx={{ minWidth: 0 }}>
         <StoryReprintOfSection reprintOf={reprintOf} />
         <StoryReprintsSection reprints={reprints} />
         <StoryGermanPublishedSection

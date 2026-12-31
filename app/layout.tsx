@@ -15,6 +15,7 @@ const outfit = Outfit({
   variable: "--font-outfit",
 });
 import AppProviders from "@/src/components/AppProviders";
+import ServiceWorkerRegistration from "@/src/components/ServiceWorkerRegistration";
 import { buildWebsiteStructuredData } from "@/src/lib/routes/structured-data";
 import { env } from "@/src/lib/env";
 
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
     title: "Shortbox",
   },
   icons: {
-    apple: "/Shortbox_Logo.png",
+    apple: "/icons/apple-touch-icon.png",
   },
   openGraph: {
     siteName: "Shortbox",
@@ -86,6 +87,7 @@ export default function RootLayout({
           colorSchemeStorageKey="shortbox_color_scheme"
         />
         <AppProviders>
+          <ServiceWorkerRegistration />
           {children}
         </AppProviders>
       </body>

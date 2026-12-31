@@ -52,7 +52,15 @@ export function StoryIssueListItem(props: Readonly<StoryIssueListItemProps>) {
     <ListItem
       className="row"
       divider={props.divider}
-      sx={{ px: 0, py: 1.25, alignItems: "flex-start", justifyContent: "space-between", gap: 1 }}
+      sx={{
+        px: 0,
+        py: 1.25,
+        width: "100%",
+        minWidth: 0,
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: 1,
+      }}
       onClick={() =>
         push(
           buildRouteHref(getIssueUrl(props.issue, routeUs), currentQuery, {
@@ -61,7 +69,7 @@ export function StoryIssueListItem(props: Readonly<StoryIssueListItemProps>) {
         )
       }
     >
-      <Box sx={{ minWidth: 0, overflow: "hidden" }}>
+      <Box sx={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
         <Box sx={{ minWidth: 0 }}>
           <Box
             sx={{

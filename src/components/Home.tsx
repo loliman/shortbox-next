@@ -48,7 +48,7 @@ export default function Home(props: Readonly<HomeProps>) {
       spacing={3}
       sx={{
         flex: 1,
-        minHeight: { xs: "calc(100dvh - 220px)", sm: "calc(100dvh - 240px)" },
+        minHeight: { xs: "calc(100dvh - 236px)", sm: "calc(100dvh - 240px)" },
         alignItems: "center",
         justifyContent: "flex-start",
         pt: { xs: "8vh", sm: "14vh" },

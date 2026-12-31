@@ -487,7 +487,7 @@ function TopBarStart(props: Readonly<{
             "opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 240ms",
         }}
       >
-        <Box component="img" src="/Shortbox_Logo.png" alt="Shortbox" sx={{ height: 34 }} />
+        <Box component="img" src="/Shortbox_Logo.png" alt="Shortbox" sx={{ height: 34, borderRadius: "6px" }} />
       </ButtonBase>
     </Box>
   );

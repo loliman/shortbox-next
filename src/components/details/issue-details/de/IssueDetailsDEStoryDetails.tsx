@@ -26,7 +26,7 @@ export function IssueDetailsDEStoryDetails(props: Readonly<IssueDetailsDEStoryDe
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: "1fr",
+          gridTemplateColumns: "minmax(0, 1fr)",
           rowGap: 3,
         }}
       >
