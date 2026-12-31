@@ -21,15 +21,15 @@ export const PublisherSchema = Yup.object().shape({
     .min(1900, "Das Jahr muss größer als 1900 sein")
     .when("endyear", ([endyear], schema) =>
       endyear === 0
-        ? schema.max(2999, "Dsa Jahr darf nicht größer als 2999 sein")
-        : schema.max(endyear ?? 2999, "Das Startjahr muss größer als das Endjahr sein")
+        ? schema.max(2999, "Das Jahr darf nicht größer als 2999 sein")
+        : schema.max(endyear ?? 2999, "Das Startjahr darf nicht größer als das Endjahr sein")
     )
     .required("Pflichtfeld")
     .integer("Bitte geben Sie eine Zahl ein"),
   endyear: Yup.number()
     .typeError("Bitte geben Sie eine Zahl ein")
     .min(0, "Das Jahr muss mindestens 0 sein")
-    .max(2999, "Dsa Jahr darf nicht größer als 2999 sein")
+    .max(2999, "Das Jahr darf nicht größer als 2999 sein")
     .integer("Bitte geben Sie eine Zahl ein"),
   addinfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable(),
 });
@@ -49,15 +49,15 @@ export const SeriesSchema = Yup.object().shape({
     .min(1900, "Das Jahr muss größer als 1900 sein")
     .when("endyear", ([endyear], schema) =>
       endyear === 0
-        ? schema.max(2999, "Dsa Jahr darf nicht größer als 2999 sein")
-        : schema.max(endyear ?? 2999, "Das Startjahr muss größer als das Endjahr sein")
+        ? schema.max(2999, "Das Jahr darf nicht größer als 2999 sein")
+        : schema.max(endyear ?? 2999, "Das Startjahr darf nicht größer als das Endjahr sein")
     )
     .required("Pflichtfeld")
     .integer("Bitte geben Sie eine Zahl ein"),
   endyear: Yup.number()
     .typeError("Bitte geben Sie eine Zahl ein")
     .min(0, "Das Jahr muss mindestens 0 sein")
-    .max(2999, "Dsa Jahr darf nicht größer als 2999 sein")
+    .max(2999, "Das Jahr darf nicht größer als 2999 sein")
     .integer("Bitte geben Sie eine Zahl ein"),
   genre: Yup.string().max(255, "Maximal 255 Zeichen").nullable(),
   addinfo: Yup.string().max(2500, "Maximal 2500 Zeichen").nullable(),
@@ -246,7 +246,7 @@ export const IssueSchema = Yup.object().shape({
     count: Yup.number()
       .typeError("Bitte geben Sie eine Zahl ein")
       .min(1, "Die Anzahl muss mindestens 1 sein")
-      .max(26, "Die Anzahl darf nicht groesser als 26 sein")
+      .max(26, "Die Anzahl darf nicht größer als 26 sein")
       .integer("Bitte geben Sie eine Zahl ein"),
     prefix: Yup.string().max(255, "Maximal 255 Zeichen"),
   }),

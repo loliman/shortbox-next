@@ -129,11 +129,12 @@ function PublisherEditorView(props: Readonly<PublisherEditorProps>) {
         <Form style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>
           <FormPageShell
             title={<TitleLine title={header} id={props.id} session={props.session} />}
+            busy={isSubmitting}
             headerAction={
               <FormControlLabel
                 sx={{ m: 0 }}
                 control={
-                  <Tooltip title={(values.us ? "Deutscher" : "US") + " Verlag"}>
+                  <Tooltip title={(values.us ? "US" : "Deutscher") + " Verlag"}>
                     <ContrastSwitch
                       disabled={edit}
                       checked={values.us}

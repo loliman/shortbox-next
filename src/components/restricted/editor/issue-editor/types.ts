@@ -63,6 +63,7 @@ export interface IssueEditorFormContentProps {
   actionNotice?: ReactNode;
   actions?: ReactNode;
   showHints?: boolean;
+  embedded?: boolean;
   lockedFields?: {
     title?: boolean;
     publisher?: boolean;

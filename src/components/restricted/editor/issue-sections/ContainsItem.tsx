@@ -7,6 +7,8 @@ import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import RemoveContainsButton from "./RemoveContainsButton";
 import type { ContainsProps, FieldItem } from "./types";
 import { IssueReferenceInline } from "../../../generic/IssueNumberInline";
@@ -30,7 +32,7 @@ interface ContainsItemProps extends ContainsProps {
 const ContainsItem = React.memo(
   function ContainsItem(props: Readonly<ContainsItemProps>) {
     const childCount = Array.isArray(props.item.children) ? props.item.children.length : 0;
-    const isDisabled = childCount > 0;
+    const isDisabled = Boolean(props.disabled) || childCount > 0;
     const isExpanded = Boolean(props.expanded);
     const parent = readStoryParent(props.item.parent);
 
@@ -44,12 +46,6 @@ const ContainsItem = React.memo(
     const itemCount = Array.isArray(props.items) ? props.items.length : 0;
     const isFirst = props.index === 0;
     const isLast = props.index === itemCount - 1;
-    let borderRadius = "0";
-    if (isFirst) {
-      borderRadius = isLast ? "8px" : "8px 8px 0 0";
-    } else if (isLast) {
-      borderRadius = "0 0 8px 8px";
-    }
 
     return (
       <Accordion
@@ -60,7 +56,7 @@ const ContainsItem = React.memo(
         onChange={() => props.onStoryToggle?.(props.index)}
         sx={(theme) => ({
           ...editorSurfaceSx(theme),
-          borderRadius,
+          borderRadius: "12px !important",
           width: "auto",
           maxWidth: "100%",
           mb: isLast ? 0 : 1,
@@ -138,14 +134,12 @@ const ContainsItem = React.memo(
                   <Typography
                     variant="overline"
                     sx={{
-                      fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
                       fontWeight: 500,
                       fontSize: "0.7rem",
                       lineHeight: 1.5,
                       textTransform: "uppercase",
-                      letterSpacing: "0.16em",
+                      letterSpacing: "0.14em",
                       color: "text.secondary",
-                      opacity: 0.9,
                     }}
                   >
                     {storyTitleLabel}
@@ -153,14 +147,12 @@ const ContainsItem = React.memo(
 
                   <Typography
                     variant="subtitle1"
+                    component="div"
                     sx={{
-                      fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
                       fontSize: "1rem",
-                      lineHeight: 1.75,
+                      lineHeight: 1.5,
                       fontWeight: 700,
-                      color: "text.secondary",
-                      letterSpacing: "0.01em",
-                      opacity: 0.9,
+                      color: "text.primary",
                     }}
                   >
                     <IssueReferenceInline
@@ -169,23 +161,44 @@ const ContainsItem = React.memo(
                       legacy_number={parent.issue?.legacy_number}
                     />
 
-                    <Typography
-                      sx={{
-                        fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                        fontSize: "0.8rem",
-                        lineHeight: 1.75,
-                        fontWeight: 500,
-                        color: "text.secondary",
-                        letterSpacing: "0.01em",
-                        opacity: 0.9,
-                      }}
-                    >
-                      {addinfoText === "" ? null : addinfoText}
-                    </Typography>
+                    {addinfoText === "" ? null : (
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mt: 0.25 }}
+                      >
+                        {addinfoText}
+                      </Typography>
+                    )}
                   </Typography>
                 </Box>
               </Box>
-              <Box onClick={(event) => event.stopPropagation()}>
+              <Box
+                onClick={(event) => event.stopPropagation()}
+                sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}
+              >
+                {props.onStoryReorder && itemCount > 1 ? (
+                  <>
+                    <IconButton
+                      component="span"
+                      size="small"
+                      aria-label="Nach oben"
+                      disabled={isDisabled || isFirst}
+                      onClick={() => props.onStoryReorder?.(props.index, props.index - 1)}
+                    >
+                      <ArrowUpwardIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      component="span"
+                      size="small"
+                      aria-label="Nach unten"
+                      disabled={isDisabled || isLast}
+                      onClick={() => props.onStoryReorder?.(props.index, props.index + 1)}
+                    >
+                      <ArrowDownwardIcon fontSize="small" />
+                    </IconButton>
+                  </>
+                ) : null}
                 <RemoveContainsButton {...props} disabled={isDisabled} />
               </Box>
             </Box>
@@ -208,6 +221,8 @@ const ContainsItem = React.memo(
     (prevProps.items || []).length === (nextProps.items || []).length &&
     prevProps.index === nextProps.index &&
     prevProps.expanded === nextProps.expanded &&
+    prevProps.disabled === nextProps.disabled &&
+    prevProps.us === nextProps.us &&
     prevProps.dragOverStoryIndex === nextProps.dragOverStoryIndex &&
     prevProps.draggedStoryIndex === nextProps.draggedStoryIndex
 );

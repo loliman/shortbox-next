@@ -75,30 +75,50 @@ export function ContainsTitleSimple(props: Readonly<ContainsTitleSimpleProps>) {
     hasSession: Boolean(props.session),
   });
 
+  const hasGermanPublications = Boolean(props.us) && children.length > 0;
+
   return (
     <Box
       data-testid="story-header"
       sx={{
         width: "100%",
+        minHeight: hasGermanPublications ? 40 : undefined,
         display: "flex",
         flexDirection: { xs: "column", md: "row" },
         justifyContent: "space-between",
-        alignItems: { xs: "stretch", md: "flex-start" },
+        alignItems: { xs: "stretch", md: hasGermanPublications ? "center" : "flex-start" },
         gap: 1,
       }}
     >
-      <Box sx={{ minWidth: 0, flex: 1 }}>
+      <Box
+        sx={{
+          minWidth: 0,
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+        }}
+      >
         <Box sx={{ display: "grid", rowGap: 0.3 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "flex-start",
+              gap: 1,
+              flexWrap: "wrap",
+            }}
+          >
             <Typography
-              variant="overline"
+              variant={hasGermanPublications ? "subtitle2" : "overline"}
               sx={{
                 fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                fontWeight: 500,
-                fontSize: "0.7rem",
-                lineHeight: 1.5,
+                fontWeight: hasGermanPublications ? 700 : 500,
+                fontSize: hasGermanPublications ? "0.86rem" : "0.7rem",
+                lineHeight: hasGermanPublications ? 1.4 : 1.5,
                 textTransform: "uppercase",
-                letterSpacing: "0.16em",
+                letterSpacing: hasGermanPublications ? "0.1em" : "0.16em",
+                textAlign: "left",
                 color: "text.primary",
                 opacity: 1,
               }}
@@ -111,20 +131,20 @@ export function ContainsTitleSimple(props: Readonly<ContainsTitleSimpleProps>) {
               <StoryArcChips arcs={storyArcs} us={props.us} inline compact />
             </Box>
           ) : null}
-          <Typography
-            variant="subtitle1"
-            component="div"
-            sx={{
-              fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-              fontSize: "1rem",
-              lineHeight: 1.75,
-              fontWeight: 700,
-              color: "text.primary",
-              letterSpacing: "0.01em",
-              opacity: 1,
-            }}
-          >
-            {hasIssueReference ? (
+          {hasIssueReference ? (
+            <Typography
+              variant="subtitle1"
+              component="div"
+              sx={{
+                fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
+                fontSize: "1rem",
+                lineHeight: 1.75,
+                fontWeight: 700,
+                color: "text.primary",
+                letterSpacing: "0.01em",
+                opacity: 1,
+              }}
+            >
               <IssueReferenceInline
                 seriesLabel={
                   item.series
@@ -134,21 +154,23 @@ export function ContainsTitleSimple(props: Readonly<ContainsTitleSimpleProps>) {
                 number={item.number}
                 legacy_number={item.legacy_number}
               />
-            ) : null}
-          </Typography>
-          <Typography
-            sx={{
-              fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-              fontSize: "1rem",
-              lineHeight: 1.75,
-              fontWeight: 700,
-              color: "text.primary",
-              letterSpacing: "0.01em",
-              opacity: 1,
-            }}
-          >
-            {subtitleText || null}
-          </Typography>
+            </Typography>
+          ) : null}
+          {subtitleText ? (
+            <Typography
+              sx={{
+                fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
+                fontSize: "1rem",
+                lineHeight: 1.75,
+                fontWeight: 700,
+                color: "text.primary",
+                letterSpacing: "0.01em",
+                opacity: 1,
+              }}
+            >
+              {subtitleText}
+            </Typography>
+          ) : null}
         </Box>
 
         {actionChips.length > 0 && (
@@ -195,9 +217,8 @@ function buildPublicationFallback({
 }): string {
   if (!us) return "Story";
   if (childrenCount <= 0) return "Nicht auf deutsch erschienen";
-  if (childrenCount === 1) return "Einfach auf deutsch erschienen";
 
-  return "Mehrfach auf deutsch erschienen";
+  return "";
 }
 
 function buildSimpleActionChips({

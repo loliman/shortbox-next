@@ -327,7 +327,7 @@ function TypedMetadataAutocomplete({
   setFieldValue,
   variables = {},
 }: Readonly<TypedMetadataAutocompleteProps>) {
-  const pattern = getPattern(values, entryKey);
+  const [pattern, setPattern] = React.useState("");
 
   const queryResult = useAutocompleteQuery<MetadataEntry>({
     source,
@@ -367,17 +367,12 @@ function TypedMetadataAutocomplete({
       }
       onInputChange={(_, nextInput, reason) => {
         if (!isTypingReason(reason)) return;
-
-        if (!nextInput.trim()) {
-          setFieldValue(field, removePattern(values));
-          return;
-        }
-
-        setFieldValue(field, writePattern(values, entryKey, nextInput));
+        setPattern(nextInput);
       }}
       onChange={(_, nextValue, reason, details) => {
         const action = mapReasonToAction(reason);
         if (!action) return;
+        setPattern("");
 
         const options = queryResult.options;
         const arrayValue = toArray(nextValue);
@@ -521,26 +516,6 @@ function isTypingReason(reason: AutocompleteInputChangeReason) {
   return reason === "input" || reason === "clear";
 }
 
-function removePattern(values: MetadataEntry[]) {
-  return values.filter((entry) => !entry.pattern);
-}
-
-function writePattern(values: MetadataEntry[], entryKey: EntryKey, value: string) {
-  const nextValues = structuredClone(values || []) as MetadataEntry[];
-  const lastEntry = nextValues.at(-1);
-
-  if (!lastEntry?.pattern) {
-    const patternEntry: MetadataEntry = { pattern: true };
-    patternEntry[entryKey] = value;
-    nextValues.push(patternEntry);
-    return nextValues;
-  }
-
-  const nextPattern = { ...lastEntry, [entryKey]: value };
-  nextValues.splice(-1, 1, nextPattern);
-  return nextValues;
-}
-
 function toEntry(
   value: unknown,
   options: MetadataEntry[],
@@ -573,13 +548,6 @@ function toArray(value: unknown) {
   if (Array.isArray(value)) return value;
   if (value === null || value === undefined) return [];
   return [value];
-}
-
-function getPattern(values: MetadataEntry[], entryKey: EntryKey) {
-  const lastEntry = values.at(-1);
-  if (!lastEntry) return "";
-  if (!lastEntry.pattern) return "";
-  return getEntryValue(lastEntry, entryKey);
 }
 
 function getEntryValue(value: unknown, entryKey: EntryKey) {

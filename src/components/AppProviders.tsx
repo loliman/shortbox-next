@@ -42,7 +42,7 @@ function shouldUseTopSnackbars(pathname: string | null): boolean {
     pathname.startsWith("/create") ||
     pathname.startsWith("/copy") ||
     pathname.startsWith("/report") ||
-    pathname.startsWith("/admin/preview-import")
+    pathname.startsWith("/admin")
   );
 }
 

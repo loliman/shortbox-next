@@ -30,7 +30,7 @@ export default function StickyActionBar({ children, sx }: Readonly<StickyActionB
             border: "1px solid",
             borderColor: theme.vars?.palette.divider ?? theme.palette.divider,
             ...theme.applyStyles("dark", {
-              backgroundColor: "#1a1d24",
+              backgroundColor: theme.vars?.palette.background.paper ?? theme.palette.background.paper,
               boxShadow: "0 10px 30px rgba(0, 0, 0, 0.55)",
             }),
           }),

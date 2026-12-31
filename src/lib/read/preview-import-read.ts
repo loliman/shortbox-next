@@ -14,8 +14,8 @@ export async function readPreviewImportQueue() {
 
 export async function readHasActivePreviewImportQueue() {
   const staged = await readStagedPreviewImport();
-  if (staged && staged.status !== "DISCARDED") {
-    if (staged.status === "COMMITTED") return false;
+  if (staged) {
+    if (staged.status === "DISCARDED" || staged.status === "COMMITTED") return false;
     return staged.drafts.some(
       (d) => d.inScope && (d.status === "READY" || d.status === "NEW_SERIES")
     );

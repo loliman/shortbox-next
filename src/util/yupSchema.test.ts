@@ -46,6 +46,6 @@ describe("PublisherSchema", () => {
         addinfo: "",
         us: false,
       })
-    ).rejects.toThrow("Das Startjahr muss größer als das Endjahr sein");
+    ).rejects.toThrow("Das Startjahr darf nicht größer als das Endjahr sein");
   });
 });

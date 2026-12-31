@@ -209,7 +209,11 @@ export async function PATCH(request: NextRequest) {
 
     invalidateChangeRequestsCache();
     invalidateNavigationCache();
-    return NextResponse.json({ item: result.data }, { headers: { "Cache-Control": "no-store" } });
+    const issueUrl =
+      result.data && typeof result.data === "object" && "issueUrl" in result.data
+        ? (result.data as { issueUrl?: string | null }).issueUrl ?? null
+        : null;
+    return NextResponse.json({ item: result.data, issueUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message =
       error instanceof Yup.ValidationError

@@ -4,16 +4,14 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Stack from "@mui/material/Stack";
 import Box from "@mui/material/Box";
-import List from "@mui/material/List";
-import ListItemButton from "@mui/material/ListItemButton";
-import ListItemText from "@mui/material/ListItemText";
+import Tabs from "@mui/material/Tabs";
+import Tab from "@mui/material/Tab";
 import Paper from "@mui/material/Paper";
 import Accordion from "@mui/material/Accordion";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import Typography from "@mui/material/Typography";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { alpha } from "@mui/material/styles";
 import { Form, Formik } from "formik";
 import FormActions from "./FormActions";
 import { createDefaultFilterValues } from "./defaults";
@@ -75,86 +73,54 @@ export default function FilterFormClient(props: Readonly<FilterFormClientProps>)
     >
       {({ values, resetForm, submitForm, isSubmitting, setFieldValue }) => (
         <Form style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>
-          {/* Desktop Layout: Sidebar + main panel */}
+          {/* Desktop Layout: Top Tabs + main panel */}
           <Box
             sx={{
-              display: { xs: "none", md: "flex" },
-              gap: 3,
-              alignItems: "flex-start",
+              display: { xs: "none", md: "block" },
               width: "100%",
               flex: 1,
             }}
           >
             <Paper
               elevation={0}
-              sx={(theme) => ({
-                width: 240,
-                position: "sticky",
-                top: 88,
-                p: 1,
+              sx={{
                 borderRadius: "20px",
                 border: "1px solid",
                 borderColor: "divider",
-                overflow: "hidden",
                 backgroundColor: "background.paper",
-                ...theme.applyStyles("dark", {
-                  backgroundColor: "background.paper",
-                }),
-              })}
+                overflow: "hidden",
+              }}
             >
-              <List disablePadding>
-                {visibleSections.map((sec) => (
-                  <ListItemButton
-                    key={sec.id}
-                    selected={activeSection === sec.id}
-                    onClick={() => setActiveSection(sec.id)}
-                    sx={(theme) => ({
-                      py: 1.25,
-                      px: 2,
-                      mb: 0.5,
-                      "&:last-of-type": { mb: 0 },
-                      borderRadius: "9999px",
-                      "& .MuiListItemText-primary": {
-                        fontWeight: 500,
-                      },
-                      "&.Mui-selected": {
-                        backgroundColor: alpha(theme.palette.primary.main, 0.12),
-                        color: "primary.main",
-                        "& .MuiListItemText-primary": {
-                          fontWeight: 600,
-                        },
-                        "&:hover": {
-                          backgroundColor: alpha(theme.palette.primary.main, 0.18),
-                        },
-                      },
-                    })}
-                  >
-                    <ListItemText
-                      primary={sec.label}
-                      primaryTypographyProps={{
-                        fontWeight: activeSection === sec.id ? 700 : 500,
-                      }}
-                    />
-                  </ListItemButton>
-                ))}
-              </List>
-            </Paper>
-
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Paper
-                elevation={0}
+              <Box
                 sx={{
-                  p: { xs: 2, sm: 3 },
-                  borderRadius: "20px",
-                  border: "1px solid",
+                  borderBottom: 1,
                   borderColor: "divider",
-                  backgroundColor: "background.paper",
+                  px: { md: 2, lg: 3 },
                 }}
               >
+                <Tabs
+                  value={activeSection}
+                  onChange={(_, nextSection: string) => setActiveSection(nextSection)}
+                  aria-label="Filter-Bereiche"
+                  sx={{
+                    minHeight: 52,
+                    "& .MuiTab-root": {
+                      minHeight: 52,
+                      textTransform: "none",
+                      fontWeight: 600,
+                      fontSize: "0.95rem",
+                      px: 2.5,
+                    },
+                  }}
+                >
+                  {visibleSections.map((sec) => (
+                    <Tab key={sec.id} value={sec.id} label={sec.label} />
+                  ))}
+                </Tabs>
+              </Box>
+
+              <Box sx={{ p: { md: 3 } }}>
                 <Stack spacing={3}>
-                  <Typography variant="h6" fontWeight={700}>
-                    {visibleSections.find((s) => s.id === activeSection)?.label}
-                  </Typography>
                   {activeSection === "appearance" && (
                     <DetailsSection values={values} us={us} setFieldValue={setFieldValue} />
                   )}
@@ -168,8 +134,8 @@ export default function FilterFormClient(props: Readonly<FilterFormClientProps>)
                     <CollectionSection values={values} us={us} setFieldValue={setFieldValue} />
                   )}
                 </Stack>
-              </Paper>
-            </Box>
+              </Box>
+            </Paper>
           </Box>
 
           {/* Mobile Layout: Accordions */}

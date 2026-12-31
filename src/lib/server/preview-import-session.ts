@@ -248,6 +248,18 @@ export async function saveStagedPreviewImport(staged: StagedPreviewImport): Prom
   });
 }
 
+export async function discardStagedPreviewImport(): Promise<void> {
+  const existing = await readStagedPreviewImport();
+  if (!existing) return;
+
+  await saveStagedPreviewImport({
+    ...existing,
+    status: "DISCARDED",
+    updatedAt: nowIso(),
+    drafts: [],
+  });
+}
+
 export async function clearStagedPreviewImport(): Promise<void> {
   await prisma.session.deleteMany({
     where: { sid: SYSTEM_STAGED_IMPORT_KEY },

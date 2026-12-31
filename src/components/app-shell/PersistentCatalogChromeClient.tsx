@@ -246,6 +246,7 @@ export default function PersistentCatalogChromeClient(
         session={props.session}
         initialFilterCount={routeScopedNavigationState?.initialFilterCount}
         changeRequestsCount={props.changeRequestsCount ?? 0}
+        previewImportActive={Boolean(props.previewImportActive)}
         navigationLoading={navigationLoading}
       />
 

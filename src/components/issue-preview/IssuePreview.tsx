@@ -58,8 +58,7 @@ export default function IssuePreview(props: Readonly<IssuePreviewProps>) {
     effectiveCoverUrl +
     ")";
   if (isCoverLoading) {
-    lightBackgroundImage =
-      "linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.35)), linear-gradient(110deg, rgba(0, 0, 0, 0.04) 25%, rgba(0, 0, 0, 0.14) 50%, rgba(0, 0, 0, 0.04) 75%)";
+    lightBackgroundImage = "none";
   } else if (usesFallbackCover) {
     lightBackgroundImage = `linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22)), linear-gradient(to right, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.58) 45%, rgba(255, 255, 255, 0.08) 100%), url(${NO_COVER_URL})`;
   } else if (showsOriginalStoryCover) {
@@ -73,8 +72,7 @@ export default function IssuePreview(props: Readonly<IssuePreviewProps>) {
     effectiveCoverUrl +
     ")";
   if (isCoverLoading) {
-    darkBackgroundImage =
-      "linear-gradient(rgba(20, 20, 19, 0.35), rgba(20, 20, 19, 0.35)), linear-gradient(110deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0.04) 75%)";
+    darkBackgroundImage = "none";
   } else if (usesFallbackCover) {
     darkBackgroundImage = `linear-gradient(rgba(20, 20, 19, 0.2), rgba(20, 20, 19, 0.2)), linear-gradient(to right, rgba(20, 20, 19, 0.84) 0%, rgba(20, 20, 19, 0.54) 45%, rgba(20, 20, 19, 0.08) 100%), url(${NO_COVER_URL})`;
   } else if (showsOriginalStoryCover) {
@@ -95,14 +93,9 @@ export default function IssuePreview(props: Readonly<IssuePreviewProps>) {
           borderColor: "divider",
           boxShadow: theme.shadows[2],
           backgroundImage: lightBackgroundImage,
-          backgroundRepeat: isCoverLoading ? "no-repeat, no-repeat" : "no-repeat, no-repeat, no-repeat",
-          backgroundPosition: isCoverLoading ? "0 0, 200% 0" : "0 0, 0 0, 100% 50%",
-          backgroundSize: isCoverLoading ? "100% 100%, 220% 100%" : "100% 100%, 100% 100%, cover",
-          animation: isCoverLoading ? "coverShimmer 1.4s ease-in-out infinite" : undefined,
-          "@keyframes coverShimmer": {
-            "0%": { backgroundPosition: "0 0, 220% 0" },
-            "100%": { backgroundPosition: "0 0, -20% 0" },
-          },
+          backgroundRepeat: isCoverLoading ? "no-repeat" : "no-repeat, no-repeat, no-repeat",
+          backgroundPosition: isCoverLoading ? "0 0" : "0 0, 0 0, 100% 50%",
+          backgroundSize: isCoverLoading ? "100% 100%" : "100% 100%, 100% 100%, cover",
           overflow: "hidden",
           position: "relative",
           transition: "transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease, background-color 250ms ease, color 250ms ease, border-color 250ms ease",

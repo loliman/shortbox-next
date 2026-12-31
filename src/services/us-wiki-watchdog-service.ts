@@ -1,4 +1,6 @@
 import {
+  crawlIssue,
+  crawlSeries,
   fetchWikiPageInfosByIds,
   fetchWikiPageInfosByTitles,
 } from "../lib/server/marvel-crawler";
@@ -6,8 +8,19 @@ import {
   buildIssuePageTitle,
   buildSeriesPageTitle,
   normalizeWikiTitleForComparison,
+  parseIssuePageTitle,
+  parseSeriesPageTitle,
 } from "../lib/server/marvel-crawler-parse";
-import type { WikiPageInfo } from "../lib/server/marvel-crawler-types";
+import type { CrawledIssue, CrawledSeries, WikiPageInfo } from "../lib/server/marvel-crawler-types";
+import {
+  computeUsWikiIssueDiffs,
+  computeUsWikiSeriesDiffs,
+  type WikiFieldDiff,
+} from "./us-wiki-diff";
+import {
+  loadLocalUsIssueSnapshot,
+  loadLocalUsSeriesSnapshot,
+} from "../lib/server/us-wiki-snapshot";
 import {
   countUnlinkedUsEntities,
   createWikiChangeRequestIfNew,
@@ -41,6 +54,7 @@ export type WikiWatchdogFinding = {
   fandomWikiTitle: string | null;
   localWikiRevId: number | null;
   fandomWikiRevId: number | null;
+  diffs?: WikiFieldDiff[];
 };
 
 export interface UsWikiWatchdogReport {
@@ -349,6 +363,36 @@ export async function runUsWikiWatchdog(params?: {
         continue;
       }
 
+      let diffs: WikiFieldDiff[] = [];
+      let crawledSeries: CrawledSeries | null = null;
+      if ((kind === "renamed" || kind === "content_changed") && remote?.title) {
+        try {
+          const parsedSeries = parseSeriesPageTitle(remote.title);
+          const targetTitle = parsedSeries?.seriesTitle ?? s.title;
+          const targetVolume = parsedSeries?.volume ?? s.volume;
+          if (targetTitle && targetVolume > 0) {
+            crawledSeries = await crawlSeries(targetTitle, targetVolume);
+            const localSnapshot = await loadLocalUsSeriesSnapshot(s.id);
+            if (localSnapshot) {
+              diffs = computeUsWikiSeriesDiffs(localSnapshot, crawledSeries);
+            }
+          }
+        } catch {
+          // Keep watchdog resilient if individual page crawl fails
+        }
+      }
+
+      if (kind === "content_changed" && crawledSeries && diffs.length === 0) {
+        unchangedCount += 1;
+        if (!dryRun && remote?.revId != null) {
+          await updateSeriesWikiSyncState(s.id, {
+            wikiRevId: remote.revId,
+            wikiCheckedAt: now,
+          });
+        }
+        continue;
+      }
+
       if (kind === "renamed") renamedCount += 1;
       else if (kind === "content_changed") contentChangedCount += 1;
       else missingCount += 1;
@@ -368,6 +412,7 @@ export async function runUsWikiWatchdog(params?: {
         fandomWikiTitle: remote?.title ?? null,
         localWikiRevId: s.wikiRevId,
         fandomWikiRevId: remote?.revId ?? null,
+        ...(diffs.length > 0 ? { diffs } : {}),
       };
       findings.push(finding);
 
@@ -386,6 +431,8 @@ export async function runUsWikiWatchdog(params?: {
               fandomWikiTitle: finding.fandomWikiTitle,
               localWikiRevId: finding.localWikiRevId,
               fandomWikiRevId: finding.fandomWikiRevId,
+              ...(diffs.length > 0 ? { diffs } : {}),
+              ...(crawledSeries ? { crawledSeries } : {}),
             },
           });
           if (created) changeRequestsCreated += 1;
@@ -432,6 +479,44 @@ export async function runUsWikiWatchdog(params?: {
         continue;
       }
 
+      let diffs: WikiFieldDiff[] = [];
+      let crawledIssue: CrawledIssue | null = null;
+      if ((kind === "renamed" || kind === "content_changed") && remote?.title) {
+        try {
+          const parsedIssue = parseIssuePageTitle(remote.title);
+          const targetSeriesTitle = parsedIssue?.seriesTitle ?? iss.seriesTitle;
+          const targetVolume = parsedIssue?.volume ?? iss.seriesVolume;
+          const targetNumber = parsedIssue?.issueNumber ?? iss.number;
+          if (targetSeriesTitle && targetVolume > 0 && targetNumber) {
+            crawledIssue = await crawlIssue(targetSeriesTitle, targetVolume, targetNumber, {
+              pageTitleResolution: {
+                requestedPageTitle: remote.title,
+                resolvedPageTitle: remote.title,
+                wikiPageId: remote.pageId,
+                wikiRevId: remote.revId,
+              },
+            });
+            const localSnapshot = await loadLocalUsIssueSnapshot(iss.id);
+            if (localSnapshot) {
+              diffs = computeUsWikiIssueDiffs(localSnapshot, crawledIssue);
+            }
+          }
+        } catch {
+          // Keep watchdog resilient if individual page crawl fails
+        }
+      }
+
+      if (kind === "content_changed" && crawledIssue && diffs.length === 0) {
+        unchangedCount += 1;
+        if (!dryRun && remote?.revId != null) {
+          await updateIssueWikiSyncState(iss.id, {
+            wikiRevId: remote.revId,
+            wikiCheckedAt: now,
+          });
+        }
+        continue;
+      }
+
       if (kind === "renamed") renamedCount += 1;
       else if (kind === "content_changed") contentChangedCount += 1;
       else missingCount += 1;
@@ -451,6 +536,7 @@ export async function runUsWikiWatchdog(params?: {
         fandomWikiTitle: remote?.title ?? null,
         localWikiRevId: iss.wikiRevId,
         fandomWikiRevId: remote?.revId ?? null,
+        ...(diffs.length > 0 ? { diffs } : {}),
       };
       findings.push(finding);
 
@@ -467,6 +553,8 @@ export async function runUsWikiWatchdog(params?: {
             fandomWikiTitle: finding.fandomWikiTitle,
             localWikiRevId: finding.localWikiRevId,
             fandomWikiRevId: finding.fandomWikiRevId,
+            ...(diffs.length > 0 ? { diffs } : {}),
+            ...(crawledIssue ? { crawledIssue } : {}),
           },
         });
         if (created) changeRequestsCreated += 1;

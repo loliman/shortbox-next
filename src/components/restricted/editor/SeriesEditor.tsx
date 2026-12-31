@@ -157,7 +157,7 @@ function SeriesEditorView(props: Readonly<SeriesEditorProps>) {
                 <FormControlLabel
                   sx={{ m: 0 }}
                   control={
-                    <Tooltip title={(values.publisher.us ? "Deutscher" : "US") + " Serie"}>
+                    <Tooltip title={(values.publisher.us ? "US" : "Deutsche") + " Serie"}>
                       <ContrastSwitch
                         disabled={edit}
                         checked={values.publisher.us}

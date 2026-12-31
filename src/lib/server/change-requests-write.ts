@@ -8,6 +8,10 @@ import {
   readCurrentIssueSnapshotForChangeRequest,
 } from "../read/change-requests-read";
 import { parseIssuePageTitle, parseSeriesPageTitle } from "./marvel-crawler-parse";
+import { crawlIssue, crawlSeries } from "./marvel-crawler";
+import type { CrawledIssue, CrawledSeries } from "./marvel-crawler-types";
+import { applyIssueWikiSnapshot, applySeriesWikiSnapshot } from "./us-wiki-snapshot";
+import { buildDetailPageUrl } from "../url-builder";
 import { Result, success, failure } from "@/src/util/result";
 import {
   classifyChangeRequest,
@@ -160,63 +164,75 @@ export async function acceptChangeRequestById(id: unknown): Promise<Result<unkno
     const watchdog = parseWatchdogFinding(entry.changeRequest, entry.type);
     if (watchdog) {
       const now = new Date();
+      const rawPayload = asRecord(
+        typeof entry.changeRequest === "string"
+          ? safeJsonParse(entry.changeRequest)
+          : entry.changeRequest
+      );
+
+      let crawledSeries = (asRecord(rawPayload?.crawledSeries) as CrawledSeries | null) ?? null;
+      let crawledIssue = (asRecord(rawPayload?.crawledIssue) as CrawledIssue | null) ?? null;
+
+      // Fallback for legacy ChangeRequests created before snapshot diffs were stored
+      if (
+        (watchdog.kind === "wiki_renamed" || watchdog.kind === "content_changed") &&
+        watchdog.fandomWikiTitle
+      ) {
+        if (watchdog.entityType === "SERIES" && !crawledSeries) {
+          const parsedSeries = parseSeriesPageTitle(watchdog.fandomWikiTitle);
+          if (parsedSeries) {
+            crawledSeries = await crawlSeries(parsedSeries.seriesTitle, parsedSeries.volume).catch(
+              () => null
+            );
+          }
+        } else if (watchdog.entityType === "ISSUE" && !crawledIssue) {
+          const parsedIssue = parseIssuePageTitle(watchdog.fandomWikiTitle);
+          if (parsedIssue) {
+            crawledIssue = await crawlIssue(
+              parsedIssue.seriesTitle,
+              parsedIssue.volume,
+              parsedIssue.issueNumber,
+              {
+                pageTitleResolution: {
+                  requestedPageTitle: watchdog.fandomWikiTitle,
+                  resolvedPageTitle: watchdog.fandomWikiTitle,
+                  wikiPageId: watchdog.wikiPageId ?? undefined,
+                  wikiRevId: watchdog.fandomWikiRevId ?? undefined,
+                },
+              }
+            ).catch(() => null);
+          }
+        }
+      }
+
       await prisma.$transaction(async (tx) => {
         if (watchdog.kind === "wiki_renamed" || watchdog.kind === "content_changed") {
-          const data: Record<string, unknown> = {
-            wikiCheckedAt: now,
-          };
-          if (watchdog.kind === "wiki_renamed" && watchdog.fandomWikiTitle) {
-            data.wikiTitle = watchdog.fandomWikiTitle;
-          }
-          if (watchdog.fandomWikiRevId != null) {
-            data.wikiRevId = watchdog.fandomWikiRevId;
-          }
-
+          const isRenamed = watchdog.kind === "wiki_renamed";
           if (watchdog.entityType === "SERIES" && watchdog.entityId) {
-            const seriesId = BigInt(watchdog.entityId);
-            if (watchdog.kind === "wiki_renamed" && watchdog.fandomWikiTitle) {
-              const parsedSeries = parseSeriesPageTitle(watchdog.fandomWikiTitle);
-              if (parsedSeries) {
-                const currentSeries = await tx.series.findUnique({
-                  where: { id: seriesId },
-                  select: { fkPublisher: true },
-                });
-                if (currentSeries) {
-                  const conflict = await tx.series.findFirst({
-                    where: {
-                      id: { not: seriesId },
-                      fkPublisher: currentSeries.fkPublisher,
-                      title: parsedSeries.seriesTitle,
-                      volume: BigInt(parsedSeries.volume),
-                    },
-                    select: { id: true },
-                  });
-                  if (conflict) {
-                    throw new Error(
-                      `Serie "${parsedSeries.seriesTitle} (Vol. ${parsedSeries.volume})" existiert bereits (ID ${conflict.id}) – bitte manuell zusammenführen.`
-                    );
-                  }
-                }
-                data.title = parsedSeries.seriesTitle;
-                data.volume = BigInt(parsedSeries.volume);
-              }
-            }
-            await tx.series.update({
-              where: { id: seriesId },
-              data,
-            });
+            await applySeriesWikiSnapshot(
+              BigInt(watchdog.entityId),
+              crawledSeries,
+              {
+                renamed: isRenamed,
+                fandomWikiTitle: watchdog.fandomWikiTitle,
+                fandomWikiRevId: watchdog.fandomWikiRevId,
+                now,
+              },
+              tx
+            );
           } else {
             const targetIssueId = watchdog.entityId ? BigInt(watchdog.entityId) : entry.fkIssue;
-            if (watchdog.kind === "wiki_renamed" && watchdog.fandomWikiTitle) {
-              const parsedIssue = parseIssuePageTitle(watchdog.fandomWikiTitle);
-              if (parsedIssue?.issueNumber) {
-                data.number = parsedIssue.issueNumber;
-              }
-            }
-            await tx.issue.update({
-              where: { id: targetIssueId },
-              data,
-            });
+            await applyIssueWikiSnapshot(
+              targetIssueId,
+              crawledIssue,
+              {
+                renamed: isRenamed,
+                fandomWikiTitle: watchdog.fandomWikiTitle,
+                fandomWikiRevId: watchdog.fandomWikiRevId,
+                now,
+              },
+              tx
+            );
           }
         } else if (watchdog.kind === "missing") {
           const clearData = {
@@ -244,7 +260,13 @@ export async function acceptChangeRequestById(id: unknown): Promise<Result<unkno
         });
       });
 
-      return success({ id: String(entry.id), kind: watchdog.kind, accepted: true });
+      const targetIssueIdForUrl =
+        watchdog.entityType === "ISSUE" && watchdog.entityId
+          ? BigInt(watchdog.entityId)
+          : entry.fkIssue;
+      const issueUrl = await resolveIssueDetailUrl(targetIssueIdForUrl);
+
+      return success({ id: String(entry.id), kind: watchdog.kind, accepted: true, issueUrl });
     }
 
     const parsed = parseChangeRequestPayload(entry.changeRequest);
@@ -279,7 +301,11 @@ export async function acceptChangeRequestById(id: unknown): Promise<Result<unkno
       },
     });
 
-    return updatedIssueResult;
+    const issueUrl = await resolveIssueDetailUrl(entry.fkIssue);
+    return success({
+      ...(asRecord(updatedIssueResult.data) ?? { item: updatedIssueResult.data }),
+      issueUrl,
+    });
   } catch (error) {
     return failure(error as Error);
   }
@@ -327,6 +353,52 @@ export async function acceptChangeRequestsBulk(params: {
   } catch (error) {
     return failure(error as Error);
   }
+}
+
+async function resolveIssueDetailUrl(issueId: bigint): Promise<string | null> {
+  const row = await prisma.issue.findUnique({
+    where: { id: issueId },
+    select: {
+      number: true,
+      preferredFormat: true,
+      preferredVariantLabel: true,
+      series: {
+        select: {
+          title: true,
+          startYear: true,
+          volume: true,
+          publisher: {
+            select: {
+              name: true,
+              original: true,
+            },
+          },
+        },
+      },
+      variants: {
+        orderBy: [{ id: "asc" }],
+        take: 1,
+        select: {
+          format: true,
+          variantLabel: true,
+        },
+      },
+    },
+  });
+
+  if (!row?.series?.publisher?.name || !row.series.title) return null;
+
+  const firstVariant = row.variants[0];
+  return buildDetailPageUrl({
+    locale: row.series.publisher.original ? "us" : "de",
+    publisherName: row.series.publisher.name,
+    seriesTitle: row.series.title,
+    seriesYear: Number(row.series.startYear),
+    seriesVolume: Number(row.series.volume),
+    issueNumber: row.number,
+    format: row.preferredFormat ?? firstVariant?.format ?? undefined,
+    variant: row.preferredVariantLabel ?? firstVariant?.variantLabel ?? undefined,
+  });
 }
 
 function toIssueId(issue: Record<string, unknown> | undefined) {

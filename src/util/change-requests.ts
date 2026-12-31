@@ -10,6 +10,14 @@ export type ChangeRequestCategory =
 
 export type ChangeRequestFilterCategory = "all" | ChangeRequestCategory;
 
+export interface WatchdogFieldDiff {
+  path: string;
+  label: string;
+  category?: string;
+  before: string;
+  after: string;
+}
+
 export interface ParsedWatchdogFinding {
   source: "us-wiki-watchdog";
   kind: WatchdogKind;
@@ -22,6 +30,7 @@ export interface ParsedWatchdogFinding {
   localWikiRevId: number | null;
   fandomWikiRevId: number | null;
   wikiUrl: string | null;
+  diffs?: WatchdogFieldDiff[];
 }
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
@@ -101,6 +110,20 @@ export function parseWatchdogFinding(
   const fandomWikiRevId = readOptionalNumber(record.fandomWikiRevId);
   const label = readText(record.label) || localWikiTitle || fandomWikiTitle || "Unbekannter Eintrag";
 
+  const diffs: WatchdogFieldDiff[] | undefined = Array.isArray(record.diffs)
+    ? record.diffs
+        .map((d) => asRecord(d))
+        .filter((d): d is Record<string, unknown> => d !== null)
+        .map((d) => ({
+          path: readText(d.path),
+          label: readText(d.label),
+          category: readText(d.category) || undefined,
+          before: readText(d.before) || "—",
+          after: readText(d.after) || "—",
+        }))
+        .filter((d) => d.label.length > 0)
+    : undefined;
+
   return {
     source: "us-wiki-watchdog",
     kind,
@@ -113,6 +136,7 @@ export function parseWatchdogFinding(
     localWikiRevId,
     fandomWikiRevId,
     wikiUrl: buildMarvelFandomUrl(fandomWikiTitle ?? localWikiTitle, wikiPageId),
+    ...(diffs && diffs.length > 0 ? { diffs } : {}),
   };
 }
 

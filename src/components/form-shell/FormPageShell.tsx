@@ -24,6 +24,7 @@ interface FormPageShellProps {
   actions?: React.ReactNode;
   contentSx?: SxProps<Theme>;
   busy?: boolean;
+  maxWidth?: number | string | false;
 }
 
 export default function FormPageShell({
@@ -39,6 +40,7 @@ export default function FormPageShell({
   actions,
   contentSx,
   busy = false,
+  maxWidth = 1080,
 }: Readonly<FormPageShellProps>) {
   const navigationFeedback = useNavigationFeedbackContext();
   const mobileBottomOffset = useMobileBottomOffset();
@@ -60,7 +62,7 @@ export default function FormPageShell({
         minHeight: "100%",
         flex: 1,
         width: "100%",
-        maxWidth: 1080,
+        maxWidth: maxWidth === false ? "none" : maxWidth,
         mx: "auto",
       }}
       aria-busy={busy}
@@ -77,7 +79,23 @@ export default function FormPageShell({
             title={title}
             subheader={subtitle}
             action={headerAction}
-            sx={{ px: 0, py: 0.5, ...headerSx }}
+            sx={{
+              px: 0,
+              py: 0.5,
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              alignItems: { xs: "stretch", sm: "center" },
+              gap: { xs: 1.25, sm: 1.5 },
+              "& .MuiCardHeader-content": {
+                minWidth: 0,
+              },
+              "& .MuiCardHeader-action": {
+                m: 0,
+                alignSelf: { xs: "flex-start", sm: "center" },
+                flexShrink: 0,
+              },
+              ...headerSx,
+            }}
             titleTypographyProps={{
               variant: "h5",
               sx: {

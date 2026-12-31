@@ -112,8 +112,7 @@ export default function BundleItems({ values, setFieldValue }: Readonly<BundleIt
   );
 }
 
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
+import Paper from "@mui/material/Paper";
 import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -131,6 +130,7 @@ interface AutocompleteSeries {
   id?: string;
   title?: string;
   volume?: number | string;
+  startyear?: number;
   startYear?: number;
   publisher?: {
     id?: string;
@@ -226,7 +226,8 @@ function BundleItemRow({
     if (!opt) return "";
     const pName = opt.publisher?.name || "";
     const volStr = opt.volume ? ` (Vol. ${opt.volume})` : "";
-    const yearStr = opt.startYear ? ` [${opt.startYear}]` : "";
+    const year = opt.startyear ?? opt.startYear;
+    const yearStr = year ? ` [${year}]` : "";
     return [pName, opt.title ? `${opt.title}${volStr}${yearStr}` : ""].filter(Boolean).join(" :: ");
   };
 
@@ -238,9 +239,16 @@ function BundleItemRow({
 
 
   return (
-    <Card variant="outlined" sx={{ position: "relative", bgcolor: "background.paper" }}>
-      <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
+    <Paper
+      variant="outlined"
+      sx={{
+        position: "relative",
+        bgcolor: "background.paper",
+        borderRadius: "14px",
+        p: 2,
+      }}
+    >
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
             Heft #{item.position}
           </Typography>
@@ -353,7 +361,6 @@ function BundleItemRow({
             />
           </Grid>
         </Grid>
-      </CardContent>
-    </Card>
+    </Paper>
   );
 }

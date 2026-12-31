@@ -1,34 +1,31 @@
 "use client";
 
 import React from "react";
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Alert,
-  Box,
-  Button,
-  CardContent,
-  CardHeader,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Divider,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import Accordion from "@mui/material/Accordion";
+import AccordionDetails from "@mui/material/AccordionDetails";
+import AccordionSummary from "@mui/material/AccordionSummary";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Collapse from "@mui/material/Collapse";
+import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import ClearIcon from "@mui/icons-material/Clear";
+import SearchIcon from "@mui/icons-material/Search";
 import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import RefreshIcon from "@mui/icons-material/Refresh";
-import { useSnackbarBridge } from "../generic/useSnackbarBridge";
 import { PlayArrowOutlined } from "@mui/icons-material";
+import { useSnackbarBridge } from "../generic/useSnackbarBridge";
 import { mutationRequest } from "../../lib/client/mutation-request";
 import {
   formatRunSummary,
@@ -38,6 +35,10 @@ import {
 } from "../../services/admin-task-service";
 import type { SessionData } from "../../types/session";
 import type { LayoutRouteData, RouteQuery } from "../../types/route-ui";
+import FormPageShell from "../form-shell/FormPageShell";
+import ConfirmDialog from "./shared/ConfirmDialog";
+import { formatAdminDateTime } from "./shared/AdminFormatters";
+import { AdminEmptyState, AdminListSkeleton } from "./shared/AdminStates";
 
 type SnackbarVariant = "success" | "error" | "warning" | "info";
 
@@ -63,13 +64,6 @@ type AdminTaskItem = {
 };
 
 const MAX_DETAIL_CHARS = 120000;
-
-const formatDateTime = (value?: string | null): string => {
-  if (!value) return "-";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleString("de-DE");
-};
 
 const trimDetails = (value: string | null = ""): { text: string; truncated: boolean } => {
   const details = value ?? "";
@@ -100,11 +94,12 @@ const resolveVisualState = resolveAdminTaskVisualState;
 
 const resolveStatusCircleSx = (state: VisualState) => {
   const base = {
-    width: 16,
-    height: 16,
+    width: 14,
+    height: 14,
     borderRadius: "999px",
     border: "1px solid",
-    borderColor: "rgba(0,0,0,0.12)",
+    borderColor: "divider",
+    flexShrink: 0,
   };
 
   if (state === "running") {
@@ -113,24 +108,18 @@ const resolveStatusCircleSx = (state: VisualState) => {
       backgroundColor: (theme: { palette: { mode: string; info: { main: string; light: string } } }) =>
         theme.palette.mode === "dark" ? theme.palette.info.light : theme.palette.info.main,
       animation: "admin-run-pulse 1.3s ease-in-out infinite",
-      borderColor: (theme: { palette: { mode: string } }) =>
-        theme.palette.mode === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.12)",
-      boxShadow: (theme: { palette: { mode: string } }) =>
-        theme.palette.mode === "dark"
-          ? "0 0 0 0 rgba(125, 211, 252, 0.75)"
-          : "0 0 0 0 rgba(2, 136, 209, 0.65)",
       "@keyframes admin-run-pulse": {
         "0%": {
           transform: "scale(0.95)",
-          boxShadow: "0 0 0 0 rgba(125, 211, 252, 0.75)",
+          boxShadow: "0 0 0 0 rgba(2, 136, 209, 0.55)",
         },
         "70%": {
           transform: "scale(1)",
-          boxShadow: "0 0 0 7px rgba(125, 211, 252, 0)",
+          boxShadow: "0 0 0 7px rgba(2, 136, 209, 0)",
         },
         "100%": {
           transform: "scale(0.95)",
-          boxShadow: "0 0 0 0 rgba(125, 211, 252, 0)",
+          boxShadow: "0 0 0 0 rgba(2, 136, 209, 0)",
         },
       },
     };
@@ -139,40 +128,24 @@ const resolveStatusCircleSx = (state: VisualState) => {
   if (state === "queued") {
     return {
       ...base,
-      backgroundColor: (theme: {
-        palette: { mode: string; success: { light: string; main: string } };
-      }) => (theme.palette.mode === "dark" ? "#bbf7d0" : "#8fdc8f"),
-      borderColor: (theme: { palette: { mode: string } }) =>
-        theme.palette.mode === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.12)",
+      backgroundColor: "success.light",
     };
   }
   if (state === "success") {
     return {
       ...base,
-      backgroundColor: (theme: {
-        palette: { mode: string; success: { light: string; main: string } };
-      }) =>
-        theme.palette.mode === "dark" ? theme.palette.success.light : theme.palette.success.main,
-      borderColor: (theme: { palette: { mode: string } }) =>
-        theme.palette.mode === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.12)",
+      backgroundColor: "success.main",
     };
   }
   if (state === "failed") {
     return {
       ...base,
-      backgroundColor: (theme: {
-        palette: { mode: string; error: { light: string; main: string } };
-      }) => (theme.palette.mode === "dark" ? theme.palette.error.light : theme.palette.error.main),
-      borderColor: (theme: { palette: { mode: string } }) =>
-        theme.palette.mode === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.12)",
+      backgroundColor: "error.main",
     };
   }
   return {
     ...base,
-    backgroundColor: (theme: { palette: { mode: string } }) =>
-      theme.palette.mode === "dark" ? "rgba(255,255,255,0.38)" : "rgba(0,0,0,0.38)",
-    borderColor: (theme: { palette: { mode: string } }) =>
-      theme.palette.mode === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.12)",
+    backgroundColor: "action.disabled",
   };
 };
 
@@ -199,6 +172,9 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const [releasingLocks, setReleasingLocks] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<"ALL" | VisualState>("ALL");
+  const [expandedTaskKeys, setExpandedTaskKeys] = React.useState<Record<string, boolean>>({});
   const [confirmAction, setConfirmAction] = React.useState<
     | { type: "live-run"; taskKey: string; taskName: string }
     | { type: "release-locks" }
@@ -207,6 +183,20 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
 
   const tasks = React.useMemo(() => data?.adminTasks || [], [data?.adminTasks]);
   const isPollingActive = React.useMemo(() => hasActiveTaskRuns(tasks), [tasks]);
+
+  const filteredTasks = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tasks.filter((task) => {
+      const state = resolveAggregateTaskState((task?.runs || []).slice(0, 10));
+      if (statusFilter !== "ALL" && state !== statusFilter) return false;
+      if (!q) return true;
+      const haystack = [task.key, task.name, task.description]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [searchQuery, statusFilter, tasks]);
 
   const refetch = React.useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) {
@@ -221,7 +211,6 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
       setData({ adminTasks: Array.isArray(payload.items) ? payload.items : [] });
     } catch (nextError) {
       if (!opts?.silent) {
-        setData({ adminTasks: [] });
         setError(nextError);
       }
     } finally {
@@ -250,8 +239,8 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
     try {
       await navigator.clipboard.writeText(text || "");
       props.enqueueSnackbar?.("Log kopiert.", { variant: "success" });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unbekannter Fehler";
+    } catch (copyError) {
+      const message = copyError instanceof Error ? copyError.message : "Unbekannter Fehler";
       props.enqueueSnackbar?.(`Kopieren fehlgeschlagen: ${message}`, { variant: "error" });
     }
   };
@@ -282,9 +271,13 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
       const summary = run?.summary || "";
 
       if (status === "SUCCESS") {
-        props.enqueueSnackbar?.(`Task ${taskKey} abgeschlossen. ${summary}`, {
-          variant: "success",
-        });
+        const isQueued = summary.toLowerCase().includes("queued");
+        props.enqueueSnackbar?.(
+          isQueued
+            ? `Task ${taskKey} in Warteschlange eingereiht. ${summary}`
+            : `Task ${taskKey} abgeschlossen. ${summary}`,
+          { variant: isQueued ? "info" : "success" }
+        );
       } else {
         props.enqueueSnackbar?.(`Task ${taskKey} fehlgeschlagen. ${summary}`, {
           variant: "error",
@@ -334,12 +327,19 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
     }
   };
 
+  const toggleTaskExpanded = (key: string) => {
+    setExpandedTaskKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   return (
     <>
-      <CardHeader
+      <FormPageShell
+        maxWidth={false}
         title="Adminpanel"
-        action={
-          <Stack direction="row" spacing={1} alignItems="center">
+        subtitle={`${tasks.length} Hintergrund-Task(s) konfiguriert`}
+        busy={loading || releasingLocks}
+        headerAction={
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             {isPollingActive ? (
               <Chip size="small" color="info" variant="outlined" label="Live-Status aktiv" />
             ) : null}
@@ -372,379 +372,417 @@ function AdminTasksPage(props: Readonly<AdminTasksProps>) {
             </Tooltip>
           </Stack>
         }
-      />
+      >
+        <Stack spacing={2}>
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            spacing={1.5}
+            alignItems={{ xs: "stretch", md: "center" }}
+            justifyContent="space-between"
+          >
+            <TextField
+              size="small"
+              placeholder="Suche nach Task, Key oder Beschreibung..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              sx={{ flex: 1, maxWidth: { md: 420 } }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon fontSize="small" />
+                    </InputAdornment>
+                  ),
+                  endAdornment: searchQuery ? (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        aria-label="Suche leeren"
+                        onClick={() => setSearchQuery("")}
+                      >
+                        <ClearIcon fontSize="small" />
+                      </IconButton>
+                    </InputAdornment>
+                  ) : null,
+                },
+              }}
+            />
 
-      <CardContent sx={{ pt: 1 }}>
-        {loading ? <Typography>Lade Jobs...</Typography> : null}
-        {error ? (
-          <Alert severity="warning">
-            Jobs konnten aktuell nicht geladen werden. Die Admin-Ansicht bleibt ohne Daten nutzbar.
-          </Alert>
-        ) : null}
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+              {(
+                [
+                  { value: "ALL", label: `Alle (${tasks.length})`, color: "primary" },
+                  { value: "running", label: "Läuft", color: "info" },
+                  { value: "success", label: "Erfolgreich", color: "success" },
+                  { value: "failed", label: "Fehlgeschlagen", color: "error" },
+                ] as const
+              ).map((chip) => (
+                <Chip
+                  key={chip.value}
+                  label={chip.label}
+                  size="small"
+                  clickable
+                  color={statusFilter === chip.value ? chip.color : "default"}
+                  variant={statusFilter === chip.value ? "filled" : "outlined"}
+                  onClick={() =>
+                    setStatusFilter((prev) =>
+                      prev === chip.value && chip.value !== "ALL" ? "ALL" : chip.value
+                    )
+                  }
+                />
+              ))}
+            </Stack>
+          </Stack>
 
-        {!loading && !error && tasks.length === 0 ? (
-          <Alert severity="info">Aktuell sind keine Admin-Jobs sichtbar.</Alert>
-        ) : null}
+          {error ? (
+            <Alert severity="warning">
+              Status konnte nicht aktualisiert werden. Angezeigte Daten sind möglicherweise nicht aktuell.
+            </Alert>
+          ) : null}
 
-        <Box>
-          {tasks.map((task, idx) => {
-            const taskKey = readTextValue(task?.key);
-            const runs = (task?.runs || []).slice(0, 10);
-            const aggregateState = resolveAggregateTaskState(runs);
-            const runningDryKey = `${taskKey}:dry`;
-            const runningRealKey = `${taskKey}:run`;
-            const isLast = idx === tasks.length - 1;
-            let borderRadius = "0";
-            if (idx === 0) {
-              borderRadius = isLast ? "8px" : "8px 8px 0 0";
-            } else if (isLast) {
-              borderRadius = "0 0 8px 8px";
-            }
+          {loading && tasks.length === 0 ? <AdminListSkeleton count={5} /> : null}
 
-            return (
-              <Accordion
-                key={String(task?.key || task?.id)}
-                sx={{
-                  borderRadius,
-                  width: "auto",
-                  maxWidth: "100%",
-                  mb: isLast ? 0 : 1,
-                  border: "1px solid",
-                  borderColor: "divider",
-                  backgroundColor: "background.paper",
-                  overflow: "hidden",
-                  boxShadow: (theme) => theme.shadows[1],
-                  transition: "box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease",
-                  "&:before": { display: "none" },
-                  "& .MuiAccordionSummary-root": {
-                    backgroundColor: "background.paper",
-                  },
-                  "& .MuiAccordionDetails-root": {
-                    backgroundColor: "background.paper",
-                  },
-                }}
-              >
-                <AccordionSummary
-                  expandIcon={<ExpandMoreIcon />}
+          {!loading && !error && filteredTasks.length === 0 ? (
+            <AdminEmptyState
+              title="Keine Admin-Jobs gefunden"
+              description={
+                tasks.length === 0
+                  ? "Aktuell sind keine Hintergrund-Tasks registriert."
+                  : "Für den aktuellen Filter oder Suchbegriff gibt es keine Treffer."
+              }
+            />
+          ) : null}
+
+          <Stack spacing={1.25}>
+            {filteredTasks.map((task) => {
+              const taskKey = readTextValue(task?.key);
+              const cardKey = String(task?.key || task?.id);
+              const isExpanded = Boolean(expandedTaskKeys[cardKey]);
+              const runs = (task?.runs || []).slice(0, 10);
+              const aggregateState = resolveAggregateTaskState(runs);
+
+              return (
+                <Paper
+                  key={cardKey}
+                  variant="outlined"
                   sx={{
-                    py: 1.25,
-                    minHeight: 0,
-                    "&.Mui-expanded": {
-                      minHeight: 0,
-                    },
-                    "& .MuiAccordionSummary-content": {
-                      width: "100%",
-                      margin: 0,
-                      "&.Mui-expanded": {
-                        margin: 0,
-                      },
-                    },
-                    "& .MuiAccordionSummary-expandIconWrapper": {
-                      margin: 0,
-                      alignSelf: "center",
-                    },
+                    borderRadius: "14px",
+                    overflow: "hidden",
+                    backgroundColor: "background.paper",
+                    borderColor: "divider",
                   }}
                 >
-                  <Stack
-                    direction={{ xs: "column", md: "row" }}
-                    spacing={1}
-                    justifyContent="space-between"
-                    sx={{ width: "100%", pr: 0.5 }}
+                  <Box
+                    sx={{
+                      px: { xs: 1.5, sm: 2 },
+                      py: 1.5,
+                      display: "flex",
+                      flexDirection: { xs: "column", md: "row" },
+                      alignItems: { xs: "stretch", md: "center" },
+                      justifyContent: "space-between",
+                      gap: 1.5,
+                    }}
                   >
-                    <Box sx={{ minWidth: 0 }}>
+                    <Box
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleTaskExpanded(cardKey)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          toggleTaskExpanded(cardKey);
+                        }
+                      }}
+                      sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1.5,
+                      }}
+                    >
+                      <Tooltip title={resolveVisualStateLabel(aggregateState)}>
+                        <Box sx={resolveStatusCircleSx(aggregateState)} />
+                      </Tooltip>
 
-                      <Typography
-                          variant="overline"
-                          sx={{
-                            fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                            fontWeight: 500,
-                            fontSize: "0.7rem",
-                            lineHeight: 1.5,
-                            textTransform: "uppercase",
-                            letterSpacing: "0.16em",
-                            color: "text.secondary",
-                            opacity: 0.9,
-                          }}
-                      >
-                        {taskKey}
-                      </Typography>
-                      <Typography
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                          <Typography
+                            variant="overline"
+                            sx={{
+                              fontWeight: 600,
+                              fontSize: "0.7rem",
+                              letterSpacing: "0.12em",
+                              color: "text.secondary",
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {taskKey}
+                          </Typography>
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={resolveVisualStateLabel(aggregateState)}
+                            color={
+                              aggregateState === "success" || aggregateState === "queued"
+                                ? "success"
+                                : aggregateState === "failed"
+                                  ? "error"
+                                  : aggregateState === "running"
+                                    ? "info"
+                                    : "default"
+                            }
+                            sx={{ height: 20, fontSize: "0.66rem", fontWeight: 600 }}
+                          />
+                        </Stack>
+                        <Typography
                           variant="subtitle1"
                           sx={{
-                            fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                            fontSize: "1rem",
-                            lineHeight: 1.75,
                             fontWeight: 700,
-                            color: "text.secondary",
-                            letterSpacing: "0.01em",
-                            opacity: 0.9,
+                            lineHeight: 1.35,
+                            mt: 0.25,
+                            color: "text.primary",
+                            overflowWrap: "anywhere",
                           }}
-                      >
-                        {task?.name}
-                      </Typography>
-                      {task?.description ? (
-                        <Typography
-                            variant="subtitle1"
-                            sx={{
-                              fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
-                              fontSize: "0.8rem",
-                              lineHeight: 1.75,
-                              fontWeight: 500,
-                              color: "text.secondary",
-                              letterSpacing: "0.01em",
-                              opacity: 0.9,
-                            }}
                         >
-                          {task.description}
+                          {task?.name}
                         </Typography>
-                      ) : null}
+                        {task?.description ? (
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mt: 0.25, lineHeight: 1.4, overflowWrap: "anywhere" }}
+                          >
+                            {task.description}
+                          </Typography>
+                        ) : null}
+                      </Box>
                     </Box>
 
                     <Stack
                       direction="row"
-                      spacing={0.25}
+                      spacing={1}
                       alignItems="center"
-                      sx={{ flexWrap: "wrap" }}
+                      justifyContent={{ xs: "flex-end", md: "flex-end" }}
+                      flexWrap="wrap"
+                      useFlexGap
+                      sx={{ flexShrink: 0 }}
                     >
-                      <Tooltip title={`${resolveVisualStateLabel(aggregateState)}`}>
-                        <Box sx={{ ...resolveStatusCircleSx(aggregateState), mr: 1 }} />
-                      </Tooltip>
-                      <Box sx={{ width: 8 }} />
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        aria-label="Dry-Run starten"
+                        color="primary"
+                        startIcon={<ScienceOutlinedIcon fontSize="small" />}
+                        disabled={Boolean(runningTaskKey)}
+                        onClick={() => void runSelectedTask(taskKey, true)}
+                      >
+                        Dry-Run
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        aria-label="Live-Run starten"
+                        color="primary"
+                        startIcon={<PlayArrowOutlined fontSize="small" />}
+                        disabled={Boolean(runningTaskKey)}
+                        onClick={() =>
+                          setConfirmAction({
+                            type: "live-run",
+                            taskKey,
+                            taskName: task?.name || taskKey,
+                          })
+                        }
+                      >
+                        Live-Run
+                      </Button>
 
-                    <Tooltip
-                      title={runningTaskKey === runningDryKey ? "Dry-Run läuft" : "Dry-Run starten"}
-                    >
-                      <span>
-                        <Button
-                          component="span"
-                          size="small"
-                          variant="outlined"
-                          aria-label="Dry-Run starten"
-                          color="primary"
-                          startIcon={<ScienceOutlinedIcon fontSize="small" />}
-                          disabled={Boolean(runningTaskKey)}
-                          sx={{ mr: 0.75 }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            runSelectedTask(taskKey, true);
-                          }}
-                        >
-                          Dry-Run
-                        </Button>
-                      </span>
-                    </Tooltip>
+                      <IconButton
+                        size="small"
+                        aria-label={isExpanded ? "Runs ausblenden" : "Runs anzeigen"}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleTaskExpanded(cardKey)}
+                        sx={{
+                          transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)",
+                          transition: "transform 180ms ease",
+                        }}
+                      >
+                        <ExpandMoreIcon />
+                      </IconButton>
+                    </Stack>
+                  </Box>
 
-                    <Tooltip
-                      title={runningTaskKey === runningRealKey ? "Run läuft" : "Live-Run starten"}
-                    >
-                      <span>
-                        <Button
-                          component="span"
-                          size="small"
-                          variant="contained"
-                          aria-label="Live-Run starten"
-                          color="primary"
-                          startIcon={<PlayArrowOutlined fontSize="small" />}
-                          disabled={Boolean(runningTaskKey)}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmAction({
-                              type: "live-run",
-                              taskKey,
-                              taskName: task?.name || taskKey,
-                            });
-                          }}
-                        >
-                          Live-Run
-                        </Button>
-                      </span>
-                    </Tooltip>
-                  </Stack>
-                </Stack>
-              </AccordionSummary>
+                  <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+                    <Divider />
+                    <Box sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: "action.hover" }}>
+                      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
+                        Letzte Runs ({runs.length})
+                      </Typography>
 
-              <AccordionDetails sx={{ pt: 0.5 }}>
-                <Typography variant="h6">Letzte Runs</Typography>
+                      {runs.length === 0 ? (
+                        <Typography variant="body2" color="text.secondary">
+                          Keine Runs vorhanden.
+                        </Typography>
+                      ) : (
+                        <Stack spacing={0.75}>
+                          {runs.map((run) => {
+                            const runId = readTextValue(run?.id);
+                            const details = trimDetails(run?.details || "");
+                            const runVisualState = resolveVisualState(run);
 
-                <Stack spacing={0.75}>
-                  {runs.length === 0 ? (
-                    <Typography variant="body2" color="text.secondary">
-                      Keine Runs vorhanden.
-                    </Typography>
-                  ) : null}
-
-                  {runs.map((run, runIndex) => {
-                    const runId = readTextValue(run?.id);
-                    const details = trimDetails(run?.details || "");
-                    const runVisualState = resolveVisualState(run);
-
-                    return (
-                      <React.Fragment key={runId}>
-                        <Accordion
-                          disableGutters
-                          elevation={0}
-                          sx={{
-                            borderRadius: 1,
-                            border: "1px solid",
-                            borderColor: "divider",
-                            backgroundColor: "background.paper",
-                            overflow: "hidden",
-                            "&:before": { display: "none" },
-                            "&.Mui-expanded": { margin: 0 },
-                            "& .MuiAccordionSummary-root": {
-                              backgroundColor: "background.paper",
-                            },
-                            "& .MuiAccordionDetails-root": {
-                              backgroundColor: "background.paper",
-                            },
-                          }}
-                        >
-                          <AccordionSummary
-                            expandIcon={<ExpandMoreIcon />}
-                            sx={{
-                              minHeight: 40,
-                              "& .MuiAccordionSummary-content": {
-                                my: 0,
-                                width: "100%",
-                                minWidth: 0,
-                                flexWrap: "nowrap",
-                              },
-                              "& .MuiAccordionSummary-content.Mui-expanded": { my: 0 },
-                            }}
-                          >
-                            <Stack
-                              direction="row"
-                              spacing={0.75}
-                              alignItems="center"
-                              sx={{ minWidth: 0, width: "100%", flexWrap: "nowrap", overflow: "hidden" }}
-                            >
-                              <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>
-                                {formatDateTime(run?.startedAt)}
-                              </Typography>
-                              <Tooltip title={resolveVisualStateLabel(runVisualState)}>
-                                <Box sx={{ ...resolveStatusCircleSx(runVisualState), flexShrink: 0 }} />
-                              </Tooltip>
-                              <Chip
-                                  size="small"
-                                  variant={"outlined"}
-                                  sx={{ flexShrink: 0 }}
-                                  label={run?.dryRun ? "Dry" : "Live"}
-                              />
-                              {run?.triggeredBy === "cron" ? (
-                                <Chip
-                                  size="small"
-                                  variant="outlined"
-                                  label="Cron"
-                                  sx={{ flexShrink: 0, fontStyle: "italic" }}
-                                />
-                              ) : null}
-                                <Typography
-                                  variant="body2"
-                                  sx={{
-                                    minWidth: 0,
-                                    whiteSpace: "nowrap",
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                  }}
-                                >
-                                  {formatRunSummary(run?.summary)}
-                                </Typography>
-                            </Stack>
-                          </AccordionSummary>
-                          <AccordionDetails sx={{ pt: 0 }}>
-                            <Box sx={{ mt: 0.25 }}>
-                              <Box
+                            return (
+                              <Accordion
+                                key={runId}
+                                disableGutters
+                                elevation={0}
                                 sx={{
-                                  mt: 0,
-                                  mb: 0,
-                                  p: 1,
-                                  pt: 4,
-                                  maxHeight: 180,
-                                  overflow: "auto",
-                                  backgroundColor: "action.hover",
-                                  borderRadius: 1,
-                                  position: "relative",
+                                  borderRadius: "10px !important",
+                                  border: "1px solid",
+                                  borderColor: "divider",
+                                  backgroundColor: "background.paper",
+                                  overflow: "hidden",
+                                  "&:before": { display: "none" },
                                 }}
                               >
-                                <Tooltip title="Log kopieren">
-                                  <IconButton
-                                    size="small"
-                                    onClick={() => copyDetailsToClipboard(details.text || "")}
-                                    sx={{ position: "absolute", top: 4, right: 4 }}
-                                  >
-                                    <ContentCopyIcon fontSize="inherit" />
-                                  </IconButton>
-                                </Tooltip>
-                                <Box
-                                  component="pre"
+                                <AccordionSummary
+                                  expandIcon={<ExpandMoreIcon />}
                                   sx={{
-                                    mt: 0,
-                                    mb: 0,
-                                    fontSize: "0.75rem",
-                                    whiteSpace: "pre-wrap",
-                                    wordBreak: "break-word",
+                                    minHeight: 42,
+                                    "& .MuiAccordionSummary-content": {
+                                      my: 0.75,
+                                      width: "100%",
+                                      minWidth: 0,
+                                    },
                                   }}
                                 >
-                                  {details.text || "(keine Details)"}
-                                </Box>
-                              </Box>
-                            </Box>
-                              {details.truncated ? (
-                                <Typography
-                                  variant="caption"
-                                  color="warning.main"
-                                  sx={{ mt: 0.5, display: "block" }}
-                                >
-                                  Details wurden im UI gekürzt.
-                                </Typography>
-                              ) : null}
-                            </AccordionDetails>
-                          </Accordion>
-                          {runIndex < runs.length - 1 ? <Divider /> : null}
-                        </React.Fragment>
-                      );
-                    })}
-                  </Stack>
-                </AccordionDetails>
-              </Accordion>
-            );
-          })}
-        </Box>
-      </CardContent>
+                                  <Stack
+                                    direction="row"
+                                    spacing={1}
+                                    alignItems="center"
+                                    sx={{ minWidth: 0, width: "100%", overflow: "hidden" }}
+                                  >
+                                    <Typography
+                                      variant="body2"
+                                      sx={{ fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}
+                                    >
+                                      {formatAdminDateTime(run?.startedAt)}
+                                    </Typography>
+                                    <Tooltip title={resolveVisualStateLabel(runVisualState)}>
+                                      <Box sx={resolveStatusCircleSx(runVisualState)} />
+                                    </Tooltip>
+                                    <Chip
+                                      size="small"
+                                      variant="outlined"
+                                      sx={{ flexShrink: 0 }}
+                                      label={run?.dryRun ? "Dry" : "Live"}
+                                    />
+                                    {run?.triggeredBy === "cron" ? (
+                                      <Chip
+                                        size="small"
+                                        variant="outlined"
+                                        label="Cron"
+                                        sx={{ flexShrink: 0, fontStyle: "italic" }}
+                                      />
+                                    ) : null}
+                                    <Typography
+                                      variant="body2"
+                                      color="text.secondary"
+                                      sx={{
+                                        minWidth: 0,
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                      }}
+                                    >
+                                      {formatRunSummary(run?.summary)}
+                                    </Typography>
+                                  </Stack>
+                                </AccordionSummary>
+                                <AccordionDetails sx={{ pt: 0 }}>
+                                  <Box
+                                    sx={{
+                                      p: 1.25,
+                                      pt: 4,
+                                      maxHeight: 180,
+                                      overflow: "auto",
+                                      backgroundColor: "action.hover",
+                                      borderRadius: 1,
+                                      position: "relative",
+                                    }}
+                                  >
+                                    <Tooltip title="Log kopieren">
+                                      <IconButton
+                                        size="small"
+                                        onClick={() => void copyDetailsToClipboard(details.text || "")}
+                                        sx={{ position: "absolute", top: 4, right: 4 }}
+                                      >
+                                        <ContentCopyIcon fontSize="inherit" />
+                                      </IconButton>
+                                    </Tooltip>
+                                    <Box
+                                      component="pre"
+                                      sx={{
+                                        mt: 0,
+                                        mb: 0,
+                                        fontSize: "0.75rem",
+                                        whiteSpace: "pre-wrap",
+                                        wordBreak: "break-word",
+                                      }}
+                                    >
+                                      {details.text || "(keine Details)"}
+                                    </Box>
+                                  </Box>
+                                  {details.truncated ? (
+                                    <Typography
+                                      variant="caption"
+                                      color="warning.main"
+                                      sx={{ mt: 0.5, display: "block" }}
+                                    >
+                                      Details wurden im UI gekürzt.
+                                    </Typography>
+                                  ) : null}
+                                </AccordionDetails>
+                              </Accordion>
+                            );
+                          })}
+                        </Stack>
+                      )}
+                    </Box>
+                  </Collapse>
+                </Paper>
+              );
+            })}
+          </Stack>
+        </Stack>
+      </FormPageShell>
 
-      <Dialog open={Boolean(confirmAction)} onClose={() => setConfirmAction(null)}>
-        <DialogTitle>
-          {confirmAction?.type === "release-locks"
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={
+          confirmAction?.type === "release-locks"
             ? "Admin-Job-Locks freigeben?"
-            : `Live-Run starten: ${confirmAction?.taskName}?`}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {confirmAction?.type === "release-locks"
-              ? "Alle aktuell gesperrten Admin-Jobs werden entsperrt und aus der Queue entfernt."
-              : "Dieser Lauf schreibt Änderungen direkt in die Datenbank (kein Dry-Run)."}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmAction(null)}>Abbrechen</Button>
-          <Button
-            variant="contained"
-            color={confirmAction?.type === "release-locks" ? "warning" : "primary"}
-            onClick={() => {
-              const action = confirmAction;
-              setConfirmAction(null);
-              if (!action) return;
-              if (action.type === "release-locks") {
-                void releaseAllLocksNow();
-              } else {
-                void runSelectedTask(action.taskKey, false);
-              }
-            }}
-          >
-            Bestätigen
-          </Button>
-        </DialogActions>
-      </Dialog>
+            : `Live-Run starten: ${confirmAction?.taskName}?`
+        }
+        description={
+          confirmAction?.type === "release-locks"
+            ? "Alle aktuell gesperrten Admin-Jobs werden entsperrt und aus der Queue entfernt."
+            : "Dieser Lauf schreibt Änderungen direkt in die Datenbank (kein Dry-Run)."
+        }
+        confirmColor={confirmAction?.type === "release-locks" ? "warning" : "primary"}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const action = confirmAction;
+          setConfirmAction(null);
+          if (!action) return;
+          if (action.type === "release-locks") {
+            void releaseAllLocksNow();
+          } else {
+            void runSelectedTask(action.taskKey, false);
+          }
+        }}
+      />
     </>
   );
 }

@@ -57,15 +57,13 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
   const { isNavigating, handleClick } = usePreviewNavigation(url);
   let backgroundImage = `url(${effectiveCoverUrl})`;
   if (isCoverLoading) {
-    backgroundImage =
-      "linear-gradient(110deg, rgba(0, 0, 0, 0.04) 25%, rgba(0, 0, 0, 0.14) 50%, rgba(0, 0, 0, 0.04) 75%)";
+    backgroundImage = "none";
   } else if (usesFallbackCover) {
     backgroundImage = `linear-gradient(rgba(255,255,255,0.08), rgba(255,255,255,0.08)), url(${NO_COVER_URL})`;
   }
   let darkBackgroundImage = `url(${effectiveCoverUrl})`;
   if (isCoverLoading) {
-    darkBackgroundImage =
-      "linear-gradient(110deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0.04) 75%)";
+    darkBackgroundImage = "none";
   } else if (usesFallbackCover) {
     darkBackgroundImage = `linear-gradient(rgba(20,20,19,0.08), rgba(20,20,19,0.08)), url(${NO_COVER_URL})`;
   }
@@ -154,14 +152,9 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
               backgroundColor: "rgba(0, 0, 0, 0.04)",
               backgroundImage,
               backgroundRepeat: "no-repeat",
-              backgroundPosition: isCoverLoading ? "200% 0" : "center",
-              backgroundSize: isCoverLoading ? "220% 100%" : "cover",
+              backgroundPosition: "center",
+              backgroundSize: "cover",
               transition: "transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1)",
-              animation: isCoverLoading ? "coverShimmer 1.4s ease-in-out infinite" : undefined,
-              "@keyframes coverShimmer": {
-                "0%": { backgroundPosition: "220% 0" },
-                "100%": { backgroundPosition: "-20% 0" },
-              },
               "&::after": provisionalCoverOverlay,
               "&::before": {
                 content: '""',

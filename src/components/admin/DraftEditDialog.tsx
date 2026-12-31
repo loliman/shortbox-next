@@ -5,10 +5,16 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
+import Stack from "@mui/material/Stack";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import CloseIcon from "@mui/icons-material/Close";
 import { Form, Formik } from "formik";
 import { IssueSchema } from "../../util/yupSchema";
@@ -20,6 +26,7 @@ import {
   findFirstErrorPath,
   focusEditorErrorField,
 } from "../restricted/editor/issue-editor/validationFeedback";
+import { ContrastSwitch } from "../generic/ContrastSwitch";
 import type { StagedPreviewDraft } from "../../types/preview-import";
 import type { IssueEditorFormValues } from "../restricted/editor/issue-editor/types";
 import type { SessionData } from "../../types/session";
@@ -50,8 +57,8 @@ function buildInitialDraftValues(draft: StagedPreviewDraft | null): IssueEditorF
       rawValues.price != null && rawValues.price !== ""
         ? String(rawValues.price)
         : draft.issue.price != null
-        ? String(draft.issue.price)
-        : defaults.price,
+          ? String(draft.issue.price)
+          : defaults.price,
     currency: rawValues.currency ?? draft.issue.currency ?? defaults.currency,
     pages:
       rawValues.pages != null ? rawValues.pages : draft.issue.pages != null ? draft.issue.pages : defaults.pages,
@@ -83,6 +90,8 @@ export function DraftEditDialog({
   onClose,
   onSave,
 }: Readonly<DraftEditDialogProps>) {
+  const theme = useTheme();
+  const isDesktop = useMediaQuery(theme.breakpoints.up("lg"));
   const [formValues, setFormValues] = React.useState<IssueEditorFormValues>(() =>
     buildInitialDraftValues(draft)
   );
@@ -117,130 +126,152 @@ export function DraftEditDialog({
       maxWidth="lg"
       fullWidth
       scroll="paper"
-      PaperProps={{
-        sx: {
-          maxHeight: "92vh",
-          borderRadius: 2,
+      slotProps={{
+        paper: {
+          sx: {
+            maxHeight: "92vh",
+            borderRadius: "20px",
+          },
         },
       }}
     >
-      <DialogTitle
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          py: 1.5,
-          px: 3,
+      <Formik
+        initialValues={formValues}
+        enableReinitialize
+        validationSchema={IssueSchema}
+        onSubmit={async (values, actions) => {
+          if (!draft) return;
+          actions.setSubmitting(true);
+          setValidationMessage(null);
+          try {
+            await onSave(draft.id, values);
+            onClose();
+          } catch (err) {
+            setValidationMessage(
+              err instanceof Error ? err.message : "Speichern fehlgeschlagen"
+            );
+          } finally {
+            actions.setSubmitting(false);
+          }
         }}
       >
-        <Box>
-          <Typography variant="h6" component="div">
-            {dialogTitle}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {draft?.issueCode ? `Bestellcode: ${draft.issueCode} • ` : ""}
-            {draft?.series.title} #{draft?.issue.number}
-          </Typography>
-        </Box>
-        <IconButton onClick={onClose} size="small" aria-label="Schließen">
-          <CloseIcon />
-        </IconButton>
-      </DialogTitle>
+        {({
+          values,
+          setFieldValue,
+          resetForm,
+          isSubmitting,
+          validateForm,
+          setTouched,
+          submitForm,
+        }) => (
+          <Form style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+            <DialogTitle
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1.5,
+                py: 1.5,
+                px: { xs: 2, sm: 3 },
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="h6" component="div" fontWeight={700} noWrap>
+                  {dialogTitle}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>
+                  {draft?.issueCode ? `Bestellcode: ${draft.issueCode} • ` : ""}
+                  {draft?.series.title} #{draft?.issue.number}
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1} alignItems="center" flexShrink={0}>
+                <FormControlLabel
+                  sx={{ m: 0 }}
+                  control={
+                    <Tooltip title={(values.series.publisher.us ? "US" : "Deutsche") + " Ausgabe"}>
+                      <ContrastSwitch
+                        checked={values.series.publisher.us}
+                        onChange={() => {
+                          toggleUs();
+                          resetForm();
+                        }}
+                        color="secondary"
+                      />
+                    </Tooltip>
+                  }
+                  label="US"
+                />
+                <IconButton onClick={onClose} size="small" aria-label="Schließen">
+                  <CloseIcon />
+                </IconButton>
+              </Stack>
+            </DialogTitle>
 
-      <DialogContent
-        dividers
-        sx={{
-          p: { xs: 2, sm: 3 },
-          backgroundColor: (theme) =>
-            theme.palette.mode === "dark" ? "background.default" : "grey.50",
-        }}
-      >
-        <Formik
-          initialValues={formValues}
-          enableReinitialize
-          validationSchema={IssueSchema}
-          onSubmit={async (values, actions) => {
-            if (!draft) return;
-            actions.setSubmitting(true);
-            setValidationMessage(null);
-            try {
-              await onSave(draft.id, values);
-              onClose();
-            } catch (err) {
-              setValidationMessage(
-                err instanceof Error ? err.message : "Speichern fehlgeschlagen"
-              );
-            } finally {
-              actions.setSubmitting(false);
-            }
-          }}
-        >
-          {({
-            values,
-            setFieldValue,
-            resetForm,
-            isSubmitting,
-            validateForm,
-            setTouched,
-            submitForm,
-          }) => (
-            <Form style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>
+            <DialogContent
+              dividers
+              sx={{
+                p: { xs: 1.5, sm: 2.5 },
+                backgroundColor: "background.default",
+              }}
+            >
               <IssueEditorFormContent
+                embedded
                 values={values}
                 edit={false}
                 showBatchCreate={false}
-                isDesktop={true}
+                isDesktop={isDesktop}
                 id={draft?.issueCode}
                 session={session}
                 header=""
-                submitLabel="Entwurf speichern"
                 isSubmitting={isSubmitting}
                 setFieldValue={setFieldValue}
                 resetForm={() => resetForm()}
                 onToggleUs={toggleUs}
                 onCancel={onClose}
-                actions={
-                  <Box
-                    sx={{
-                      display: "flex",
-                      justifyContent: "flex-end",
-                      gap: 1.5,
-                      width: "100%",
-                    }}
-                  >
-                    <Button onClick={onClose} disabled={isSubmitting} color="inherit">
-                      Abbrechen
-                    </Button>
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        void validateForm().then((errors) => {
-                          const firstErrorPath = findFirstErrorPath(errors);
-                          if (firstErrorPath) {
-                            setTouched(buildTouchedFromErrors(errors), true);
-                            setValidationMessage("Bitte die markierten Pflichtfelder prüfen.");
-                            focusEditorErrorField(firstErrorPath);
-                            return;
-                          }
-                          setValidationMessage(null);
-                          submitForm();
-                        });
-                      }}
-                    >
-                      {isSubmitting ? "Wird gespeichert..." : "Entwurf speichern"}
-                    </Button>
-                  </Box>
-                }
                 actionNotice={
                   validationMessage ? <Alert severity="error">{validationMessage}</Alert> : null
                 }
               />
-            </Form>
-          )}
-        </Formik>
-      </DialogContent>
+            </DialogContent>
+
+            <DialogActions sx={{ px: { xs: 2, sm: 3 }, py: 1.5, gap: 1 }}>
+              <Button
+                onClick={onClose}
+                disabled={isSubmitting}
+                variant="text"
+                sx={{
+                  px: 2.25,
+                  color: "text.secondary",
+                  bgcolor: "action.hover",
+                  "&:hover": { bgcolor: "action.selected" },
+                }}
+              >
+                Abbrechen
+              </Button>
+              <Button
+                variant="contained"
+                color="primary"
+                disabled={isSubmitting}
+                onClick={() => {
+                  void validateForm().then((errors) => {
+                    const firstErrorPath = findFirstErrorPath(errors);
+                    if (firstErrorPath) {
+                      setTouched(buildTouchedFromErrors(errors), true);
+                      setValidationMessage("Bitte die markierten Pflichtfelder prüfen.");
+                      focusEditorErrorField(firstErrorPath);
+                      return;
+                    }
+                    setValidationMessage(null);
+                    submitForm();
+                  });
+                }}
+              >
+                {isSubmitting ? "Wird gespeichert..." : "Entwurf speichern"}
+              </Button>
+            </DialogActions>
+          </Form>
+        )}
+      </Formik>
     </Dialog>
   );
 }

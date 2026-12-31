@@ -23,6 +23,7 @@ import { usePendingNavigation } from "../generic/usePendingNavigation";
 import { useNavigationFeedbackContext, useThemeModeContext } from "../generic/AppContext";
 import SearchBar from "./SearchBar";
 import TopBarFilterMenu from "./TopBarFilterMenu";
+import { DesktopActions, ThemeToggleButton } from "./TopBarControls";
 
 type SwitchComponentProps = {
   checked: boolean;
@@ -33,21 +34,6 @@ type SwitchComponentProps = {
   };
   onChange: () => void;
   disabled?: boolean;
-};
-
-type DeferredDesktopActionsProps = {
-  us: boolean;
-  session?: { loggedIn?: boolean; canAdmin?: boolean } | null;
-  query?: { filter?: string | null; order?: string | null; direction?: string | null } | null;
-  localeSwitchAriaLabel: string;
-  changeRequestsCount: number;
-  previewImportActive: boolean;
-  toggleTheme?: () => void;
-  onNavigate: (href: string) => void;
-  onLogout: () => void;
-  resetNavigationState?: () => void;
-  SwitchComponent: React.ComponentType<SwitchComponentProps>;
-  navigationPending?: boolean;
 };
 
 type DeferredMobileBottomBarProps = {
@@ -80,27 +66,11 @@ type DeferredMobileBottomBarProps = {
   }>;
 };
 
-const DeferredDesktopActions = dynamic<DeferredDesktopActionsProps>(
-  async () => (await import("./TopBarControls")).DesktopActions,
-  {
-    ssr: false,
-    loading: () => <DesktopActionsPlaceholder />,
-  }
-);
-
 const DeferredMobileBottomBar = dynamic<DeferredMobileBottomBarProps>(
   async () => (await import("./TopBarControls")).MobileBottomBar,
   {
     ssr: false,
     loading: () => null,
-  }
-);
-
-const DeferredThemeToggleButton = dynamic<{ onClick?: () => void }>(
-  async () => (await import("./TopBarControls")).ThemeToggleButton,
-  {
-    ssr: false,
-    loading: () => <ThemeTogglePlaceholder />,
   }
 );
 
@@ -195,7 +165,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
     push: pushNavigation,
     refresh: refreshNavigation,
   } = usePendingNavigation();
-  const progressVisible = navigationFeedback.navigationPending || navigationFeedback.chromeLoading;
+  const progressVisible = navigationFeedback.navigationPending || navigationFeedback.navigationUiLoading;
   const toggleDrawer = ownProps.toggleDrawer;
   const drawerOpen = ownProps.drawerOpen;
   const us = Boolean(ownProps.us);
@@ -314,21 +284,18 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
           borderBottomColor: "divider",
           backgroundColor: "var(--shortbox-header-bg-color) !important",
           backgroundImage: "none !important",
+          backdropFilter: "blur(12px)",
           color: "text.primary",
+          animation: "shortboxHeaderFadeIn 280ms cubic-bezier(0.22, 1, 0.36, 1)",
+          "@keyframes shortboxHeaderFadeIn": {
+            "0%": { opacity: 0 },
+            "100%": { opacity: 1 },
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            animationDuration: "1ms",
+          },
         }}
       >
-        <Box
-          sx={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            zIndex: -2,
-            pointerEvents: "none",
-            backdropFilter: "blur(12px) !important",
-          }}
-        />
         <Toolbar
           sx={{
             display: compactLayout ? "flex" : "grid",
@@ -387,7 +354,7 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
           </Box>
 
           {compactLayout ? null : (
-            <DeferredDesktopActions
+            <DesktopActions
               us={us}
               session={ownProps.session}
               query={query}
@@ -535,7 +502,7 @@ function TopBarCompactActions(props: Readonly<{
 
   return (
     <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
-      <DeferredThemeToggleButton onClick={props.toggleTheme} />
+      <ThemeToggleButton onClick={props.toggleTheme} />
     </Box>
   );
 }
@@ -698,36 +665,6 @@ function MobileSearchSheet(props: Readonly<{
       </Box>
     </Drawer>
   );
-}
-
-function DesktopActionsPlaceholder() {
-  return (
-    <Box
-      aria-hidden
-      sx={{
-        display: { xs: "none", sm: "flex" },
-        alignItems: "center",
-        gap: 0.75,
-        minWidth: 0,
-        justifySelf: "end",
-      }}
-    >
-      <Box
-        sx={{
-          width: 78,
-          height: 28,
-          borderRadius: "8px",
-          bgcolor: "rgba(255,255,255,0.12)",
-          border: "1px solid rgba(255,255,255,0.16)",
-        }}
-      />
-      <ThemeTogglePlaceholder />
-    </Box>
-  );
-}
-
-function ThemeTogglePlaceholder() {
-  return <Box aria-hidden sx={{ width: 40, height: 40, borderRadius: "50%" }} />;
 }
 
 function GlobalNavigationIndicator() {

@@ -60,32 +60,35 @@ export async function runCheckPaniniPreviewPipeline(options?: { force?: boolean 
   }
 
   const existingStaged = await readStagedPreviewImport();
-  if (
-    !options?.force &&
-    existingStaged &&
-    existingStaged.previewNumber >= latest.previewNumber &&
-    existingStaged.drafts &&
-    existingStaged.drafts.length > 0 &&
-    existingStaged.status !== "DISCARDED"
-  ) {
-    // Synchronize drafts with current database state (e.g. issues created in a partial commit)
-    await syncStagedImportWithDatabase(existingStaged, {
-      findDeSeries: findDeSeriesForBatchImport,
-      issueExists: checkDeIssueExists,
-    });
-
-    const hasUncommitted = existingStaged.drafts.some((d) => d.status !== "COMMITTED");
-    if (hasUncommitted) {
-      existingStaged.status = "PENDING_REVIEW";
+  if (!options?.force && existingStaged && existingStaged.previewNumber >= latest.previewNumber) {
+    if (existingStaged.status === "DISCARDED" || existingStaged.status === "COMMITTED") {
+      return {
+        action: "SKIPPED_ALREADY_EXISTS",
+        preview: latest,
+        message: `Panini Vorschau ${latest.previewNumber} wurde bereits bearbeitet.`,
+      };
     }
-    await saveStagedPreviewImport(existingStaged);
 
-    return {
-      action: "STAGED_NEW_PREVIEW",
-      preview: latest,
-      staged: existingStaged,
-      message: `Vorschau ${latest.previewNumber} geladen (${existingStaged.inScopeDrafts} Marvel-Ausgaben).`,
-    };
+    if (existingStaged.drafts && existingStaged.drafts.length > 0) {
+      // Synchronize drafts with current database state (e.g. issues created in a partial commit)
+      await syncStagedImportWithDatabase(existingStaged, {
+        findDeSeries: findDeSeriesForBatchImport,
+        issueExists: checkDeIssueExists,
+      });
+
+      const hasUncommitted = existingStaged.drafts.some((d) => d.status !== "COMMITTED");
+      if (hasUncommitted) {
+        existingStaged.status = "PENDING_REVIEW";
+      }
+      await saveStagedPreviewImport(existingStaged);
+
+      return {
+        action: "STAGED_NEW_PREVIEW",
+        preview: latest,
+        staged: existingStaged,
+        message: `Vorschau ${latest.previewNumber} geladen (${existingStaged.inScopeDrafts} Marvel-Ausgaben).`,
+      };
+    }
   }
 
   // Download PDF

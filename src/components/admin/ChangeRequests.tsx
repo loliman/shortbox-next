@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import {
   Accordion,
   AccordionDetails,
@@ -8,16 +9,10 @@ import {
   Alert,
   Box,
   Button,
-  CardContent,
-  CardHeader,
   Checkbox,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Divider,
+  IconButton,
   InputAdornment,
   Link,
   Pagination,
@@ -34,7 +29,13 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import ClearIcon from "@mui/icons-material/Clear";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import FormPageShell from "../form-shell/FormPageShell";
+import AdminSelectionBar from "./shared/AdminSelectionBar";
+import ConfirmDialog from "./shared/ConfirmDialog";
+import { formatAdminDateTime } from "./shared/AdminFormatters";
+import { AdminEmptyState, AdminListSkeleton } from "./shared/AdminStates";
 import SearchIcon from "@mui/icons-material/Search";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import CheckIcon from "@mui/icons-material/Check";
@@ -92,7 +93,14 @@ interface ChangeRequestsProps {
   initialPublisherNodes?: Array<{ id?: string | null; name?: string | null; us?: boolean | null }>;
   changeRequestsCount?: number;
   session?: SessionData | null;
-  enqueueSnackbar?: (message: string, options?: { variant?: SnackbarVariant }) => void;
+  enqueueSnackbar?: (
+    message: string,
+    options?: {
+      variant?: SnackbarVariant;
+      action?: (key: string | number) => React.ReactNode;
+    }
+  ) => void;
+  closeSnackbar?: (key?: string | number) => void;
 }
 
 const DEFAULT_COUNTS: ChangeRequestCounts = {
@@ -112,6 +120,7 @@ const CATEGORY_TABS: Array<{ value: ChangeRequestFilterCategory; label: string }
 ];
 
 function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
+  const router = useRouter();
   const canAdmin = Boolean(props.session?.canAdmin);
 
   const initialPageData: ChangeRequestsPageData = props.initialPage ?? {
@@ -139,6 +148,12 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
     count: number;
   } | null>(null);
 
+  const fetchAbortRef = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    return () => fetchAbortRef.current?.abort();
+  }, []);
+
   const fetchPage = React.useCallback(
     async (opts?: {
       nextCategory?: ChangeRequestFilterCategory;
@@ -150,6 +165,10 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
       const targetSearch = opts?.nextSearch ?? activeSearch;
       const targetPage = opts?.nextPage ?? page;
       const targetDirection = opts?.nextDirection ?? direction;
+
+      fetchAbortRef.current?.abort();
+      const controller = new AbortController();
+      fetchAbortRef.current = controller;
 
       setLoading(true);
       setError(null);
@@ -168,17 +187,35 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
 
         const response = await fetch(`/api/change-requests?${params.toString()}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
         if (!response.ok) {
           throw new Error(`Change requests request failed: ${response.status}`);
         }
         const payload = (await response.json()) as ChangeRequestsPageData;
+        if (controller.signal.aborted) return;
+
+        if ((payload.items?.length ?? 0) === 0 && targetPage > 1 && (payload.filteredCount ?? 0) > 0) {
+          const fallbackPage = Math.max(1, targetPage - 1);
+          setPage(fallbackPage);
+          void fetchPage({
+            nextCategory: targetCategory,
+            nextSearch: targetSearch,
+            nextPage: fallbackPage,
+            nextDirection: targetDirection,
+          });
+          return;
+        }
+
         setPageData(payload);
         setSelectedIds({});
       } catch (nextError) {
+        if (controller.signal.aborted) return;
         setError(nextError instanceof Error ? nextError.message : "Fehler beim Laden");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     },
     [activeSearch, category, direction, page]
@@ -228,6 +265,7 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
         body: { id },
       });
       props.enqueueSnackbar?.("Change Request verworfen.", { variant: "success" });
+      router.refresh();
       await fetchPage();
     } catch (discardError) {
       const message =
@@ -241,14 +279,34 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
   const handleAccept = async (id: string) => {
     try {
       setBusy(true);
-      await mutationRequest({
+      const res = await mutationRequest<{ item?: unknown; issueUrl?: string | null }>({
         url: "/api/change-requests",
         method: "PATCH",
         body: { id },
       });
+      const issueUrl =
+        res?.issueUrl ??
+        (res?.item && typeof res.item === "object" && "issueUrl" in res.item
+          ? (res.item as { issueUrl?: string | null }).issueUrl
+          : null);
       props.enqueueSnackbar?.("Change Request akzeptiert und aktualisiert.", {
         variant: "success",
+        action: issueUrl
+          ? (snackbarId) => (
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => {
+                  props.closeSnackbar?.(snackbarId);
+                  router.push(issueUrl);
+                }}
+              >
+                Zur Ausgabe
+              </Button>
+            )
+          : undefined,
       });
+      router.refresh();
       await fetchPage();
     } catch (acceptError) {
       const message =
@@ -300,6 +358,7 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
           variant: "success",
         });
       }
+      router.refresh();
       await fetchPage({ nextPage: 1 });
       setPage(1);
     } catch (bulkError) {
@@ -338,348 +397,380 @@ function ChangeRequestsPage(props: Readonly<ChangeRequestsProps>) {
 
   return (
     <>
-      <CardHeader
+      <FormPageShell
+        maxWidth={false}
         title="Change Requests"
-        subheader={`${pageData.totalCount} offene Einträge gesamt`}
-      />
-      <CardContent sx={{ pt: 0 }}>
-        <Stack spacing={2}>
-          <Tabs
-            value={category}
-            onChange={handleCategoryChange}
-            variant="scrollable"
-            scrollButtons="auto"
-            sx={{ borderBottom: 1, borderColor: "divider" }}
-          >
-            {CATEGORY_TABS.map((tab) => {
-              const count = pageData.counts?.[tab.value] ?? 0;
-              return (
-                <Tab
-                  key={tab.value}
-                  value={tab.value}
-                  label={`${tab.label} (${count})`}
-                />
-              );
-            })}
-          </Tabs>
-
-          <Stack
-            direction={{ xs: "column", md: "row" }}
-            spacing={1.5}
-            alignItems={{ xs: "stretch", md: "center" }}
-            justifyContent="space-between"
-          >
-            <Box
-              component="form"
-              onSubmit={handleSearchSubmit}
-              sx={{ display: "flex", gap: 1, flex: 1, maxWidth: { md: 420 } }}
-            >
-              <TextField
+        subtitle={`${pageData.totalCount} offene Einträge gesamt`}
+        busy={loading || busy}
+        headerAction={
+          canAdmin && pageData.filteredCount > 0 ? (
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+              <Button
                 size="small"
-                fullWidth
-                placeholder="Suche nach Serie, Ausgabe, Wiki-Titel..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon fontSize="small" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
-              <Button type="submit" variant="outlined" size="small" disabled={loading}>
-                Suchen
+                variant="outlined"
+                color="error"
+                disabled={busy || loading}
+                onClick={() =>
+                  setConfirmBulkAction({
+                    action: "discard",
+                    mode: "category",
+                    count: pageData.filteredCount,
+                  })
+                }
+              >
+                Alle {pageData.filteredCount} verwerfen
               </Button>
-            </Box>
-
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-              <Button size="small" variant="text" onClick={handleToggleDirection} disabled={loading}>
-                Sortierung: {direction === "asc" ? "Älteste zuerst" : "Neueste zuerst"}
-              </Button>
-
-              {canAdmin && pageData.filteredCount > 0 ? (
-                <>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="error"
-                    disabled={busy || loading}
-                    onClick={() =>
-                      setConfirmBulkAction({
-                        action: "discard",
-                        mode: "category",
-                        count: pageData.filteredCount,
-                      })
-                    }
-                  >
-                    Alle {pageData.filteredCount} verwerfen
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    color="primary"
-                    disabled={busy || loading}
-                    onClick={() =>
-                      setConfirmBulkAction({
-                        action: "accept",
-                        mode: "category",
-                        count: pageData.filteredCount,
-                      })
-                    }
-                  >
-                    Alle {pageData.filteredCount} übernehmen
-                  </Button>
-                </>
-              ) : null}
-            </Stack>
-          </Stack>
-
-          {canAdmin && visibleItems.length > 0 ? (
-            <Paper
-              variant="outlined"
-              sx={{
-                px: 1.5,
-                py: 0.75,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: 1,
-              }}
-            >
-              <Stack direction="row" alignItems="center" spacing={1}>
-                <Checkbox
-                  size="small"
-                  checked={allPageSelected}
-                  indeterminate={selectedIdList.length > 0 && !allPageSelected}
-                  onChange={handleToggleAllOnPage}
-                />
-                <Typography variant="body2" color="text.secondary">
-                  {selectedIdList.length > 0
-                    ? `${selectedIdList.length} ausgewählt`
-                    : `Seite ${page} von ${totalPages} (${pageData.filteredCount} Treffer)`}
-                </Typography>
-              </Stack>
-
-              {selectedIdList.length > 0 ? (
-                <Stack direction="row" spacing={1}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="error"
-                    startIcon={<DeleteOutlineIcon />}
-                    disabled={busy}
-                    onClick={() =>
-                      setConfirmBulkAction({
-                        action: "discard",
-                        mode: "selected",
-                        count: selectedIdList.length,
-                      })
-                    }
-                  >
-                    Auswahl verwerfen
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    startIcon={<CheckIcon />}
-                    disabled={busy}
-                    onClick={() =>
-                      setConfirmBulkAction({
-                        action: "accept",
-                        mode: "selected",
-                        count: selectedIdList.length,
-                      })
-                    }
-                  >
-                    Auswahl übernehmen
-                  </Button>
-                </Stack>
-              ) : null}
-            </Paper>
-          ) : null}
-
-          {loading ? (
-            <Typography variant="body2" color="text.secondary">
-              Lade Change Requests...
-            </Typography>
-          ) : null}
-
-          {error ? (
-            <Alert severity="warning">
-              Change Requests konnten aktuell nicht geladen werden ({error}).
-            </Alert>
-          ) : null}
-
-          {!loading && !error && visibleItems.length === 0 ? (
-            <Alert severity="info">Keine offenen Change Requests in dieser Ansicht.</Alert>
-          ) : null}
-
-          <Box>
-            {visibleItems.map((entry, idx) => {
-              const id = readText(entry.id);
-              const isLast = idx === visibleItems.length - 1;
-              const entryCategory =
-                entry.category ??
-                classifyChangeRequest({ type: entry.type, changeRequest: entry.changeRequest });
-              const watchdog = parseWatchdogFinding(entry.changeRequest, entry.type);
-              const rawPayload = parseJsonRecord(entry.changeRequest) || {};
-              const rawIssue = asRecord(rawPayload.issue) || {};
-              const rawItem = asRecord(rawPayload.item) || {};
-              const userNote = readText(rawPayload.note);
-              const isUs = isUsIssueRecord(rawIssue) || isUsIssueRecord(rawItem);
-              const fieldDiffs = watchdog
-                ? []
-                : computeIssueFieldDiffs(rawIssue, rawItem, isUs);
-
-              const title = watchdog
-                ? watchdog.label
-                : `${generateLabel({ series: rawIssue.series as SelectedRoot["series"] })} #${readText(rawIssue.number)}`;
-
-              const subtitle = watchdog
-                ? `${watchdog.entityType === "SERIES" ? "US-Serie" : "US-Ausgabe"}${
-                    watchdog.wikiPageId ? ` • Wiki Page #${watchdog.wikiPageId}` : ""
-                  }`
-                : buildIssueSubtitle(rawIssue);
-
-              return (
-                <Accordion
-                  key={id}
-                  disableGutters
-                  sx={{
-                    borderRadius:
-                      idx === 0
-                        ? isLast
-                          ? "8px"
-                          : "8px 8px 0 0"
-                        : isLast
-                          ? "0 0 8px 8px"
-                          : "0",
-                    mb: isLast ? 0 : 1,
-                    border: "1px solid",
-                    borderColor: "divider",
-                    backgroundColor: "background.paper",
-                    overflow: "hidden",
-                    "&:before": { display: "none" },
-                  }}
-                >
-                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Stack
-                      direction="row"
-                      spacing={1.5}
-                      alignItems="center"
-                      sx={{ width: "100%", pr: 1 }}
-                    >
-                      {canAdmin ? (
-                        <Checkbox
-                          size="small"
-                          checked={Boolean(selectedIds[id])}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={() => handleToggleOne(id)}
-                        />
-                      ) : null}
-
-                      <Stack sx={{ flex: 1, minWidth: 0 }}>
-                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                          <Typography variant="caption" color="text.secondary">
-                            {formatDateTime(entry.createdAt)}
-                          </Typography>
-                          <CategoryChip category={entryCategory} />
-                        </Stack>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }} noWrap>
-                          {title}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" noWrap>
-                          {subtitle}
-                        </Typography>
-                      </Stack>
-                    </Stack>
-                  </AccordionSummary>
-
-                  <AccordionDetails>
-                    <Stack spacing={1.5}>
-                      {userNote ? (
-                        <Alert severity="info" variant="outlined">
-                          <strong>Hinweis des Meldenden:</strong> {userNote}
-                        </Alert>
-                      ) : null}
-
-                      {watchdog ? (
-                        <WatchdogDiffView finding={watchdog} />
-                      ) : (
-                        <StructuredIssueDiffView diffs={fieldDiffs} hasNote={Boolean(userNote)} />
-                      )}
-
-                      <Divider />
-
-                      {canAdmin ? (
-                        <Stack direction="row" spacing={1} justifyContent="flex-end">
-                          <Button
-                            color="error"
-                            variant="outlined"
-                            disabled={busy}
-                            onClick={() => handleDiscard(id)}
-                          >
-                            {watchdog ? "Ignorieren" : "Verwerfen"}
-                          </Button>
-                          <Button
-                            disabled={busy}
-                            variant="contained"
-                            onClick={() => handleAccept(id)}
-                          >
-                            {watchdog ? "Wiki-Stand übernehmen" : "Änderung übernehmen"}
-                          </Button>
-                        </Stack>
-                      ) : null}
-                    </Stack>
-                  </AccordionDetails>
-                </Accordion>
-              );
-            })}
-          </Box>
-
-          {totalPages > 1 ? (
-            <Box sx={{ display: "flex", justifyContent: "center", pt: 1 }}>
-              <Pagination
-                count={totalPages}
-                page={page}
-                onChange={handlePageChange}
+              <Button
+                size="small"
+                variant="contained"
                 color="primary"
-                showFirstButton
-                showLastButton
-              />
-            </Box>
-          ) : null}
-        </Stack>
-      </CardContent>
+                disabled={busy || loading}
+                onClick={() =>
+                  setConfirmBulkAction({
+                    action: "accept",
+                    mode: "category",
+                    count: pageData.filteredCount,
+                  })
+                }
+              >
+                Alle {pageData.filteredCount} übernehmen
+              </Button>
+            </Stack>
+          ) : null
+        }
+      >
+        <Stack spacing={2}>
+            <Tabs
+              value={category}
+              onChange={handleCategoryChange}
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
+              sx={{ borderBottom: 1, borderColor: "divider" }}
+            >
+              {CATEGORY_TABS.map((tab) => {
+                const count = pageData.counts?.[tab.value] ?? 0;
+                return (
+                  <Tab
+                    key={tab.value}
+                    value={tab.value}
+                    disabled={loading || busy}
+                    label={`${tab.label} (${count})`}
+                  />
+                );
+              })}
+            </Tabs>
 
-      <Dialog open={Boolean(confirmBulkAction)} onClose={() => setConfirmBulkAction(null)}>
-        <DialogTitle>
-          {confirmBulkAction?.action === "accept"
+            <Stack
+              direction={{ xs: "column", md: "row" }}
+              spacing={1.5}
+              alignItems={{ xs: "stretch", md: "center" }}
+              justifyContent="space-between"
+            >
+              <Box
+                component="form"
+                onSubmit={handleSearchSubmit}
+                sx={{ display: "flex", gap: 1, flex: 1, maxWidth: { md: 420 } }}
+              >
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Suche nach Serie, Ausgabe, Wiki-Titel..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  slotProps={{
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon fontSize="small" />
+                        </InputAdornment>
+                      ),
+                      endAdornment: searchInput ? (
+                        <InputAdornment position="end">
+                          <IconButton
+                            size="small"
+                            aria-label="Suche leeren"
+                            onClick={() => {
+                              setSearchInput("");
+                              if (activeSearch) {
+                                setActiveSearch("");
+                                setPage(1);
+                                void fetchPage({ nextSearch: "", nextPage: 1 });
+                              }
+                            }}
+                          >
+                            <ClearIcon fontSize="small" />
+                          </IconButton>
+                        </InputAdornment>
+                      ) : null,
+                    },
+                  }}
+                />
+                <Button type="submit" variant="outlined" size="small" disabled={loading || busy}>
+                  Suchen
+                </Button>
+              </Box>
+
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={handleToggleDirection}
+                  disabled={loading || busy}
+                >
+                  Sortierung: {direction === "asc" ? "Älteste zuerst" : "Neueste zuerst"}
+                </Button>
+              </Stack>
+            </Stack>
+
+            {canAdmin && visibleItems.length > 0 ? (
+              <AdminSelectionBar
+                checked={allPageSelected}
+                indeterminate={selectedIdList.length > 0 && !allPageSelected}
+                disabled={loading || busy}
+                onToggleAll={handleToggleAllOnPage}
+                summaryText={
+                  selectedIdList.length > 0
+                    ? `${selectedIdList.length} ausgewählt`
+                    : `Seite ${page} von ${totalPages} (${pageData.filteredCount} Treffer)`
+                }
+                actions={
+                  selectedIdList.length > 0 ? (
+                    <>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        startIcon={<DeleteOutlineIcon />}
+                        disabled={busy || loading}
+                        onClick={() =>
+                          setConfirmBulkAction({
+                            action: "discard",
+                            mode: "selected",
+                            count: selectedIdList.length,
+                          })
+                        }
+                      >
+                        Auswahl verwerfen
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="primary"
+                        startIcon={<CheckIcon />}
+                        disabled={busy || loading}
+                        onClick={() =>
+                          setConfirmBulkAction({
+                            action: "accept",
+                            mode: "selected",
+                            count: selectedIdList.length,
+                          })
+                        }
+                      >
+                        Auswahl übernehmen
+                      </Button>
+                    </>
+                  ) : null
+                }
+              />
+            ) : null}
+
+            {error ? (
+              <Alert severity="warning">
+                Change Requests konnten aktuell nicht geladen werden ({error}).
+              </Alert>
+            ) : null}
+
+            {loading ? <AdminListSkeleton count={4} /> : null}
+
+            {!loading && !error && visibleItems.length === 0 ? (
+              <AdminEmptyState
+                title="Keine offenen Change Requests"
+                description="In dieser Ansicht liegen aktuell keine Einträge vor."
+              />
+            ) : null}
+
+            {!loading ? (
+              <Stack spacing={1.25}>
+                {visibleItems.map((entry) => {
+                  const id = readText(entry.id);
+                  const entryCategory =
+                    entry.category ??
+                    classifyChangeRequest({ type: entry.type, changeRequest: entry.changeRequest });
+                  const watchdog = parseWatchdogFinding(entry.changeRequest, entry.type);
+                  const rawPayload = parseJsonRecord(entry.changeRequest) || {};
+                  const rawIssue = asRecord(rawPayload.issue) || {};
+                  const rawItem = asRecord(rawPayload.item) || {};
+                  const userNote = readText(rawPayload.note);
+                  const isUs = isUsIssueRecord(rawIssue) || isUsIssueRecord(rawItem);
+                  const fieldDiffs = watchdog
+                    ? []
+                    : computeIssueFieldDiffs(rawIssue, rawItem, isUs);
+
+                  const title = watchdog
+                    ? watchdog.label
+                    : `${generateLabel({ series: rawIssue.series as SelectedRoot["series"] })} #${readText(rawIssue.number)}`;
+
+                  const subtitle = watchdog
+                    ? `${watchdog.entityType === "SERIES" ? "US-Serie" : "US-Ausgabe"}${
+                        watchdog.wikiPageId ? ` • Wiki Page #${watchdog.wikiPageId}` : ""
+                      }`
+                    : buildIssueSubtitle(rawIssue);
+
+                  return (
+                    <Accordion
+                      key={id}
+                      disableGutters
+                      elevation={0}
+                      sx={{
+                        borderRadius: "14px !important",
+                        border: "1px solid",
+                        borderColor: "divider",
+                        backgroundColor: "background.paper",
+                        overflow: "hidden",
+                        "&:before": { display: "none" },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          minWidth: 0,
+                          width: "100%",
+                        }}
+                      >
+                        {canAdmin ? (
+                          <Box sx={{ pl: { xs: 0.75, sm: 1.25 }, flexShrink: 0 }}>
+                            <Checkbox
+                              size="small"
+                              checked={Boolean(selectedIds[id])}
+                              disabled={busy}
+                              onChange={() => handleToggleOne(id)}
+                            />
+                          </Box>
+                        ) : null}
+
+                        <AccordionSummary
+                          expandIcon={<ExpandMoreIcon />}
+                          sx={{
+                            flex: 1,
+                            minWidth: 0,
+                            pl: canAdmin ? 0.5 : 2,
+                            "& .MuiAccordionSummary-content": {
+                              minWidth: 0,
+                              my: 1.25,
+                              overflow: "hidden",
+                            },
+                          }}
+                        >
+                          <Stack sx={{ flex: 1, minWidth: 0 }}>
+                            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                              <Typography variant="caption" color="text.secondary">
+                                {formatAdminDateTime(entry.createdAt)}
+                              </Typography>
+                              <CategoryChip category={entryCategory} />
+                            </Stack>
+                            <Typography
+                              variant="subtitle1"
+                              sx={{
+                                fontWeight: 700,
+                                lineHeight: 1.35,
+                                mt: 0.25,
+                                overflowWrap: "anywhere",
+                              }}
+                            >
+                              {title}
+                            </Typography>
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                              sx={{ overflowWrap: "anywhere" }}
+                            >
+                              {subtitle}
+                            </Typography>
+                          </Stack>
+                        </AccordionSummary>
+                      </Box>
+
+                      <AccordionDetails>
+                        <Stack spacing={1.5}>
+                          {userNote ? (
+                            <Alert severity="info" variant="outlined">
+                              <strong>Hinweis des Meldenden:</strong> {userNote}
+                            </Alert>
+                          ) : null}
+
+                          {watchdog ? (
+                            <WatchdogDiffView finding={watchdog} />
+                          ) : (
+                            <StructuredIssueDiffView diffs={fieldDiffs} hasNote={Boolean(userNote)} />
+                          )}
+
+                          <Divider />
+
+                          {canAdmin ? (
+                            <Stack
+                              direction={{ xs: "column-reverse", sm: "row" }}
+                              spacing={1}
+                              justifyContent="flex-end"
+                            >
+                              <Button
+                                color="error"
+                                variant="outlined"
+                                disabled={busy}
+                                onClick={() => handleDiscard(id)}
+                              >
+                                {watchdog ? "Ignorieren" : "Verwerfen"}
+                              </Button>
+                              <Button
+                                disabled={busy}
+                                variant="contained"
+                                onClick={() => handleAccept(id)}
+                              >
+                                {watchdog ? "Wiki-Stand übernehmen" : "Änderung übernehmen"}
+                              </Button>
+                            </Stack>
+                          ) : null}
+                        </Stack>
+                      </AccordionDetails>
+                    </Accordion>
+                  );
+                })}
+              </Stack>
+            ) : null}
+
+            {totalPages > 1 ? (
+              <Box sx={{ display: "flex", justifyContent: "center", pt: 1 }}>
+                <Pagination
+                  count={totalPages}
+                  page={page}
+                  disabled={loading || busy}
+                  onChange={handlePageChange}
+                  color="primary"
+                  showFirstButton
+                  showLastButton
+                />
+              </Box>
+            ) : null}
+        </Stack>
+      </FormPageShell>
+
+      <ConfirmDialog
+        open={Boolean(confirmBulkAction)}
+        title={
+          confirmBulkAction?.action === "accept"
             ? "Einträge gesammelt übernehmen?"
-            : "Einträge gesammelt verwerfen?"}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {confirmBulkAction?.action === "accept"
-              ? `Es werden ${confirmBulkAction?.count ?? 0} Change Requests automatisch angewendet und aus der Queue entfernt.`
-              : `Es werden ${confirmBulkAction?.count ?? 0} Change Requests unwiderruflich verworfen.`}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmBulkAction(null)}>Abbrechen</Button>
-          <Button
-            variant="contained"
-            color={confirmBulkAction?.action === "discard" ? "error" : "primary"}
-            onClick={executeConfirmedBulkAction}
-          >
-            Bestätigen
-          </Button>
-        </DialogActions>
-      </Dialog>
+            : "Einträge gesammelt verwerfen?"
+        }
+        description={
+          confirmBulkAction?.action === "accept"
+            ? `Es werden ${confirmBulkAction?.count ?? 0} Change Requests automatisch angewendet und aus der Queue entfernt.`
+            : `Es werden ${confirmBulkAction?.count ?? 0} Change Requests unwiderruflich verworfen.`
+        }
+        confirmColor={confirmBulkAction?.action === "discard" ? "error" : "primary"}
+        onCancel={() => setConfirmBulkAction(null)}
+        onConfirm={() => void executeConfirmedBulkAction()}
+      />
     </>
   );
 }
@@ -753,6 +844,22 @@ function WatchdogDiffView({ finding }: Readonly<{ finding: ParsedWatchdogFinding
           </TableBody>
         </Table>
       </TableContainer>
+
+      {finding.diffs && finding.diffs.length > 0 ? (
+        <StructuredIssueDiffView
+          diffs={finding.diffs.map((d) => ({
+            path: d.path,
+            label: d.label,
+            category: d.category === "story" ? "story" : "issue",
+            before: d.before,
+            after: d.after,
+          }))}
+        />
+      ) : finding.kind === "content_changed" ? (
+        <Alert severity="info" variant="outlined">
+          Für diesen älteren Change Request liegt noch kein Detail-Diff vor. Beim Übernehmen wird der aktuelle Wiki-Stand automatisch von Marvel Fandom geladen und abgeglichen.
+        </Alert>
+      ) : null}
     </Stack>
   );
 }
@@ -771,50 +878,81 @@ function StructuredIssueDiffView({
   }
 
   return (
-    <TableContainer component={Paper} variant="outlined">
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell sx={{ fontWeight: 600, width: "26%" }}>Feld</TableCell>
-            <TableCell sx={{ fontWeight: 600, width: "37%" }}>Aktuell in DB</TableCell>
-            <TableCell sx={{ fontWeight: 600, width: "37%" }}>Vorgeschlagene Änderung</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {diffs.map((diff) => (
-            <TableRow key={diff.path}>
-              <TableCell sx={{ fontWeight: 500 }}>{diff.label}</TableCell>
-              <TableCell
-                sx={{
-                  color: "error.main",
-                  textDecoration: diff.before !== "—" ? "line-through" : "none",
-                  wordBreak: "break-word",
-                }}
-              >
-                {diff.before}
-              </TableCell>
-              <TableCell
-                sx={{
-                  color: "success.main",
-                  fontWeight: 600,
-                  wordBreak: "break-word",
-                }}
-              >
-                {diff.after}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
-  );
-}
+    <>
+      <Stack spacing={1} sx={{ display: { xs: "flex", md: "none" } }}>
+        {diffs.map((diff) => (
+          <Paper
+            key={diff.path}
+            variant="outlined"
+            sx={{ p: 1.5, borderRadius: "12px", backgroundColor: "background.paper" }}
+          >
+            <Typography variant="caption" fontWeight={700} color="text.secondary" display="block">
+              {diff.label}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                mt: 0.5,
+                color: "error.main",
+                textDecoration: diff.before !== "—" ? "line-through" : "none",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {diff.before}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                mt: 0.25,
+                color: "success.main",
+                fontWeight: 600,
+                overflowWrap: "anywhere",
+              }}
+            >
+              {diff.after}
+            </Typography>
+          </Paper>
+        ))}
+      </Stack>
 
-function formatDateTime(value?: string | null): string {
-  if (!value) return "-";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return String(value);
-  return parsed.toLocaleString("de-DE");
+      <TableContainer component={Paper} variant="outlined" sx={{ display: { xs: "none", md: "block" } }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ fontWeight: 600, width: "26%" }}>Feld</TableCell>
+              <TableCell sx={{ fontWeight: 600, width: "37%" }}>Aktuell in DB</TableCell>
+              <TableCell sx={{ fontWeight: 600, width: "37%" }}>Vorgeschlagene Änderung</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {diffs.map((diff) => (
+              <TableRow key={diff.path}>
+                <TableCell sx={{ fontWeight: 500 }}>{diff.label}</TableCell>
+                <TableCell
+                  sx={{
+                    color: "error.main",
+                    textDecoration: diff.before !== "—" ? "line-through" : "none",
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {diff.before}
+                </TableCell>
+                <TableCell
+                  sx={{
+                    color: "success.main",
+                    fontWeight: 600,
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {diff.after}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </>
+  );
 }
 
 export default function ChangeRequests(props: Readonly<ChangeRequestsProps>) {

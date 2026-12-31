@@ -27,9 +27,13 @@ function IssueCreate(props: Readonly<IssueCreateProps>) {
     defaultMatches: initialGuess?.isDesktop ?? true,
   });
   const snackbarBridge = useSnackbarBridge();
-  const defaultValues = buildIssueCreateDefaultValues(
-    props.selected as unknown as Record<string, unknown>,
-    props.level
+  const defaultValues = React.useMemo(
+    () =>
+      buildIssueCreateDefaultValues(
+        props.selected as unknown as Record<string, unknown>,
+        props.level
+      ),
+    [props.level, props.selected]
   );
 
   return (

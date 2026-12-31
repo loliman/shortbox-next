@@ -4,7 +4,7 @@ import {
   readActivePreviewImportQueue,
   clearActivePreviewImportQueue,
   readStagedPreviewImport,
-  clearStagedPreviewImport,
+  discardStagedPreviewImport,
 } from "@/src/lib/server/preview-import-session";
 import { runCheckPaniniPreviewPipeline } from "@/src/services/preview-auto-pipeline";
 import { commitStagedPreviewImport } from "@/src/services/preview-batch-commit";
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
 
   if (contentType.includes("application/json")) {
     const body = (await request.json().catch(() => ({}))) as {
-      action?: "trigger-check" | "commit" | "discard" | "toggle-draft" | "set-selection" | "update-draft";
+      action?: "trigger-check" | "commit" | "complete" | "discard" | "toggle-draft" | "set-selection" | "update-draft";
       force?: boolean;
       approvedDraftIds?: string[];
       draftId?: string;
@@ -70,8 +70,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (body.action === "discard") {
-      await clearStagedPreviewImport();
+    if (body.action === "complete" || body.action === "discard") {
+      await discardStagedPreviewImport();
       await clearActivePreviewImportQueue();
       return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
     }
@@ -140,7 +140,7 @@ export async function DELETE() {
   const auth = await requireApiAdminSession();
   if (auth.response) return auth.response;
 
-  await clearStagedPreviewImport();
+  await discardStagedPreviewImport();
   await clearActivePreviewImportQueue();
 
   return NextResponse.json(
