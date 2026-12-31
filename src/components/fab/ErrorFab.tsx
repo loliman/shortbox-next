@@ -79,10 +79,12 @@ function ErrorFabView(props: Readonly<ErrorFabProps>) {
         color="primary"
         size="medium"
         onClick={handleClick}
-        onMouseEnter={() => setIsHovered(true)}
+        onMouseEnter={() => {
+          if (globalThis.matchMedia?.("(hover: hover)")?.matches) {
+            setIsHovered(true);
+          }
+        }}
         onMouseLeave={() => setIsHovered(false)}
-        onFocus={() => setIsHovered(true)}
-        onBlur={() => setIsHovered(false)}
         sx={{
           position: "relative",
           boxShadow: 3,

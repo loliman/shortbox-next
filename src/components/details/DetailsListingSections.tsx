@@ -33,7 +33,7 @@ export function IssueHistoryList(props: Readonly<IssueHistoryListProps>) {
   const issues = props.issues ?? [];
   const showSort = props.showSort ?? true;
   const compactLayout = Boolean(props.compactLayout);
-  const listingView = getListingView(props.query);
+  const listingView = getListingView(props.query, compactLayout ? "strip" : "gallery");
   const previewProps = props.previewProps ?? {};
   const galleryGridColumns = compactLayout
     ? "repeat(2, minmax(0, 1fr))"
@@ -110,7 +110,10 @@ export function IssueHistoryPlaceholder(
   props: Readonly<{ query?: QueryState; compactLayout?: boolean }>
 ) {
   const compactLayout = Boolean(props.compactLayout);
-  const listingView = getListingView(props.query as ListingQuery);
+  const listingView = getListingView(
+    props.query as ListingQuery,
+    compactLayout ? "strip" : "gallery"
+  );
   const galleryGridColumns = compactLayout
     ? "repeat(2, minmax(0, 1fr))"
     : {

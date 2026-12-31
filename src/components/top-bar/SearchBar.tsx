@@ -50,6 +50,7 @@ interface SearchBarProps {
   autoFocus?: boolean;
   compactLayout?: boolean;
   inContentGrid?: boolean;
+  inlinePopper?: boolean;
   onFocus?: (event: SearchFocusEvent, focus: boolean) => void;
   /** Current active filter JSON string (from ?filter= query param) */
   filterQuery?: string | null;
@@ -70,11 +71,12 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
   const [focused, setFocused] = useState(false);
   const [luckyLoading, setLuckyLoading] = useState(false);
 
-  const [shortcutHint, setShortcutHint] = useState("⌘K");
+  const [shortcutHint, setShortcutHint] = useState("");
+  const compactLayout = Boolean(ownProps.compactLayout);
 
   useEffect(() => {
     const isTouch = globalThis.matchMedia?.("(pointer: coarse)")?.matches;
-    if (isTouch) {
+    if (compactLayout || isTouch) {
       setShortcutHint("");
       return;
     }
@@ -83,11 +85,11 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
       navigator.userAgent ??
       "";
     setShortcutHint(/Mac|iPhone|iPad|iPod/i.test(platform) ? "⌘K" : "⌃K");
-  }, []);
+  }, [compactLayout]);
 
   const us = Boolean(ownProps.us);
-  const compactLayout = Boolean(ownProps.compactLayout);
   const inContentGrid = Boolean(ownProps.inContentGrid);
+  const inlinePopper = Boolean(ownProps.inlinePopper);
   const filterQuery = ownProps.filterQuery ?? null;
 
   // ---------------------------------------------------------------------------
@@ -1123,6 +1125,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
               focused={focused}
               compactLayout={compactLayout}
               inContentGrid={inContentGrid}
+              inlinePopper={inlinePopper}
               autoFocus={Boolean(ownProps.autoFocus)}
               shortcutHint={shortcutHint}
               flavor={flavor}
@@ -1247,7 +1250,7 @@ export default function SearchBar(ownProps: Readonly<SearchBarProps>) {
             variant="text"
             disabled={navigationPending}
             onClick={() => {
-              if (typeof window !== "undefined") {
+              if (!compactLayout && typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("shortbox:open-drawer"));
               }
               push(buildRouteHref(us ? "/us" : "/de", null, { browse: "1" }));

@@ -4,7 +4,9 @@ import {
   readNavigationFilterState,
   readNavigationIssues,
   readNavigationSeries,
+  readAllNavigationSeries,
   readAllNavigationSeriesCached,
+  toJsonOrNull,
 } from "@/src/lib/read/navigation-read";
 import { resolveNavigationFilterQuery } from "@/src/lib/routes/seo-filter-navigation";
 
@@ -24,11 +26,22 @@ export async function GET(request: NextRequest) {
     if (scope === "series") {
       const publisher = (searchParams.get("publisher") || "").trim();
       if (!publisher) {
-        const items = await readAllNavigationSeriesCached(
-          us,
-          JSON.stringify(filterState.directIssueWhere),
-          JSON.stringify(filterState.filteredIssueIds)
-        );
+        const directIssueWhereJson = toJsonOrNull(filterState.directIssueWhere);
+        const filteredIssueIdsJson = toJsonOrNull(filterState.filteredIssueIds);
+        let items;
+        try {
+          items = await readAllNavigationSeriesCached(
+            us,
+            directIssueWhereJson,
+            filteredIssueIdsJson
+          );
+        } catch {
+          items = await readAllNavigationSeries({
+            us,
+            directIssueWhere: filterState.directIssueWhere,
+            filteredIssueIds: filterState.filteredIssueIds,
+          });
+        }
         return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
       }
 

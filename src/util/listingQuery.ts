@@ -31,8 +31,13 @@ export function getListingDirection(query: ListingQuery): string {
   return query?.direction ?? DEFAULT_DIRECTION;
 }
 
-export function getListingView(query: ListingQuery): "strip" | "gallery" {
-  return query?.view === "strip" ? "strip" : "gallery";
+export function getListingView(
+  query: ListingQuery,
+  defaultView: "strip" | "gallery" = "gallery"
+): "strip" | "gallery" {
+  if (query?.view === "strip") return "strip";
+  if (query?.view === "gallery") return "gallery";
+  return defaultView;
 }
 
 export function buildSortNavigationQuery(

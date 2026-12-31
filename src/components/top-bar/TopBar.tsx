@@ -1,6 +1,8 @@
 "use client";
 
 import Toolbar from "@mui/material/Toolbar";
+import Drawer from "@mui/material/Drawer";
+import Typography from "@mui/material/Typography";
 import Switch from "@mui/material/Switch";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
@@ -402,19 +404,20 @@ export default function TopBar(ownProps: Readonly<TopBarProps>) {
           )}
         </Toolbar>
 
-        {compactLayout && mobileSearchOpen && !hideSearchBar ? (
-          <MobileSearchOverlay
-            us={us}
-            query={query}
-            isFilterActive={isFilter}
-            session={ownProps.session}
-            initialFilterCount={ownProps.initialFilterCount}
-            onClose={() => setMobileSearchOpen(false)}
-          />
-        ) : null}
-
         {progressVisible ? <GlobalNavigationIndicator /> : null}
       </AppBar>
+
+      {compactLayout && !hideSearchBar ? (
+        <MobileSearchSheet
+          open={mobileSearchOpen}
+          us={us}
+          query={query}
+          isFilterActive={isFilter}
+          session={ownProps.session}
+          initialFilterCount={ownProps.initialFilterCount}
+          onClose={() => setMobileSearchOpen(false)}
+        />
+      ) : null}
 
       {compactLayout ? (
         <DeferredMobileBottomBar
@@ -584,7 +587,8 @@ function TopBarSearchCenter(props: Readonly<{
   );
 }
 
-function MobileSearchOverlay(props: Readonly<{
+function MobileSearchSheet(props: Readonly<{
+  open: boolean;
   us: boolean;
   query?: { filter?: string | null; order?: string | null; direction?: string | null } | null;
   isFilterActive?: string | null;
@@ -596,6 +600,7 @@ function MobileSearchOverlay(props: Readonly<{
   const flavor = themeContext?.designFlavor ?? "mac";
   const { push } = usePendingNavigation();
   const handleFilterChange = (nextFilter: string | null) => {
+    props.onClose();
     push(
       buildRouteHref(window.location.pathname, props.query, {
         filter: nextFilter,
@@ -606,71 +611,92 @@ function MobileSearchOverlay(props: Readonly<{
   };
 
   return (
-    <Box
-      sx={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        top: 0,
-        zIndex: (theme) => theme.zIndex.drawer + 3,
-        px: 0,
-        py: 0.75,
-        bgcolor: (theme) =>
-          theme.palette.mode === "dark" ? "#0f172a" : theme.palette.primary.main,
-        borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
+    <Drawer
+      anchor="bottom"
+      open={props.open}
+      onClose={props.onClose}
+      ModalProps={{ keepMounted: false }}
+      slotProps={{
+        paper: {
+          sx: {
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            height: "78dvh",
+            maxHeight: "78dvh",
+            backgroundColor: "var(--shortbox-glass-bg-drawer) !important",
+            backdropFilter: "var(--shortbox-glass-blur)",
+            borderTop: "1px solid",
+            borderTopColor: "rgba(0, 0, 0, 0.08)",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+            '[data-theme="dark"] &': {
+              borderTopColor: "rgba(255, 255, 255, 0.1)",
+            },
+          },
+        },
       }}
     >
-      <Box sx={{ width: "95vw", mx: "auto", position: "relative" }}>
-        <Box sx={{ minWidth: 0, pr: 7.5 }}>
-          <SearchBar
-            us={props.us}
-            autoFocus={true}
-            compactLayout={true}
-            filterQuery={props.isFilterActive}
-            onFilterChange={handleFilterChange}
-            hasSession={Boolean(props.session?.loggedIn)}
-            initialFilterCount={props.initialFilterCount}
-            onFocus={(
-              _event: React.FocusEvent<HTMLElement> | React.MouseEvent<HTMLElement> | null,
-              focus: boolean
-            ) => {
-              if (!focus) props.onClose();
-            }}
-          />
-        </Box>
+      <Box
+        sx={{
+          width: 36,
+          height: 5,
+          borderRadius: 2.5,
+          backgroundColor: (theme) =>
+            theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.2)" : "rgba(0, 0, 0, 0.2)",
+          mx: "auto",
+          mt: 1.25,
+          mb: 0.75,
+          flexShrink: 0,
+        }}
+      />
+      <Box
+        sx={{
+          px: 2,
+          pb: 1,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
+          flexShrink: 0,
+        }}
+      >
+        <Typography variant="subtitle1" sx={{ fontWeight: 700, fontSize: "1rem" }}>
+          Suche
+        </Typography>
         <IconButton
-          size="small"
-          color="inherit"
           aria-label="Suche schließen"
           onClick={props.onClose}
           sx={{
-            position: "absolute",
-            right: 4,
-            top: "50%",
-            transform: "translateY(-50%)",
-            zIndex: (theme) => theme.zIndex.appBar + 4,
-            p: 0.75,
-            bgcolor: (theme) =>
-              theme.palette.mode === "dark"
-                ? alpha(theme.palette.common.white, 0.08)
-                : alpha(theme.palette.common.black, 0.12),
-            border: "1px solid",
-            borderColor: (theme) =>
-              theme.palette.mode === "dark"
-                ? alpha(theme.palette.common.white, 0.14)
-                : alpha(theme.palette.common.black, 0.12),
-            "&:hover": {
-              bgcolor: (theme) =>
-                theme.palette.mode === "dark"
-                  ? alpha(theme.palette.common.white, 0.14)
-                  : alpha(theme.palette.common.black, 0.18),
-            },
+            width: 40,
+            height: 40,
+            color: "text.secondary",
           }}
         >
           <AppClearIcon flavor={flavor} />
         </IconButton>
       </Box>
-    </Box>
+      <Box
+        sx={{
+          px: 2,
+          pb: "calc(1rem + env(safe-area-inset-bottom))",
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+        }}
+      >
+        <SearchBar
+          us={props.us}
+          autoFocus={true}
+          compactLayout={true}
+          inlinePopper={true}
+          filterQuery={props.isFilterActive}
+          onFilterChange={handleFilterChange}
+          hasSession={Boolean(props.session?.loggedIn)}
+          initialFilterCount={props.initialFilterCount}
+        />
+      </Box>
+    </Drawer>
   );
 }
 

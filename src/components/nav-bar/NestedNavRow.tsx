@@ -154,7 +154,7 @@ const ExpandToggle = React.memo(function ExpandToggle(props: Readonly<ExpandTogg
   const Icon = ChevronRightIcon;
 
   return (
-      <ListItemIcon sx={{ minWidth: 32, justifyContent: "center" }}>
+      <ListItemIcon sx={{ minWidth: { xs: 44, md: 32 }, justifyContent: "center" }}>
         <IconButton
           size="small"
           aria-label={props.expanded ? "Einklappen" : "Ausklappen"}
@@ -164,6 +164,8 @@ const ExpandToggle = React.memo(function ExpandToggle(props: Readonly<ExpandTogg
             props.onToggle();
           }}
           sx={{
+            width: { xs: 44, md: 28 },
+            height: { xs: 44, md: 28 },
             color: "var(--mui-palette-text-primary)",
             transition: "transform 0.2s ease",
             transform: props.expanded ? "rotate(90deg)" : "rotate(0deg)",
@@ -183,8 +185,19 @@ export function NestedEmptyRow({
   message?: string;
 }>) {
   return (
-    <ListItem component="div" sx={{ pl: getDepthPadding(depth) }}>
-      <ListItemText primary={message} />
+    <ListItem component="div" sx={{ pl: `calc(${getDepthPadding(depth)} + 36px)`, py: 0.5 }}>
+      <ListItemText
+        primary={message}
+        slotProps={{
+          primary: {
+            sx: {
+              fontSize: "0.82rem",
+              color: "text.secondary",
+              fontStyle: "italic",
+            },
+          },
+        }}
+      />
     </ListItem>
   );
 }

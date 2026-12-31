@@ -51,6 +51,9 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
   const flags = getIssuePreviewFlags(props.issue, us, hasSession);
   const url = buildRouteHref(getIssueUrl(props.issue, us), props.query);
   const issueLabel = getIssueLabel(props.issue);
+  const issueLabelMatch = /^(.*?)\s+(#\S+)$/.exec(issueLabel.trim());
+  const issueTitlePart = issueLabelMatch ? issueLabelMatch[1] : issueLabel;
+  const issueNumberPart = issueLabelMatch ? issueLabelMatch[2] : null;
   const { isNavigating, handleClick } = usePreviewNavigation(url);
   let backgroundImage = `url(${effectiveCoverUrl})`;
   if (isCoverLoading) {
@@ -186,17 +189,18 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
                 size="small"
                 sx={(theme) => ({
                   position: "absolute",
-                  top: 10,
-                  right: 10,
+                  top: { xs: 6, sm: 10 },
+                  right: { xs: 6, sm: 10 },
                   zIndex: 1,
-                  height: 22,
+                  height: { xs: 20, sm: 22 },
                   borderRadius: "9999px",
                   fontWeight: 600,
+                  fontSize: { xs: "0.66rem", sm: "0.75rem" },
                   backdropFilter: "blur(8px)",
                   backgroundColor: "rgba(255,255,255,0.9)",
                   color: "text.primary",
                   "& .MuiChip-label": {
-                    px: 1.25,
+                    px: { xs: 0.85, sm: 1.25 },
                   },
                   ...theme.applyStyles("dark", {
                     backgroundColor: "rgba(17,17,17,0.84)",
@@ -219,21 +223,48 @@ export default function IssuePreviewSmall(props: Readonly<IssuePreviewSmallProps
             }}
           >
             <Stack spacing={0.2} sx={{ minWidth: 0 }}>
-              <Typography
-                variant="subtitle1"
+              <Box
                 sx={{
-                  fontSize: { xs: "0.82rem", sm: "0.95rem" },
-                  lineHeight: 1.28,
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
-                  overflow: "hidden",
-                  fontWeight: 600,
-                  color: "text.primary",
+                  display: "flex",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                  gap: 0.75,
+                  minWidth: 0,
                 }}
               >
-                {issueLabel}
-              </Typography>
+                <Typography
+                  variant="subtitle1"
+                  sx={{
+                    fontSize: { xs: "0.82rem", sm: "0.95rem" },
+                    lineHeight: 1.28,
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                    fontWeight: 600,
+                    color: "text.primary",
+                    minWidth: 0,
+                    flex: 1,
+                  }}
+                >
+                  {issueTitlePart}
+                </Typography>
+                {issueNumberPart ? (
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontSize: { xs: "0.78rem", sm: "0.88rem" },
+                      lineHeight: 1.28,
+                      fontWeight: 700,
+                      color: "primary.main",
+                      whiteSpace: "nowrap",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {issueNumberPart}
+                  </Typography>
+                ) : null}
+              </Box>
 
               {variant ? (
                 <Typography

@@ -164,7 +164,7 @@ export default function HomeFeedClient(props: Readonly<HomeFeedClientProps>) {
   const handleResetAll = React.useCallback(() => {
     push(buildRouteHref(window.location.pathname, null, { filter: null }));
   }, [push]);
-  const listingView = getListingView(query);
+  const listingView = getListingView(query, compactLayout ? "strip" : "gallery");
   const galleryGridColumns = compactLayout
     ? "repeat(2, minmax(0, 1fr))"
     : {

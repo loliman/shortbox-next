@@ -15,8 +15,10 @@ describe("listingQuery defaults", () => {
     expect(getListingView(undefined)).toBe("gallery");
   });
 
-  it("should return strip view only when explicitly requested", () => {
+  it("should return strip view only when explicitly requested or defaulted", () => {
     expect(getListingView({ view: "strip" })).toBe("strip");
     expect(getListingView({ view: "gallery" })).toBe("gallery");
+    expect(getListingView(undefined, "strip")).toBe("strip");
+    expect(getListingView({ view: "gallery" }, "strip")).toBe("gallery");
   });
 });

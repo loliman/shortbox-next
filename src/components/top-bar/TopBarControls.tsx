@@ -316,15 +316,15 @@ export function MobileBottomBar(props: Readonly<MobileBottomBarProps>) {
         transition: "background-color 250ms ease, color 250ms ease, border-color 250ms ease, box-shadow 250ms ease",
       })}
     >
-      {props.showNavigation ? (
-        <IconButton
-          color="inherit"
-          aria-label="Navigation umschalten"
-          onClick={props.onToggleDrawer}
-        >
-          <props.HamburgerIconComponent open={Boolean(props.drawerOpen)} />
-        </IconButton>
-      ) : null}
+      <IconButton
+        color="inherit"
+        aria-label="Navigation umschalten"
+        disabled={!props.showNavigation}
+        onClick={props.showNavigation ? props.onToggleDrawer : undefined}
+        sx={!props.showNavigation ? { opacity: 0.3 } : undefined}
+      >
+        <props.HamburgerIconComponent open={Boolean(props.drawerOpen)} />
+      </IconButton>
       <IconButton color="inherit" aria-label="Suche öffnen" onClick={props.onOpenSearch}>
         <AppSearchIcon flavor={flavor} />
       </IconButton>

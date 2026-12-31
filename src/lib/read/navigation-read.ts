@@ -39,7 +39,7 @@ export type NavigationIssuesScope = NavigationScope & {
   startyear?: number | null;
 };
 
-function toJsonOrNull(value: unknown) {
+export function toJsonOrNull(value: unknown) {
   if (value === null || value === undefined) return null;
 
   return JSON.stringify(value, (_, currentValue) =>

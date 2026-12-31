@@ -70,17 +70,21 @@ export function IssueCoverGalleryClient(props: Readonly<IssueCoverGalleryClientP
             }}
             sx={{
               position: "absolute",
-              top: 1,
-              right: 2,
+              top: coverExpanded ? 8 : 2,
+              right: 8,
               zIndex: 2,
               color: "common.white",
-              p: 0.25,
-              "&:hover": { bgcolor: "transparent" },
+              width: coverExpanded ? 36 : 22,
+              height: coverExpanded ? 36 : 22,
+              bgcolor: "rgba(0,0,0,0.56)",
+              border: "1px solid rgba(255,255,255,0.35)",
+              backdropFilter: "blur(6px)",
+              "&:hover": { bgcolor: "rgba(0,0,0,0.72)" },
               transform: coverExpanded ? "rotate(45deg)" : "rotate(0deg)",
-              transition: "transform 180ms ease",
+              transition: "transform 180ms ease, width 180ms ease, height 180ms ease, top 180ms ease",
             }}
           >
-            <AddIcon sx={{ fontSize: 20 }} />
+            <AddIcon sx={{ fontSize: coverExpanded ? 20 : 16 }} />
           </IconButton>
           <Collapse
             in={coverExpanded}
@@ -115,8 +119,36 @@ function IssueCoverGalleryFrame(props: Readonly<{
   onNavigate: (index: number) => void;
   embedded?: boolean;
 }>) {
+  const touchStartRef = React.useRef<{ x: number; y: number } | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (props.issues.length <= 1 || e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || props.issues.length <= 1 || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    if (dx < 0 && props.activeIndex < props.maxIndex) {
+      props.onNavigate(props.activeIndex + 1);
+    } else if (dx > 0 && props.activeIndex > 0) {
+      props.onNavigate(props.activeIndex - 1);
+    }
+  };
+
   return (
-    <Box sx={{ position: "relative", width: "100%", paddingTop: "150%" }}>
+    <Box
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      sx={{ position: "relative", width: "100%", paddingTop: "150%" }}
+    >
       <Box sx={{ position: "absolute", inset: 0 }}>
         <IssueCover us={props.us} issue={props.activeIssue} embedded={props.embedded} />
       </Box>
@@ -162,12 +194,13 @@ function coverGalleryArrowSx(side: "left" | "right") {
     transform: "translateY(-50%)",
     zIndex: 2,
     color: "common.white",
-    bgcolor: "rgba(0,0,0,0.44)",
+    bgcolor: "rgba(0,0,0,0.56)",
     border: "1px solid rgba(255,255,255,0.35)",
-    width: 34,
-    height: 34,
+    backdropFilter: "blur(6px)",
+    width: 40,
+    height: 40,
     "&:hover": {
-      bgcolor: "rgba(0,0,0,0.6)",
+      bgcolor: "rgba(0,0,0,0.72)",
     },
   };
 }

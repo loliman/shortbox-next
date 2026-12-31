@@ -137,7 +137,7 @@ export default function FormPageShell({
           spacing={2.5}
           sx={{
             flexGrow: 1,
-            pb: actions ? { xs: 4, sm: 4 } : 0,
+            pb: actions ? { xs: 10, sm: 9 } : 0,
             ...contentSx,
           }}
         >

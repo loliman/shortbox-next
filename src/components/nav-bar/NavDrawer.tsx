@@ -202,8 +202,19 @@ export default function NavDrawer(props: Readonly<NavDrawerProps>) {
           <IconButton
             aria-label="Navigation schließen"
             onClick={toggleDrawer}
-            size="small"
-            sx={{ color: "text.secondary" }}
+            sx={{
+              ml: 0.5,
+              width: 38,
+              height: 38,
+              flexShrink: 0,
+              color: "text.secondary",
+              bgcolor: (theme) =>
+                theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.05)",
+              "&:hover": {
+                bgcolor: (theme) =>
+                  theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.1)",
+              },
+            }}
           >
             <ClearIcon sx={{ fontSize: 18 }} />
           </IconButton>

@@ -5,6 +5,8 @@ import CardMedia from "@mui/material/CardMedia";
 import Dialog from "@mui/material/Dialog";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
+import IconButton from "@mui/material/IconButton";
+import CloseIcon from "@mui/icons-material/Close";
 import type { PreviewIssue } from "../../issue-preview/utils/issuePreviewUtils";
 import { getIssueLabel } from "../../../lib/routes/issue-presentation";
 import { getPreferredCoverUrl } from "../../generic/coverUrl";
@@ -100,6 +102,7 @@ export function IssueCover(props: Readonly<IssueCoverProps>) {
       >
         <Box
           sx={(theme) => ({
+            position: "relative",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -116,6 +119,27 @@ export function IssueCover(props: Readonly<IssueCoverProps>) {
             }),
           })}
         >
+          <IconButton
+            aria-label="Cover-Ansicht schließen"
+            onClick={() => setIsOpen(false)}
+            sx={{
+              position: "absolute",
+              top: 12,
+              right: 12,
+              zIndex: 2,
+              width: 44,
+              height: 44,
+              color: "common.white",
+              bgcolor: "rgba(0, 0, 0, 0.65)",
+              border: "1px solid rgba(255, 255, 255, 0.35)",
+              backdropFilter: "blur(8px)",
+              "&:hover": {
+                bgcolor: "rgba(0, 0, 0, 0.82)",
+              },
+            }}
+          >
+            <CloseIcon />
+          </IconButton>
           <Box
             component="img"
             src={displayUrl}

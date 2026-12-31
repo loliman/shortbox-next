@@ -51,7 +51,7 @@ export default function SortContainer(ownProps: Readonly<SortContainerProps>) {
 
   const currentOrder = toValidSortOption(getListingOrder(query));
   const currentDirection = toDirection(getListingDirection(query));
-  const currentView = getListingView(query);
+  const currentView = getListingView(query, ownProps.compactLayout ? "strip" : "gallery");
   const hasArcFilter = typeof query?.filter === "string" && query.filter.includes('"arcs"');
   const visibleSortOptions = SORT_OPTIONS.filter(
     (option) => option !== "readingorder" || currentOrder === "readingorder" || hasArcFilter

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
@@ -20,6 +20,16 @@ import { env } from "@/src/lib/env";
 
 const SITE_URL = env.NEXT_PUBLIC_SITE_URL;
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     default: "Shortbox",
@@ -27,6 +37,14 @@ export const metadata: Metadata = {
   },
   description: "Shortbox listet deutsche und US-Marvel-Veröffentlichungen serverseitig und detailreich auf.",
   applicationName: "Shortbox",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Shortbox",
+  },
+  icons: {
+    apple: "/Shortbox_Logo.png",
+  },
   openGraph: {
     siteName: "Shortbox",
     locale: "de_DE",

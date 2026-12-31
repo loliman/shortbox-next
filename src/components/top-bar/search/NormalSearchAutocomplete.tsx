@@ -4,9 +4,11 @@ import React from "react";
 import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { alpha } from "@mui/material/styles";
+import { AppClearIcon } from "../../generic/Icons";
 import type { DesignFlavor } from "../../generic/AppContext";
 import type { RenderChipToken } from "../../../lib/filter-query-syntax";
 import FilterQueryChips from "../FilterQueryChips";
@@ -21,6 +23,7 @@ interface NormalSearchAutocompleteProps {
   focused: boolean;
   compactLayout: boolean;
   inContentGrid?: boolean;
+  inlinePopper?: boolean;
   autoFocus: boolean;
   shortcutHint: string;
   flavor: DesignFlavor;
@@ -51,8 +54,10 @@ export default function NormalSearchAutocomplete(
     focused,
     compactLayout,
     inContentGrid = false,
+    inlinePopper = false,
     autoFocus,
     shortcutHint,
+    flavor,
     pattern,
     shortQuery,
     resolvedOptions,
@@ -79,22 +84,23 @@ export default function NormalSearchAutocomplete(
       open={focused && (resolvedOptions.length > 0 || !shortQuery || pattern.trim().length > 0)}
       slotProps={{
         popper: {
-          sx: inContentGrid
-            ? {
-                zIndex: (theme) => theme.zIndex.appBar + 3,
-                pt: 1,
-              }
-            : {
-                position: "fixed !important",
-                top: { xs: "86px !important", sm: "94px !important" },
-                left: "50% !important",
-                right: "auto !important",
-                transform: "translateX(-50%) !important",
-                width: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
-                maxWidth: compactLayout ? "95vw !important" : "96vw !important",
-                minWidth: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
-                zIndex: (theme) => theme.zIndex.appBar + 3,
-              },
+          sx:
+            inContentGrid || inlinePopper
+              ? {
+                  zIndex: (theme) => theme.zIndex.appBar + 3,
+                  pt: 1,
+                }
+              : {
+                  position: "fixed !important",
+                  top: { xs: "86px !important", sm: "94px !important" },
+                  left: "50% !important",
+                  right: "auto !important",
+                  transform: "translateX(-50%) !important",
+                  width: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
+                  maxWidth: compactLayout ? "95vw !important" : "96vw !important",
+                  minWidth: compactLayout ? "95vw !important" : "min(96vw, 770px) !important",
+                  zIndex: (theme) => theme.zIndex.appBar + 3,
+                },
         },
         paper: {
           sx: (theme) => ({
@@ -197,6 +203,8 @@ export default function NormalSearchAutocomplete(
       onBlur={(e) => onNormalFocus(e, false)}
       renderOption={(optionProps, option) => {
         const { key, ...rest } = optionProps;
+        const rawLabel = option.label || "";
+        const issueMatch = /^(.*?)\s+(#\S+)$/.exec(rawLabel.trim());
         return (
           <li key={key} {...rest}>
             <Box
@@ -208,9 +216,53 @@ export default function NormalSearchAutocomplete(
                 minWidth: 0,
               }}
             >
-              <Typography component="span" noWrap sx={{ flex: 1, fontSize: "0.92rem", fontWeight: 500 }}>
-                {option.label || ""}
-              </Typography>
+              <Box
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: 0.5,
+                }}
+              >
+                <Typography
+                  component="span"
+                  sx={{
+                    fontSize: "0.92rem",
+                    fontWeight: 500,
+                    lineHeight: 1.3,
+                    ...(compactLayout
+                      ? {
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                          whiteSpace: "normal",
+                        }
+                      : {
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }),
+                  }}
+                >
+                  {issueMatch ? issueMatch[1] : rawLabel}
+                </Typography>
+                {issueMatch ? (
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontSize: "0.92rem",
+                      fontWeight: 700,
+                      color: "primary.main",
+                      whiteSpace: "nowrap",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {issueMatch[2]}
+                  </Typography>
+                ) : null}
+              </Box>
               <Typography
                 component="span"
                 variant="caption"
@@ -369,7 +421,7 @@ export default function NormalSearchAutocomplete(
                 placeholder:
                   filterTokens.length > 0
                     ? "weiteren Filter eingeben…"
-                    : shortcutHint
+                    : !compactLayout && shortcutHint
                       ? `Suchen · ${shortcutHint}`
                       : "Suchen",
                 onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -395,6 +447,20 @@ export default function NormalSearchAutocomplete(
                   <>
                     {resolvedLoading ? (
                       <CircularProgress color="inherit" size={18} />
+                    ) : null}
+                    {pattern.length > 0 ? (
+                      <IconButton
+                        size="small"
+                        aria-label="Suche leeren"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          onPatternChange("");
+                          inputRef.current?.focus();
+                        }}
+                        sx={{ p: 0.5, color: "text.secondary" }}
+                      >
+                        <AppClearIcon flavor={flavor} sx={{ fontSize: 16 }} />
+                      </IconButton>
                     ) : null}
                     {InputProps.endAdornment}
                   </>
