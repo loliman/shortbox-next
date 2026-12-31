@@ -566,18 +566,34 @@ function renderIssueSummaryCard(
 function IssueDetailsMobileContent(props: Readonly<IssueDetailsContentProps>) {
   return (
     <Box sx={{ display: { xs: "flex", lg: "none" }, flexDirection: "column", gap: 2 }}>
-      {renderVariantSection(props.issue, props.selected, props.session, props.us)}
-      {renderAddInfo(props.issue)}
-      {renderIssueSummaryCard(
-        props.coverGalleryIssues,
-        props.issue,
-        props.detailsComponent,
-        props.query,
-        props.selected,
-        props.us
-      )}
-      {renderBottomSection(props.BottomComponent, props.issue, props.query, props.session, props.us)}
-      {props.coverAttribution ? <Box>{props.coverAttribution}</Box> : null}
+      <Box sx={{ order: 1, minWidth: 0 }}>
+        {renderVariantSection(props.issue, props.selected, props.session, props.us)}
+      </Box>
+      {props.issue.addinfo ? (
+        <Box sx={{ order: 2, minWidth: 0 }}>{renderAddInfo(props.issue)}</Box>
+      ) : null}
+      <Box sx={{ order: 4, minWidth: 0 }}>
+        {renderIssueSummaryCard(
+          props.coverGalleryIssues,
+          props.issue,
+          props.detailsComponent,
+          props.query,
+          props.selected,
+          props.us
+        )}
+      </Box>
+      {props.BottomComponent ? (
+        <Box sx={{ display: "contents" }}>
+          <props.BottomComponent
+            query={props.query}
+            selected={props.issue}
+            issue={props.issue}
+            us={props.us}
+            session={props.session}
+          />
+        </Box>
+      ) : null}
+      {props.coverAttribution ? <Box sx={{ order: 6 }}>{props.coverAttribution}</Box> : null}
     </Box>
   );
 }

@@ -67,7 +67,7 @@ export function ReadingOrderNavigation(props: Readonly<ReadingOrderNavigationPro
   const totalCards = (hasSeriesNav ? 1 : 0) + contexts.length;
 
   return (
-    <Box sx={{ mb: 2 }}>
+    <Box sx={{ mb: { xs: 0, lg: 2 }, order: { xs: 3, lg: 0 }, minWidth: 0, width: "100%" }}>
       {hasSeriesNav && seriesNavigation ? (
         <SeriesNeighborCard
           cardIdx={0}

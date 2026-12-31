@@ -77,12 +77,13 @@ export async function IssueDetailsDEBottom(props: Readonly<IssueDetailsDEBottomP
   const stories = rawStories.filter((item) => Boolean(item && typeof item === "object")) as ItemLike[];
 
   return (
-    <Box sx={{ mt: 0 }}>
+    <Box sx={{ mt: 0, display: { xs: "contents", lg: "block" } }}>
       <ReadingOrderNavigation
         seriesNavigation={seriesNavigation}
         contexts={readingOrderContexts}
         us={false}
       />
+      <Box sx={{ order: { xs: 5, lg: 0 }, minWidth: 0, width: "100%" }}>
       {hasBundleItems ? (
         <Box sx={{ mb: 4 }}>
           <Contains
@@ -108,6 +109,7 @@ export async function IssueDetailsDEBottom(props: Readonly<IssueDetailsDEBottomP
           itemDetails={IssueDetailsDEStoryDetails}
         />
       ) : null}
+      </Box>
     </Box>
   );
 }

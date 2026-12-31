@@ -48,20 +48,22 @@ export async function IssueDetailsUSBottom(props: Readonly<IssueDetailsUSBottomP
   const stories = rawStories.filter((item) => Boolean(item && typeof item === "object")) as ItemLike[];
 
   return (
-    <Box sx={{ mt: 0 }}>
+    <Box sx={{ mt: 0, display: { xs: "contents", lg: "block" } }}>
       <ReadingOrderNavigation
         seriesNavigation={seriesNavigation}
         contexts={readingOrderContexts}
         us={true}
       />
-      <Contains
-        {...props}
-        header=""
-        noEntriesHint="Dieser Ausgabe sind noch keine Geschichten zugeordnet"
-        items={stories}
-        itemTitle={ContainsTitleSimple}
-        itemDetails={IssueDetailsUSStoryDetails}
-      />
+      <Box sx={{ order: { xs: 5, lg: 0 }, minWidth: 0, width: "100%" }}>
+        <Contains
+          {...props}
+          header=""
+          noEntriesHint="Dieser Ausgabe sind noch keine Geschichten zugeordnet"
+          items={stories}
+          itemTitle={ContainsTitleSimple}
+          itemDetails={IssueDetailsUSStoryDetails}
+        />
+      </Box>
     </Box>
   );
 }
