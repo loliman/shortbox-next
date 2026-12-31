@@ -9,7 +9,6 @@ import Alert from "@mui/material/Alert";
 import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 import Chip from "@mui/material/Chip";
-import { generateIssueSubHeader } from "../../util/issues";
 import { generateLabel, generateSeoUrl } from "../../lib/routes/hierarchy";
 import { buildRouteHref } from "../generic/routeHref";
 import { isMockMode } from "../../app/mockMode";
@@ -204,7 +203,84 @@ export default function IssueDetails(props: Readonly<IssueDetailsProps>) {
             session={props.session}
           />
         }
-        subheader={props.subheader ? generateIssueSubHeader(loadedIssue) : ""}
+        subheader={
+          props.subheader ? (
+            <Box
+              component="span"
+              sx={{
+                display: "inline-flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 0.75,
+                mt: 0.5,
+                fontSize: "0.875rem",
+                lineHeight: 1.4,
+                color: "text.secondary",
+              }}
+            >
+              {loadedIssue.title ? (
+                <>
+                  <Box
+                    component="span"
+                    sx={{
+                      color: "text.primary",
+                      fontWeight: 500,
+                    }}
+                  >
+                    {loadedIssue.title}
+                  </Box>
+                  {loadedIssue.series?.publisher?.name || loadedIssue.format ? (
+                    <Box component="span" aria-hidden="true" sx={{ opacity: 0.45 }}>
+                      ·
+                    </Box>
+                  ) : null}
+                </>
+              ) : null}
+              {loadedIssue.series?.publisher?.name ? (
+                <Box
+                  component="span"
+                  sx={{
+                    fontWeight: 500,
+                    "& a": {
+                      color: "text.secondary",
+                      textDecoration: "none",
+                      transition: "color 150ms ease",
+                    },
+                    "& a:hover": {
+                      color: "primary.main",
+                      textDecoration: "underline",
+                    },
+                  }}
+                >
+                  <NextLink
+                    href={buildRouteHref(
+                      generateSeoUrl({ publisher: loadedIssue.series.publisher }, us),
+                      props.query
+                    )}
+                  >
+                    {loadedIssue.series.publisher.name}
+                  </NextLink>
+                </Box>
+              ) : null}
+              {loadedIssue.format ? (
+                <>
+                  {loadedIssue.series?.publisher?.name ? (
+                    <Box component="span" aria-hidden="true" sx={{ opacity: 0.45 }}>
+                      ·
+                    </Box>
+                  ) : null}
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    {loadedIssue.variant
+                      ? `${loadedIssue.format} (${loadedIssue.variant} Variant)`
+                      : loadedIssue.format}
+                  </Box>
+                </>
+              ) : null}
+            </Box>
+          ) : (
+            ""
+          )
+        }
         action={
           <DetailsHeaderActionBar
             id={activeIssueForActions.id ?? loadedIssue.id ?? undefined}
