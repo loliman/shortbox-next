@@ -96,6 +96,21 @@ function pickPartTargets(
   );
 }
 
+function hasExternalLinkTarget(
+  link: ReadingOrderStepLink | null,
+  currentIssueId: string,
+  us: boolean,
+): boolean {
+  if (!link) return false;
+  if (us) {
+    return link.usIssueId !== currentIssueId;
+  }
+  if (link.deTargets.length === 0) {
+    return true;
+  }
+  return link.deTargets.some((target) => target.id !== currentIssueId);
+}
+
 /**
  * Resolves "previous" and "next" reading order links for a given US or DE issue.
  * For DE issues (which may bundle multiple US issues), consecutive US issues
@@ -208,6 +223,13 @@ export function resolveIssueReadingOrderContexts(params: {
     }
 
     if (steps.length === 0) continue;
+
+    const hasAnyExternalTarget = steps.some(
+      (step) =>
+        hasExternalLinkTarget(step.previous, currentIssueId, us) ||
+        hasExternalLinkTarget(step.next, currentIssueId, us),
+    );
+    if (!hasAnyExternalTarget) continue;
 
     contexts.push({
       readingOrderId: order.readingOrderId,

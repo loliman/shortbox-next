@@ -246,4 +246,140 @@ describe("resolveIssueReadingOrderContexts", () => {
     expect(on35[0].previous?.deTargets.map((t) => t.id)).toEqual(["34"]);
     expect(on35[0].next?.deTargets.map((t) => t.id)).toEqual(["36"]);
   });
+
+  it("should omit a DE reading order when all links point only to the current DE issue", () => {
+    const result = resolveIssueReadingOrderContexts({
+      currentIssueId: "57325",
+      us: false,
+      containedUsIssueIds: new Set(["57300", "57315", "57305", "57320"]),
+      readingOrders: [
+        {
+          readingOrderId: "955",
+          title: "Raid On Graymalkin",
+          slug: "raid-on-graymalkin",
+          entries: [
+            {
+              fkIssue: "57300",
+              position: 1,
+              usLabel: "X-Men (2024) #8",
+              usUrl: "/us/marvel/x-men-2024-vol7/8",
+              deTargets: [
+                {
+                  id: "57325",
+                  label: "X-Men (2025) #2",
+                  url: "/de/panini-marvel-icon/x-men-2025-vol8/2/softcover",
+                  format: "Softcover",
+                  collected: true,
+                },
+              ],
+            },
+            {
+              fkIssue: "57315",
+              position: 2,
+              usLabel: "Uncanny X-Men (2024) #7",
+              usUrl: "/us/marvel/uncanny-x-men-2024-vol6/7",
+              deTargets: [
+                {
+                  id: "57325",
+                  label: "X-Men (2025) #2",
+                  url: "/de/panini-marvel-icon/x-men-2025-vol8/2/softcover",
+                  format: "Softcover",
+                  collected: true,
+                },
+              ],
+            },
+            {
+              fkIssue: "57305",
+              position: 3,
+              usLabel: "X-Men (2024) #9",
+              usUrl: "/us/marvel/x-men-2024-vol7/9",
+              deTargets: [
+                {
+                  id: "57325",
+                  label: "X-Men (2025) #2",
+                  url: "/de/panini-marvel-icon/x-men-2025-vol8/2/softcover",
+                  format: "Softcover",
+                  collected: true,
+                },
+              ],
+            },
+            {
+              fkIssue: "57320",
+              position: 4,
+              usLabel: "Uncanny X-Men (2024) #8",
+              usUrl: "/us/marvel/uncanny-x-men-2024-vol6/8",
+              deTargets: [
+                {
+                  id: "57325",
+                  label: "X-Men (2025) #2",
+                  url: "/de/panini-marvel-icon/x-men-2025-vol8/2/softcover",
+                  format: "Softcover",
+                  collected: true,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it("should keep a DE reading order when a neighbor has no DE target and falls back to US", () => {
+    const result = resolveIssueReadingOrderContexts({
+      currentIssueId: "57325",
+      us: false,
+      containedUsIssueIds: new Set(["57300", "57315"]),
+      readingOrders: [
+        {
+          readingOrderId: "955",
+          title: "Raid On Graymalkin",
+          slug: "raid-on-graymalkin",
+          entries: [
+            {
+              fkIssue: "57300",
+              position: 1,
+              usLabel: "X-Men (2024) #8",
+              usUrl: "/us/marvel/x-men-2024-vol7/8",
+              deTargets: [
+                {
+                  id: "57325",
+                  label: "X-Men (2025) #2",
+                  url: "/de/panini-marvel-icon/x-men-2025-vol8/2/softcover",
+                  format: "Softcover",
+                  collected: true,
+                },
+              ],
+            },
+            {
+              fkIssue: "57315",
+              position: 2,
+              usLabel: "Uncanny X-Men (2024) #7",
+              usUrl: "/us/marvel/uncanny-x-men-2024-vol6/7",
+              deTargets: [
+                {
+                  id: "57325",
+                  label: "X-Men (2025) #2",
+                  url: "/de/panini-marvel-icon/x-men-2025-vol8/2/softcover",
+                  format: "Softcover",
+                  collected: true,
+                },
+              ],
+            },
+            {
+              fkIssue: "57305",
+              position: 3,
+              usLabel: "X-Men (2024) #9",
+              usUrl: "/us/marvel/x-men-2024-vol7/9",
+              deTargets: [],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result).toHaveLength(1);
+    expect(result[0].next?.usIssueId).toBe("57305");
+  });
 });
